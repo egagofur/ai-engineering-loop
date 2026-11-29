@@ -67,3 +67,16 @@ test('W-10: trend chips: percent for small moves, a multiple for big ones', asyn
   assert.equal(trendLabel({ trend: 'down', value: 1, baseline: 4 }), '↓ 4×');
   assert.equal(trendLabel({ trend: 'flat', value: 1, baseline: 1 }), null);
 });
+
+test('DA review: fractional weeks, baseline only from the 4 windows before, unknown findings', () => {
+  const H = 3_600_000, W = 7 * 24 * H, n = Date.now();
+  const mk = (ago, hours, extra = {}) => ({ outcome: 'delivered', startedAt: new Date(n - ago - hours * H).toISOString(), endedAt: new Date(n - ago).toISOString(), durationMs: hours * H, ...extra });
+  const fractional = buildReport({ runs: [mk(H, 1)], now: n, weeks: 2.5 });
+  assert.equal(fractional.metrics.find((metric) => metric.id === 'throughput').value, 1, 'weeks are whole numbers; the last window ends now');
+  const stale = buildReport({ runs: [mk(H, 1), mk(20 * W, 10)], now: n, weeks: 26 });
+  assert.equal(stale.metrics.find((metric) => metric.id === 'cycleTime').baseline, null, 'a Run 20 weeks ago is not "before"');
+  const unknown = buildReport({ runs: [mk(H, 1, { findings: { blocking: 2 } }), mk(2 * H, 1, { outcome: 'escalated', findings: null })], now: n, weeks: 2 });
+  const blocking = unknown.metrics.find((metric) => metric.id === 'blocking');
+  assert.equal(blocking.value, 2);
+  assert.equal(blocking.samples, 1);
+});

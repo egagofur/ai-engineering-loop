@@ -67,9 +67,9 @@
           <span class="kpi__foot">
             {#if trend}<span class="chip-mini" class:is-good={metric.good} class:is-bad={metric.good === false}>{trend}</span>{/if}
             <span>{metric.baseline !== null ? `before: ${metricValue(metric, metric.baseline)}` : 'no earlier data'}</span>
-            <Spark values={metric.series.map((value) => value || 0)} />
+            <Spark values={metric.series.filter((value) => value !== null)} />
           </span>
-          <p class="kpi__note">{metric.explain} · {metric.samples} sample{metric.samples === 1 ? '' : 's'}</p>
+          <p class="kpi__note">{metric.explain} · {metric.samples} sample{metric.samples === 1 ? '' : 's'}{metric.id === 'leadTime' && !metric.samples ? ' (needs Runs linked to GitLab cards Studio has seen)' : ''}</p>
         </article>
       {/each}
     </section>
