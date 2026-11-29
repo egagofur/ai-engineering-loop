@@ -3,19 +3,26 @@
   import Icon from '../components/Icon.svelte';
   import PageHead from '../components/PageHead.svelte';
   import Seg from '../components/Seg.svelte';
+  import DayLanes from '../components/DayLanes.svelte';
   import { studio, openLayer, loadRuns } from '../store.svelte.js';
   import { route, go } from '../router.svelte.js';
   import { page } from '../motion.js';
-  import { clock, duration, groupByDay, outcome, runSentence } from '../../js/workspace-format.js';
+  import { clock, dayLanes, daySentence, duration, groupByDay, outcome, runColumns, runSentence } from '../../js/workspace-format.js';
 
   let root = $state();
   let status = $state('all');
+  const VIEW_IDS = ['list', 'board', 'timeline'];
+  const view = $derived(VIEW_IDS.includes(route.params.view) ? route.params.view : 'list');
+  const setView = (next) => go('runs', { ...route.params, view: next });
 
   const project = $derived(route.params.project || null);
   const projectName = $derived(project ? (studio.projects.find((item) => item.id === project) || {}).name : null);
   const cardRuns = $derived(studio.runs.reduce((map, run) => (run.card ? map.set(run.card.key, (map.get(run.card.key) || 0) + 1) : map), new Map()));
   const list = $derived(studio.runs.filter((run) => (!project || run.projectId === project) && (status === 'all' || (status === 'live' ? run.outcome === 'in_progress' : status === 'done' ? run.outcome === 'delivered' : !['in_progress', 'delivered'].includes(run.outcome)))));
   const days = $derived(groupByDay(list, studio.now));
+  const columns = $derived(runColumns(list));
+  const timeline = $derived(days.slice(0, 7).map((day) => ({ label: day.label, plan: dayLanes(day.items, Date.parse(day.date), studio.now) })));
+  const openRun = (run) => openLayer({ type: 'run', projectId: run.projectId, runId: run.runId });
 
   onMount(() => {
     loadRuns();
@@ -33,9 +40,40 @@
   </PageHead>
 
   <div class="toolbar">
+    <Seg value={view} label="Run view" onchange={setView} options={[{ id: 'list', label: 'List' }, { id: 'board', label: 'Board' }, { id: 'timeline', label: 'Timeline' }]} />
+    <span class="grow"></span>
     <Seg value={status} label="Run status" onchange={(next) => (status = next)} options={[{ id: 'all', label: 'All' }, { id: 'live', label: 'Running' }, { id: 'done', label: 'Delivered' }, { id: 'other', label: 'Stopped' }]} />
   </div>
 
+  {#if view === 'board'}
+    <div class="kanban" aria-label="Runs by outcome">
+      {#each columns as column (column.id)}
+        <section class="kanban__col" aria-label={`${column.label}, ${column.items.length}`}>
+          <header class="kanban__head"><b>{column.label}</b><span class="kanban__count">{column.items.length}</span></header>
+          <div class="kanban__list">
+            {#each column.items.slice(0, 60) as run (run.projectId + run.runId)}
+              <button type="button" class="kcard kcard--static" onclick={() => openRun(run)}>
+                <span class="kcard__top"><span>{run.projectName}</span><span>{clock(run.startedAt)}</span></span>
+                <b class="kcard__title">{run.title}</b>
+                <span class="kcard__foot">{#if run.card}<span class="tag">#{run.card.iid}</span>{/if}{#if run.findings && run.findings.blocking}<span class="tag is-bad">{run.findings.blocking} blocking</span>{/if}<small class="muted kcard__when">{run.durationMs != null ? duration(run.durationMs) : 'running'}</small></span>
+              </button>
+            {:else}
+              <p class="kanban__empty">None</p>
+            {/each}
+          </div>
+        </section>
+      {/each}
+    </div>
+  {:else if view === 'timeline'}
+    {#each timeline as day (day.label)}
+      <section class="card mt-14" aria-label={day.label}>
+        <header class="chead"><div class="chead__text"><h2>{day.label}</h2><p>{daySentence(day.plan)}</p></div></header>
+        <DayLanes plan={day.plan} onopen={openRun} />
+      </section>
+    {:else}
+      <p class="empty">{studio.runsLoaded ? 'No Run matches.' : 'Reading the run log…'}</p>
+    {/each}
+  {:else}
   <section class="card card--flush list-card" aria-label="Run log">
     {#each days as day (day.label)}
       <div class="day">{day.label}<small>{day.items.length} Run{day.items.length === 1 ? '' : 's'}</small></div>
@@ -56,4 +94,5 @@
       <p class="empty">{studio.runsLoaded ? 'No Run matches.' : 'Reading the run log…'}</p>
     {/each}
   </section>
+  {/if}
 </div>

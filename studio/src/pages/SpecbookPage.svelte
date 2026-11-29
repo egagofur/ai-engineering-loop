@@ -3,10 +3,10 @@
   import Icon from '../components/Icon.svelte';
   import PageHead from '../components/PageHead.svelte';
   import Seg from '../components/Seg.svelte';
-  import { openLayer, toast } from '../store.svelte.js';
+  import { studio, openLayer, toast } from '../store.svelte.js';
   import { route, go } from '../router.svelte.js';
   import { page, rows } from '../motion.js';
-  import { addSpecbook, fetchSpecbooks, fetchSpecCandidates, fetchSpecDoc, searchSpecbook } from '../../js/api.js';
+  import { addSpecbook, linkSpecbook, fetchSpecbooks, fetchSpecCandidates, fetchSpecDoc, searchSpecbook } from '../../js/api.js';
   import { renderDocument } from '../../js/markdown.js';
 
   let root = $state();
@@ -21,7 +21,11 @@
   let problem = $state(null);
 
   const KIND = { requirement: 'Requirements', fsd: 'FSD', test: 'Test scenarios', decision: 'Decisions', other: 'Other' };
-  const bookId = $derived(route.params.book || (books && books[0] && books[0].id) || null);
+  const project = $derived(route.params.project || 'all');
+  const projectName = $derived(project === 'all' ? null : (studio.projects.find((item) => item.id === project) || {}).name || 'this project');
+  const visible = $derived(books ? books.filter((item) => project === 'all' || (item.projects || []).includes(project)) : []);
+  const bookId = $derived(visible.some((item) => item.id === route.params.book) ? route.params.book : (visible[0] && visible[0].id) || null);
+  const nav = (params) => go('specbook', Object.fromEntries(Object.entries({ project: project === 'all' ? null : project, book: bookId, ...params }).filter(([, value]) => value)));
   const book = $derived(books ? books.find((item) => item.id === bookId) || null : null);
   const docs = $derived(book ? book.docs.filter((item) => kind === 'all' || item.kind === kind) : []);
   const groups = $derived.by(() => {
@@ -45,7 +49,17 @@
   }
 
   async function open(path) {
-    go('specbook', { book: bookId, doc: path });
+    nav({ doc: path });
+  }
+
+  async function link(id, on = true) {
+    try {
+      await linkSpecbook(id, project, on);
+      toast(on ? `Linked to ${projectName}` : `Unlinked from ${projectName}`);
+      books = await fetchSpecbooks();
+    } catch (error) {
+      problem = error.message;
+    }
   }
 
   $effect(() => {
@@ -109,6 +123,15 @@
 
   {#if problem}<p class="notice">{problem}</p>{/if}
 
+  {#if books && books.length}
+    <div class="toolbar">
+      <label class="selectwrap"><span class="sr-only">Project</span><select class="input input--select" value={project} onchange={(event) => go('specbook', event.currentTarget.value === 'all' ? {} : { project: event.currentTarget.value })}><option value="all">All projects</option>{#each studio.projects as item (item.id)}<option value={item.id}>{item.name}{books.some((entry) => (entry.projects || []).includes(item.id)) ? '' : ' · no specbook'}</option>{/each}</select></label>
+      {#if visible.length > 1}<Seg value={bookId} label="Specbook" onchange={(next) => go('specbook', project === 'all' ? { book: next } : { project, book: next })} options={visible.map((item) => ({ id: item.id, label: item.name }))} />{/if}
+      <span class="grow"></span>
+      {#if book && project !== 'all'}<button type="button" class="btn btn--sm btn--ghost" onclick={() => link(book.id, false)}><Icon name="close" size="sm" />Unlink from {projectName}</button>{/if}
+    </div>
+  {/if}
+
   {#if books && !books.length}
     <section class="card card--flush list-card" aria-label="Add a specbook">
       <header class="chead"><div class="chead__text"><h2>Add a specbook</h2><p>A folder of Markdown specs: requirements, FSDs, test scenarios. Studio indexes it without AI and links it to your cards.</p></div></header>
@@ -124,6 +147,18 @@
         <input class="input grow" bind:value={manual} placeholder="Full path, e.g. ~/Development/my-specs" aria-label="Specbook path" />
         <button type="submit" class="btn">Add</button>
       </form>
+    </section>
+  {:else if books && project !== 'all' && !visible.length}
+    <section class="card card--flush list-card" aria-label="Link a specbook">
+      <header class="chead"><div class="chead__text"><h2>{projectName} has no specbook</h2><p>Link one you already added. Cards and Runs of this project then point to its specs.</p></div></header>
+      {#each books as item (item.id)}
+        <div class="lrow">
+          <span class="lrow__ico"><Icon name="book" /></span>
+          <span class="cell"><b>{item.name}</b><small>{item.docs.length} documents</small></span>
+          <span class="lrow__side"></span>
+          <button type="button" class="btn btn--sm btn--primary" onclick={() => link(item.id)}>Link</button>
+        </div>
+      {/each}
     </section>
   {:else if book}
     <div class="spec">

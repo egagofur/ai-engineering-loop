@@ -173,3 +173,24 @@ test('W-16: cancelling a Run from Studio uses the abandon rules, records the hum
   const entries = readAudit(home).filter((entry) => entry.action === 'cancel-run');
   assert.deepEqual(entries.map((entry) => [entry.runId, entry.actor, entry.reason]), [['run-old', 'Ega', 'card moved to next sprint'], ['run-live', 'Ega', 'wrong task']]);
 });
+
+test('W-18: a specbook lists the projects it belongs to; a project can be linked and unlinked; paths stay on the server', async () => {
+  const { projectId } = require('../lib/studio/instance.js');
+  const { home, work, root } = fixture();
+  const specs = path.join(work, 'shared-specs');
+  fs.mkdirSync(specs, { recursive: true });
+  fs.writeFileSync(path.join(specs, 'billing.md'), '# Billing\n');
+  const id = projectId(root);
+  await withStudio({ home }, async (base) => {
+    await api(base, '/api/specbooks', { path: specs });
+    const before = (await api(base, '/api/specbooks')).body.specbooks[0];
+    assert.deepEqual(before.projects, [], 'a folder outside every project belongs to none until linked');
+    assert.equal(JSON.stringify(before).includes(specs), false, 'the specbook folder path is not sent to the browser');
+    assert.equal((await api(base, '/api/specbooks/shared-specs/projects', { projectId: id })).status, 200);
+    assert.deepEqual((await api(base, '/api/specbooks')).body.specbooks[0].projects, [id]);
+    await api(base, '/api/specbooks/shared-specs/projects', { projectId: id, link: false });
+    assert.deepEqual((await api(base, '/api/specbooks')).body.specbooks[0].projects, []);
+    assert.equal((await api(base, '/api/specbooks/shared-specs/projects', { projectId: 'ffffffffffff' })).status, 404);
+    assert.equal((await api(base, '/api/specbooks/nope/projects', { projectId: id })).status, 404);
+  });
+});

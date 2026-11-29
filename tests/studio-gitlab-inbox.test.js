@@ -183,3 +183,39 @@ test('DA-04: assigned issues follow every page, and cards of projects that are g
   await createInbox({ home: dir, gitlab: { assignedIssues: async () => [] }, projects: () => [{ id: 'p', name: 'p', path: '/r' }], remote: () => remote }).poll();
   assert.equal(JSON.parse(fs.readFileSync(inboxFile(dir), 'utf8')).cards['g/r#1'], undefined, 'a project that no longer has the remote stops showing its cards');
 });
+
+test('W-14: without configured columns, the GitLab board lists are the columns (cached), and they do not filter the inbox', async () => {
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ael-board-')));
+  fs.mkdirSync(path.join(dir, '.ai-engineering-loop'), { recursive: true });
+  const clock = { t: Date.parse('2026-11-29T01:00:00Z') };
+  let boardCalls = 0;
+  const gitlab = {
+    assignedIssues: async (host, project) => [
+      { key: `${project}#1`, project, iid: 1, title: 'a', labels: ['bug', 'Doing'] },
+      { key: `${project}#2`, project, iid: 2, title: 'b', labels: ['bug'] }
+    ],
+    boardColumns: async () => { boardCalls += 1; return ['To Do', 'Doing', 'Review']; }
+  };
+  const inbox = createInbox({ home: dir, gitlab, projects: () => [{ id: 'p', name: 'p', path: '/r' }], remote: () => ({ host: 'gl.test', project: 'g/r' }), now: () => clock.t });
+  await inbox.poll();
+  const cards = inbox.snapshot().cards.sort((a, b) => a.iid - b.iid);
+  assert.deepEqual(cards.map((card) => [card.iid, card.column, card.watched]), [[1, 'Doing', true], [2, null, true]]);
+  assert.deepEqual(cards[0].columns, ['To Do', 'Doing', 'Review']);
+  clock.t += 120_000;
+  await inbox.poll();
+  assert.equal(boardCalls, 1, 'board lists are cached between polls');
+  clock.t += 7 * 60 * 60_000;
+  gitlab.boardColumns = async () => ['Backlog', 'bug'];
+  gitlab.assignedIssues = async () => [];
+  await inbox.poll();
+  assert.deepEqual(inbox.snapshot().cards.map((card) => card.column), ['bug', 'bug'], 'cards not returned by an incremental poll still get the new columns');
+});
+
+test('W-14: board columns come from the project boards, else from the nearest parent group board', async () => {
+  const lists = (...names) => [{ lists: names.map((name) => ({ label: { name } })) }];
+  const own = createGitlab({ exec: fakeGlab({ 'GET projects/team%2Fapp%2Fapi/boards': lists('To Do', 'Doing') }).exec });
+  assert.deepEqual(await own.boardColumns('gl.test', 'team/app/api'), ['To Do', 'Doing']);
+  const fake = fakeGlab({ 'GET projects/team%2Fapp%2Fapi/boards': [], 'GET groups/team%2Fapp/boards': [], 'GET groups/team/boards': lists('Backlog', 'Ready to Test') });
+  assert.deepEqual(await createGitlab({ exec: fake.exec }).boardColumns('gl.test', 'team/app/api'), ['Backlog', 'Ready to Test']);
+  assert.deepEqual(fake.calls.map((call) => call.args[call.args.length - 1]), ['projects/team%2Fapp%2Fapi/boards', 'groups/team%2Fapp/boards', 'groups/team/boards']);
+});

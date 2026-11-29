@@ -20,7 +20,7 @@ test('the shell: brand, nav island with a single sliding pill, tools, main landm
   assert.match(html, /<span class="brand__mark brand__mark--bot"><svg class="botmark"[^>]*>[\s\S]*class="botmark__eye"[\s\S]*class="botmark__eye"/, 'the brand mark is the AEL bot');
   assert.match(fs.readFileSync(path.join(STUDIO, 'app', 'index.html'), 'utf8'), /<link rel="icon" href="data:image\/svg\+xml,/);
   const pages = [...html.matchAll(/<a class="tnav__item" href="#\/([a-z]+)"/g)].map((match) => match[1]);
-  assert.deepEqual(pages, ['studio', 'inbox', 'runs', 'specbook', 'projects']);
+  assert.deepEqual(pages, ['studio', 'tasks', 'inbox', 'runs', 'planner', 'specbook', 'projects']);
   assert.equal((html.match(/class="tnav__pill"/g) || []).length, 1, 'one pill shape, clipped to the active item');
   assert.match(html, /href="#\/studio" aria-current="page"/);
   assert.match(html, /<button type="button" class="search-pill"[^>]*aria-label="Search"/);
@@ -143,4 +143,52 @@ test('W-16: Needs you and the Run drawer offer Cancel Run, which opens a modal t
   assert.match(app, /type: 'cancel'/);
   assert.match(app, /cancelRun\(layer\.projectId, layer\.runId, \{ reason, forceLive: cancelLive != null \}\)/);
   assert.match(app, /error\.code === 'RUN_LIVE'/, 'a live Run needs a second, explicit "Cancel anyway"');
+});
+
+test('W-15/W-17: day lanes put each project on a row, stack overlapping Runs, and count the parallel peak', async () => {
+  const { dayLanes, daySentence, runColumns } = await load('workspace-format.js');
+  const day = new Date(2026, 10, 27, 12).getTime();
+  const at = (h, m = 0) => new Date(2026, 10, 27, h, m).toISOString();
+  const runs = [
+    { runId: 'a', projectId: 'p1', projectName: 'Backend', startedAt: at(9), endedAt: at(11), outcome: 'delivered', waits: { items: [{ kind: 'freeze', from: at(9, 30), to: at(10) }] } },
+    { runId: 'b', projectId: 'p1', projectName: 'Backend', startedAt: at(10), endedAt: at(10, 30), outcome: 'delivered' },
+    { runId: 'c', projectId: 'p2', projectName: 'Web', startedAt: at(10, 15), endedAt: at(13), outcome: 'escalated' },
+    { runId: 'z', projectId: 'p2', projectName: 'Web', startedAt: new Date(2026, 10, 25, 9).toISOString(), endedAt: new Date(2026, 10, 25, 10).toISOString(), outcome: 'delivered' }
+  ];
+  const plan = dayLanes(runs, day, day);
+  assert.deepEqual(plan.lanes.map((lane) => [lane.projectName, lane.bars.map((bar) => `${bar.record.runId}@${bar.row}`), lane.depth]), [['Backend', ['a@0', 'b@1'], 2], ['Web', ['c@0'], 1]]);
+  assert.equal(plan.count, 3, 'a Run on another day is not shown');
+  assert.equal(plan.peak, 3, 'a, b and c overlap between 10:15 and 10:30');
+  assert.equal(plan.busyMs, 4 * 3_600_000, '09:00 to 13:00 with something running');
+  const a = plan.lanes[0].bars[0];
+  assert.ok(a.left >= 0 && a.left + a.width <= 1);
+  assert.deepEqual(a.waits.map((wait) => [wait.kind, wait.left, wait.width]), [['freeze', 0.25, 0.25]]);
+  assert.ok(plan.to - plan.from >= 8 * 3_600_000, 'the axis shows at least a working day');
+  assert.equal(daySentence(plan), '3 Runs across 2 projects, busy for 4 h, up to 3 at the same time.');
+  assert.equal(daySentence(dayLanes([], day)), 'No Runs on this day.');
+  const stale = { runId: 's', projectId: 'p3', projectName: 'Old', startedAt: new Date(2026, 10, 20, 9).toISOString(), outcome: 'in_progress', lastActivityAt: new Date(2026, 10, 20, 11).toISOString() };
+  assert.equal(dayLanes([stale], day, day).count, 0, 'a Run left open since last week does not fill today');
+  const busy = { ...stale, startedAt: at(11), lastActivityAt: at(11, 50) };
+  const live = dayLanes([busy], day, new Date(2026, 10, 27, 12).getTime()).lanes[0].bars[0];
+  assert.equal(live.live, true, 'active in the last 30 minutes: runs up to now');
+  assert.deepEqual(runColumns(runs).map((column) => [column.id, column.items.length]), [['in_progress', 0], ['delivered', 3], ['escalated', 1]]);
+});
+
+test('W-14: the tasks board filters cards and keeps configured columns as drop targets', async () => {
+  const { taskBoard, taskFilter, canMove, NO_COLUMN } = await load('workspace-format.js');
+  const cards = [
+    { key: 'g/a#1', iid: 1, project: 'g/a', title: 'Invoice export', labels: ['To Do', 'backend'], column: 'To Do', columns: ['To Do', 'Doing', 'Review'], runs: [] },
+    { key: 'g/a#2', iid: 2, project: 'g/a', title: 'Login fix', labels: ['Doing'], column: 'Doing', columns: ['To Do', 'Doing', 'Review'], runs: [{ outcome: 'delivered' }] },
+    { key: 'g/b#3', iid: 3, project: 'g/b', title: 'Report page', labels: [], column: null, runs: [] }
+  ];
+  const board = taskBoard(cards);
+  assert.deepEqual(board.map((column) => [column.name, column.items.map((card) => card.iid), column.droppable]), [['To Do', [1], true], ['Doing', [2], true], ['Review', [], true], [NO_COLUMN, [3], false]]);
+  assert.deepEqual(taskFilter(cards, { project: 'g/a', worked: 'todo' }).map((card) => card.iid), [1]);
+  assert.deepEqual(taskFilter(cards, { label: 'backend' }).map((card) => card.iid), [1]);
+  assert.deepEqual(taskFilter(cards, { query: 'report #3' }).map((card) => card.iid), [3]);
+  assert.equal(canMove(cards[0], 'Doing'), true);
+  assert.equal(canMove(cards[0], 'To Do'), false, 'same column');
+  assert.equal(canMove(cards[0], 'Security'), false, 'not one of the project columns');
+  assert.equal(canMove(cards[0], NO_COLUMN), false);
+  assert.equal(canMove(cards[2], 'Doing'), true, 'a project without configured columns accepts any column');
 });

@@ -111,3 +111,118 @@ export function groupByDay(records, now = Date.now(), key = 'startedAt') {
 export function initials(name) {
   return String(name || '?').split(/[\s._@-]+/).filter(Boolean).map((part) => part[0]).slice(0, 2).join('').toUpperCase() || '?';
 }
+
+// Runs board: one column per outcome, in the order work moves.
+export function runColumns(records) {
+  const order = ['in_progress', 'delivered', 'reported', 'escalated', 'cancelled'];
+  return order.map((id) => ({ id, ...OUTCOMES[id], items: records.filter((record) => (OUTCOMES[record.outcome] ? record.outcome : 'in_progress') === id) }))
+    .filter((column, index) => index < 2 || column.items.length);
+}
+
+// One day as lanes: a row per project, a bar per Run on an hour axis, waits
+// marked inside each bar, and how many Runs overlapped at the busiest moment.
+// Positions are fractions (0..1) of the shown window so the view only maps
+// them to CSS; the window hugs the day's work (at least 8 hours).
+export function dayLanes(records, day = Date.now(), now = Date.now()) {
+  const dayStart = startOfDay(day);
+  const dayEnd = dayStart + 86_400_000;
+  const spans = [];
+  for (const record of records || []) {
+    const start = Date.parse(record.startedAt);
+    if (!Number.isFinite(start)) continue;
+    const ended = Date.parse(record.endedAt);
+    // An open Run counts as live only while it shows activity; a Run left
+    // open for days ends at its last activity instead of filling every day.
+    const last = Date.parse(record.lastActivityAt);
+    const recent = !Number.isFinite(last) || now - last < 30 * 60_000;
+    const open = record.outcome === 'in_progress' && !Number.isFinite(ended);
+    const end = Number.isFinite(ended) ? ended : open ? (recent ? now : last) : start + (record.durationMs || 0);
+    if (end < dayStart || start >= dayEnd) continue;
+    spans.push({ record, start: Math.max(start, dayStart), end: Math.min(Math.max(end, start + 60_000), dayEnd), live: open && recent });
+  }
+  if (!spans.length) return { dayStart, from: dayStart + 8 * 3_600_000, to: dayStart + 18 * 3_600_000, hours: [], lanes: [], peak: 0, busyMs: 0, count: 0 };
+  const hour = 3_600_000;
+  let from = Math.floor(Math.min(...spans.map((span) => span.start)) / hour) * hour;
+  let to = Math.ceil(Math.max(...spans.map((span) => span.end)) / hour) * hour;
+  if (to - from < 8 * hour) {
+    const pad = Math.ceil((8 * hour - (to - from)) / 2 / hour) * hour;
+    from = Math.max(dayStart, from - pad);
+    to = Math.min(dayEnd, from + Math.max(8 * hour, to - from));
+  }
+  const width = to - from;
+  const at = (ms) => (ms - from) / width;
+  const hours = [];
+  for (let ms = from; ms <= to; ms += hour) hours.push({ at: at(ms), label: new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) });
+  const byProject = new Map();
+  for (const span of spans.sort((a, b) => a.start - b.start)) {
+    const key = span.record.projectId || span.record.projectName || '?';
+    if (!byProject.has(key)) byProject.set(key, { projectId: span.record.projectId, projectName: span.record.projectName || key, bars: [], rows: [] });
+    const lane = byProject.get(key);
+    // Overlapping Runs in one project stack on sub-rows instead of covering each other.
+    let row = lane.rows.findIndex((endAt) => endAt <= span.start);
+    if (row < 0) row = lane.rows.push(0) - 1;
+    lane.rows[row] = span.end;
+    const waits = ((span.record.waits && span.record.waits.items) || []).map((wait) => {
+      const a = Math.max(Date.parse(wait.from), span.start);
+      const b = Math.min(Date.parse(wait.to), span.end);
+      return Number.isFinite(a) && Number.isFinite(b) && b > a ? { left: (a - span.start) / (span.end - span.start), width: (b - a) / (span.end - span.start), kind: wait.kind } : null;
+    }).filter(Boolean);
+    lane.bars.push({ record: span.record, row, left: at(span.start), width: Math.max(at(span.end) - at(span.start), 0.004), live: span.live, waits, start: span.start, end: span.end });
+  }
+  const edges = spans.flatMap((span) => [[span.start, 1], [span.end, -1]]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  let open = 0;
+  let peak = 0;
+  let busyMs = 0;
+  let last = null;
+  for (const [ms, delta] of edges) {
+    if (open > 0 && last != null) busyMs += ms - last;
+    open += delta;
+    peak = Math.max(peak, open);
+    last = ms;
+  }
+  const lanes = [...byProject.values()].map(({ rows, ...lane }) => ({ ...lane, depth: rows.length }));
+  return { dayStart, from, to, hours, lanes, peak, busyMs, count: spans.length, now: now >= from && now <= to ? at(now) : null };
+}
+
+export function daySentence(plan) {
+  if (!plan.count) return 'No Runs on this day.';
+  const projects = plan.lanes.length;
+  const parts = [`${plural(plan.count, 'Run')} across ${plural(projects, 'project')}`, `busy for ${duration(plan.busyMs)}`];
+  if (plan.peak > 1) parts.push(`up to ${plan.peak} at the same time`);
+  return `${parts.join(', ')}.`;
+}
+
+// Tasks board: GitLab cards as columns. A project's configured board columns
+// come first and stay even when empty, so a card can be dropped there; cards
+// without a column land in "No column", which is not a drop target.
+export const NO_COLUMN = 'No column';
+
+export function taskFilter(cards, { project = 'all', label = 'all', worked: state = 'all', query = '' } = {}) {
+  const words = String(query).trim().toLowerCase().split(/\s+/).filter(Boolean);
+  return (cards || []).filter((card) => {
+    if (project !== 'all' && card.project !== project) return false;
+    if (label !== 'all' && !(card.labels || []).includes(label)) return false;
+    const runs = (card.runs || []).length;
+    if (state === 'todo' && runs) return false;
+    if (state === 'worked' && !runs) return false;
+    if (!words.length) return true;
+    const text = `${card.title} #${card.iid} ${card.project} ${(card.labels || []).join(' ')}`.toLowerCase();
+    return words.every((word) => text.includes(word));
+  });
+}
+
+export function taskBoard(cards) {
+  const names = [];
+  const add = (name) => { if (name && !names.includes(name)) names.push(name); };
+  for (const card of cards) for (const name of card.columns || []) add(name);
+  for (const card of cards) add(card.column);
+  const columns = names.map((name) => ({ name, droppable: true, items: cards.filter((card) => card.column === name) }));
+  const loose = cards.filter((card) => !card.column);
+  if (loose.length) columns.push({ name: NO_COLUMN, droppable: false, items: loose });
+  return columns;
+}
+
+export function canMove(card, to) {
+  if (!card || !to || to === NO_COLUMN || card.column === to) return false;
+  return !(card.columns && card.columns.length) || card.columns.includes(to);
+}
