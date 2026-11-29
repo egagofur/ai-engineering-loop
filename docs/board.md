@@ -6,6 +6,6 @@
 | Studio workspace W-09 specbook + W-13..W-18 (phase 2) | Engineer Bot | Done | egagofur/ai-engineering-loop#186 merged | Claude | e006b24 |
 | Studio workspace W-10 audit + reports (phase 3) | Engineer Bot | Done | egagofur/ai-engineering-loop#187 merged | Claude | 65e47bf |
 | Studio workspace W-11 timeline (phase 4) | Engineer Bot | Done | egagofur/ai-engineering-loop#188 merged | Claude | ff8d41b |
-| Studio workspace W-12 diagrams (phase 5) | Engineer Bot | In Review | branch `feat/workspace-phase-5` | Claude | — |
+| Studio workspace W-12 diagrams (phase 5) | Engineer Bot | Done | egagofur/ai-engineering-loop#189 (DA: 5 found, 5 fixed; Judge PASS) | Claude | fe237e5 |
 
 Finished work (C-01..C-56, v2.14.0 and earlier): `docs/archive/board-2026-11.md`. New cards go in `docs/cards/`.
