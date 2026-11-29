@@ -1457,7 +1457,7 @@ function startWorktreeRun(task, runArgs, runJson, realLog) {
   try {
     const worktree = isolation.createWorktree(CWD, { task, baseRef: argValue('--base') });
     const passthrough = [];
-    for (const flag of ['--mode', '--recipe', '--tier', '--tier-reason']) {
+    for (const flag of ['--mode', '--recipe', '--tier', '--tier-reason', '--issue']) {
       const value = argValue(flag);
       if (value != null) passthrough.push(flag, value);
     }
@@ -1677,7 +1677,7 @@ function reproIntake() {
 }
 
 const RUN_FLAGS = new Set(['--new', '--json', '--worktree', '--abandon', '--reopen', '--yes', '--force-live', '--help', '-h']);
-const RUN_VALUED = ['--mode', '--recipe', '--tier', '--tier-reason', '--from-issue', '--from-report', '--run', '--reason', '--by', '--base'];
+const RUN_VALUED = ['--mode', '--recipe', '--tier', '--tier-reason', '--from-issue', '--from-report', '--run', '--reason', '--by', '--base', '--issue'];
 
 function rejectUnknownRunFlags(runArgs) {
   const valued = new Set(RUN_VALUED);
@@ -1753,7 +1753,7 @@ function handleRun() {
   const taskParts = [];
   for (let index = 0; index < runArgs.length; index++) {
     if (['--new', '--json', '--worktree'].includes(runArgs[index])) continue;
-    if (['--mode', '--recipe', '--tier', '--tier-reason', '--base'].includes(runArgs[index])) {
+    if (['--mode', '--recipe', '--tier', '--tier-reason', '--base', '--issue'].includes(runArgs[index])) {
       index += 1;
       continue;
     }
@@ -1766,7 +1766,9 @@ function handleRun() {
   let task = taskParts.join(' ').trim();
   let runResult;
   let repro = null;
+  let issueCard = null;
   try {
+    if (runArgs.includes('--issue')) issueCard = require('../lib/run-card.js').parseIssueRef(argValue('--issue'));
     repro = reproIntake();
     if (repro && task) {
       throw Object.assign(new Error('A bug-report Run takes its task from the report.'), { code: 'INVALID_USAGE', why: 'The issue title is the task, so extra words would start a different Run.', fix: 'ael run --from-issue <url|#n>' });
@@ -1864,6 +1866,9 @@ function handleRun() {
       ...(requestedRunId ? { runId: requestedRunId } : {})
     });
     assertBudgetAvailable(CWD, { runId: runResult.run.runId });
+    if (issueCard && (!runResult.resumed || !runResult.run.card)) {
+      runResult.run = require('../lib/run-card.js').setRunCard(CWD, runResult.run.runId, issueCard);
+    }
     if (repro) runResult.repro = require('../lib/issue-repro.js').attachReproGoal(CWD, runResult.run.runId, repro);
   } catch (err) {
     console.log = realLog;
@@ -1895,6 +1900,7 @@ function handleRun() {
       tierReasons: run.tier ? run.tier.reasons : [],
       subagents: run.tier ? { T0: 0, T1: 1, T2: 2 }[run.tier.current] : 2,
       recipe: run.workflow ? run.workflow.recipeId : null,
+      card: run.card ? { iid: run.card.iid, project: run.card.project || null } : null,
       workflowSource: run.workflow ? (run.workflow.workflowSource || null) : null,
       ...(run.workflow && run.workflow.workflowReason ? { workflowReason: run.workflow.workflowReason } : {}),
       budget: (() => {
@@ -5405,6 +5411,7 @@ Commands:
                --mode report-only|assisted|unattended
                --recipe <id>  bind an immutable compiled workflow plan
                --tier T0|T1|T2 --tier-reason <text>  override the automatic tier (recorded)
+               --issue <n|#n|issue url>  link the Run to its GitLab/GitHub card (Studio shows which cards were worked and how often)
                --json  print runId, tier, tier reasons, subagent count, recipe, workflowSource, and studioUrl (tokenless; browser session comes from ael studio)
                --from-issue <url|#n>  read one GitHub (gh) or GitLab (glab) issue and draft a red-repro Goal, then the normal loop
                       read-only: never comments or edits the issue. No gh/glab: outcome repro --file <path>

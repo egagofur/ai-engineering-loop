@@ -59,3 +59,23 @@ test('packaged files do not embed real client tickets, schema, or machine paths'
   }
   assert.deepStrictEqual(hits, []);
 });
+
+// Client project names must not reach the public repository at all, tests and
+// docs included: Studio reads specbooks and cards from local folders only.
+const CLIENT_NAMES = [/\bdltx\b/i, /smart-stock-engine/i, /dltx-solution/i];
+test('tracked files do not name internal client projects', () => {
+  const { execFileSync } = require('child_process');
+  const files = execFileSync('git', ['ls-files'], { cwd: ROOT, encoding: 'utf8' }).split('\n').filter(Boolean)
+    .filter((file) => !file.startsWith('docs/archive/') && !file.startsWith('studio/app/') && file !== 'package-lock.json' && file !== 'tests/no-company-leak.test.js');
+  const hits = [];
+  for (const file of files) {
+    let text;
+    try {
+      text = fs.readFileSync(path.join(ROOT, file), 'utf8');
+    } catch {
+      continue;
+    }
+    for (const re of CLIENT_NAMES) if (re.test(text)) hits.push(`${file}: ${re}`);
+  }
+  assert.deepStrictEqual(hits, []);
+});

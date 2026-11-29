@@ -1,5 +1,4 @@
 import { formatElapsed, stageLabel, waitingLabel } from './list.js';
-import { ringModel } from './ring2d.js';
 
 export const GOAL_VIEWS = ['formatted', 'markdown'];
 export const GOAL_VIEW_LABELS = { formatted: 'Formatted', markdown: 'Markdown' };
@@ -68,10 +67,4 @@ export function findingsText(findings) {
 
 export function safeLink(url) {
   return typeof url === 'string' && /^https?:\/\//i.test(url) ? url : null;
-}
-
-export function roomFacts(summary) {
-  const model = ringModel(summary && summary.ring, summary || {});
-  const iteration = `Iteration ${Number(summary && summary.iteration) || 1} of ${Number(summary && summary.maxIterations) || 1}`;
-  return [stageLabel(model.botStage), summary && summary.tier, iteration].filter(Boolean);
 }

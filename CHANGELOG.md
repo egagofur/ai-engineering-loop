@@ -4,6 +4,14 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 ## Unreleased
 
+- **Changed:** Studio is now a workspace with five pages (Studio, Inbox, Runs, Projects, plus a Run and a card drawer), rebuilt in the visual language of `studio/DESIGN.md`: paper and ink cards on a warm grey ground, pill navigation with a sliding active pill, the Urbanist typeface served by Studio, AEL orange only for things that need you, light and dark themes with a circular reveal, `⌘K` search and `g`+letter shortcuts. Motion runs on GSAP and is skipped entirely under `prefers-reduced-motion`.
+- **Removed:** the 3D restaurant kitchen, its bot and diners, and the vendored three.js. The Run's stage, waits and history now show as stage dots, the loop board and the Run drawer.
+- **Added:** `ael run --issue <n|#n|issue url>` links a Run to its GitLab or GitHub card. Studio matches older Runs from `#n` in the task, the branch name or the delivery summary and marks them inferred.
+- **Added:** Studio run log: one readable record per Run (start and end, time per stage, time waiting for you, iterations, verdict, findings, merge request, host). `GET /api/runs`.
+- **Added:** Studio GitLab inbox: the cards assigned to you, polled every 2 minutes through `glab`, with an OS notification for new cards and cards moved into a watched column, and one catch-up summary after Studio was off.
+- **Added:** Studio card actions (comment, move column, assign me, link MR), each previewed and confirmed, and written to an audit log. Studio never edits or closes a card.
+- **Added:** add a project from Studio: scan your development folder for git repositories and run `ael init` in the background.
+
 ## 3.2.0 - 2026-11-24
 
 Studio rewritten in Svelte 5 with a smoother 3D kitchen (#182, #183).

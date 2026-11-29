@@ -59,7 +59,7 @@ Visual direction (picked from mockups): **C. project list on the left (2D) + loo
 │ PROJECTS             │  socialcrab/orch · T2 · iteration 2/3            │
 │ ◉ ael · Freeze?      │            GOAL ✓                                │
 │ ● socialcrab/orch    │   DELIVER ○        ✓ MAKER       3D ring,        │
-│ ● dltx/backend       │   JUDGE  ○  [Devil's Advocate]  ✓ VERIFY  bot     │
+│ ● acme/backend       │   JUDGE  ○  [Devil's Advocate]  ✓ VERIFY  bot     │
 │ ○ aduhai/cms         │            ◉ REVIEW ← bot here          circling │
 │                      │  Goal (goal.md) · findings · PR · receipt · assumptions │
 └──────────────────────┴──────────────────────────────────────────────────┘

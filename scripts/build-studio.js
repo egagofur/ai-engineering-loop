@@ -12,9 +12,13 @@ const ROOT = path.join(__dirname, '..');
 const APP = path.join(ROOT, 'studio', 'app');
 const CONFIG = path.join(ROOT, 'studio', 'vite.config.mjs');
 const LICENSES = [
-  ['three.LICENSE', path.join(ROOT, 'studio', 'vendor', 'three.LICENSE')],
-  ['svelte.LICENSE', path.join(ROOT, 'node_modules', 'svelte', 'LICENSE.md')]
+  ['svelte.LICENSE', path.join(ROOT, 'node_modules', 'svelte', 'LICENSE.md')],
+  ['urbanist.OFL', path.join(ROOT, 'node_modules', '@fontsource-variable', 'urbanist', 'LICENSE')]
 ];
+// GSAP ships no license file; its package names the Standard no-charge license.
+const NOTICES = {
+  'gsap.LICENSE': "GSAP (https://gsap.com) is used under the Standard 'no charge' license: https://gsap.com/standard-license\n"
+};
 
 async function build(outDir) {
   let vite;
@@ -28,6 +32,7 @@ async function build(outDir) {
   const licenses = path.join(outDir, 'licenses');
   fs.mkdirSync(licenses, { recursive: true });
   for (const [name, source] of LICENSES) fs.copyFileSync(source, path.join(licenses, name));
+  for (const [name, text] of Object.entries(NOTICES)) fs.writeFileSync(path.join(licenses, name), text);
 }
 
 function listFiles(dir, base = dir) {
