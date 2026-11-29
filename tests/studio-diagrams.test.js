@@ -132,3 +132,9 @@ test('DA review: a Run folder that is a symlink is not read', { skip: process.pl
   fs.symlinkSync(elsewhere, path.join(root, '.ai-engineering-loop', 'runs', 'run-link'));
   assert.equal(diagrams.changesOf(root, 'run-link'), null);
 });
+
+test('a "/*" inside a // comment or a string does not swallow the file', () => {
+  const erd = diagrams.parseDbml('// generated from src/entities/*.ts\nTable "a" {\n "id" uuid [pk, default: `gen()`]\n "note" text [note: \'see /* here\']\n}\n/* block\n comment */\nTable b {\n id int [pk]\n a_id uuid [ref: > a.id]\n}');
+  assert.deepEqual(erd.tables.map((table) => [table.name, table.columns.length]), [['a', 2], ['b', 2]]);
+  assert.equal(erd.refs.length, 1);
+});

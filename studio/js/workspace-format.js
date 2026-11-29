@@ -319,7 +319,7 @@ export const TIMELINE_STATUS = {
 // ERD layout: tables as cards in columns, most-connected first, so related
 // tables sit near each other; edges run from the foreign-key row to the
 // referenced row. Pixel positions only; the view draws them.
-export function erdLayout(schema, { columnWidth = 240, gapX = 72, gapY = 28, head = 38, rowHeight = 26, maxColumns = 4 } = {}) {
+export function erdLayout(schema, { columnWidth = 240, gapX = 72, gapY = 28, head = 38, rowHeight = 26, maxColumns = 8 } = {}) {
   const tables = (schema && schema.tables) || [];
   if (!tables.length) return { width: 0, height: 0, tables: [], edges: [] };
   const degree = new Map(tables.map((table) => [table.name, 0]));

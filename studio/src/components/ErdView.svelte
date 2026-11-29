@@ -4,6 +4,7 @@
   import Drawer from './Drawer.svelte';
   import Icon from './Icon.svelte';
   import Select from './Select.svelte';
+  import Seg from './Seg.svelte';
   import { css } from '../css.js';
   import { fetchErd } from '../../js/api.js';
   import { erdLayout } from '../../js/workspace-format.js';
@@ -12,7 +13,15 @@
   let data = $state(null);
   let problem = $state(null);
   let focus = $state(null);
-  const layout = $derived(data && data.schema ? erdLayout(data.schema) : null);
+  let only = $state(false);
+  // With a table chosen, "Connected" draws only it and its neighbours.
+  const shown = $derived.by(() => {
+    if (!data || !data.schema) return null;
+    if (!only || !focus || !near) return data.schema;
+    return { tables: data.schema.tables.filter((table) => near.has(table.name)), refs: data.schema.refs.filter((ref) => near.has(ref.from.table) && near.has(ref.to.table)) };
+  });
+  const layout = $derived(shown ? erdLayout(shown) : null);
+  const tableOptions = $derived(data && data.schema ? [{ id: '', label: 'All tables' }, ...data.schema.tables.map((table) => ({ id: table.name, label: table.name, hint: `${table.columns.length}` }))] : []);
   const near = $derived.by(() => {
     if (!focus || !data || !data.schema) return null;
     const set = new Set([focus]);
@@ -32,11 +41,15 @@
 
 <Drawer title="Database" sub={data && data.file ? `${projectName} · ${data.file}` : projectName} wide {onclose}>
   {#if problem}<p class="notice">{problem}</p>{/if}
-  {#if data && data.files.length > 1}
-    <div class="toolbar"><Select label="Schema file" icon="file" value={data.file} options={data.files.map((file) => ({ id: file, label: file }))} onchange={(next) => load(next)} /></div>
+  {#if data && data.schema}
+    <div class="toolbar">
+      {#if data.files.length > 1}<Select label="Schema file" icon="file" value={data.file} options={data.files.map((file) => ({ id: file, label: file }))} onchange={(next) => load(next)} />{/if}
+      <Select label="Table" icon="search" value={focus || ''} placeholder="Find a table" options={tableOptions} searchAt={2} onchange={(next) => { focus = next || null; only = Boolean(next) && data.schema.tables.length > 12; }} />
+      {#if focus}<Seg value={only ? 'near' : 'all'} label="Show" onchange={(next) => (only = next === 'near')} options={[{ id: 'all', label: 'All tables' }, { id: 'near', label: 'Connected only' }]} />{/if}
+    </div>
   {/if}
   {#if layout && layout.tables.length}
-    <p class="muted erd__hint">{layout.tables.length} tables · {layout.edges.length} references. * means not null. Click a table to highlight what it connects to.</p>
+    <p class="muted erd__hint">{data.schema.tables.length} tables · {data.schema.refs.length} references{only ? ` · showing ${layout.tables.length} connected to ${focus}` : ''}. * means not null. Click a table to highlight what it connects to.</p>
     <div class="erd" role="group" aria-label="Tables and references">
       <div class="erd__canvas" use:css={{ width: `${layout.width}px`, height: `${layout.height}px` }}>
         <svg class="erd__edges" width={layout.width} height={layout.height} aria-hidden="true">
@@ -45,7 +58,7 @@
         {#each layout.tables as table (table.name)}
           <button type="button" class="erd__table" class:is-focus={focus === table.name} class:is-dim={near && !near.has(table.name)} aria-pressed={focus === table.name}
             use:css={{ left: `${table.x}px`, top: `${table.y}px`, width: `${table.width}px`, height: `${table.height}px` }}
-            onclick={() => (focus = focus === table.name ? null : table.name)}>
+            onclick={() => { focus = focus === table.name ? null : table.name; if (!focus) only = false; }}>
             <span class="erd__head"><Icon name="file" size="sm" />{table.name}</span>
             {#each table.columns as column (column.name)}
               <span class="erd__col" title={[column.pk && 'primary key', column.fk && 'foreign key', column.notNull && 'not null', column.unique && 'unique'].filter(Boolean).join(', ') || null}><span class="erd__key">{column.pk ? 'PK' : column.fk ? 'FK' : ''}</span><b>{column.name}{column.notNull ? '*' : ''}</b><small>{column.type}</small></span>
