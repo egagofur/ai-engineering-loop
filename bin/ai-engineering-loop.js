@@ -3163,7 +3163,7 @@ function handleSpecbook() {
   const specbook = require('../lib/studio/specbook.js');
   const action = process.argv[3] || 'list';
   const json = process.argv.includes('--json');
-  const positional = process.argv.slice(4).filter((arg, index, list) => !arg.startsWith('--') && !['--name', '--project', '--id', '--kind', '--limit', '--section'].includes(list[index - 1]));
+  const positional = process.argv.slice(4).filter((arg, index, list) => !arg.startsWith('--') && !['--name', '--project', '--id', '--kind', '--limit', '--section', '--write', '--by'].includes(list[index - 1]));
   const home = homeDir();
   const pick = () => {
     const list = specbook.registry(home);
@@ -3207,9 +3207,32 @@ function handleSpecbook() {
         markdown = lines.slice(start, end < 0 ? undefined : end).join('\n');
       }
       result = { id: entry.id, path: doc.path, title: doc.title, headings: doc.headings.map((heading) => heading.text), markdown };
-    } else throw Object.assign(new Error(`Unknown specbook action: ${action}`), { code: 'UNKNOWN_ACTION', fix: 'ael specbook list|add|remove|index|find|show' });
+    } else if (action === 'overview') {
+      // Without --write: a compact brief (titles and ids) for the agent that
+      // writes the overview. With --write <file.md|->: store it for Studio,
+      // keyed to the current index hash.
+      const diagrams = require('../lib/studio/diagrams.js');
+      const entry = pick();
+      const index = specbook.buildIndex(home, entry);
+      const target = argValue('--write');
+      if (target) {
+        const markdown = target === '-' ? fs.readFileSync(0, 'utf8') : fs.readFileSync(path.resolve(CWD, target), 'utf8');
+        const saved = diagrams.saveOverview(home, entry.id, index, markdown, { by: argValue('--by') || null });
+        result = { id: entry.id, saved: true, hash: saved.hash, chars: saved.markdown.length };
+      } else {
+        const current = diagrams.specbookOverview(home, entry.id, index);
+        result = { id: entry.id, hash: index.hash, overview: current ? (current.stale ? 'stale' : 'current') : 'missing', brief: diagrams.overviewBrief(index) };
+      }
+    } else throw Object.assign(new Error(`Unknown specbook action: ${action}`), { code: 'UNKNOWN_ACTION', fix: 'ael specbook list|add|remove|index|find|show|overview' });
     if (json) console.log(JSON.stringify({ ok: true, action, ...result }));
     else if (action === 'show') console.log(result.markdown);
+    else if (action === 'overview') {
+      if (result.saved) log.success(`✓ Overview saved for ${result.id} (${result.chars} characters). Studio shows it until the specbook changes.`);
+      else {
+        console.log(result.brief);
+        console.log(`\n---\nOverview: ${result.overview}. Write a short Markdown overview from the brief above (main areas, how they connect, open questions), then: ael specbook overview --write overview.md`);
+      }
+    }
     else if (action === 'find') {
       if (!result.hits.length) console.log(`No spec matches "${result.query}".`);
       for (const hit of result.hits) console.log(`- ${hit.path} (${hit.kind}) ${hit.title}${hit.headings.length ? `\n    ${hit.headings.join(' · ')}` : ''}`);
@@ -5711,7 +5734,7 @@ Commands:
   migrate      Run major-version migrations (migrations/<major>.js); update apply calls it across a major
                --from <old-version> [--dry-run] [--json]
   projects     Registry of local projects with .ai-engineering-loop/ (~/.ai-engineering-loop/projects.json)
-  specbook     list | add <folder> [--name <n>] [--project <path>] | remove <id> | index | find "<words|ids>" | show <path> [--section <heading>] [--id <id>] [--json]
+  specbook     list | add <folder> [--name <n>] [--project <path>] | remove <id> | index | find "<words|ids>" | show <path> [--section <heading>] | overview [--write <file.md|->] [--id <id>] [--json]
   timeline     import <plan.xlsx|.csv> [--sheet <name>] | show [--json]  (project plan vs Runs)
                list|add [dir]|remove [dir] [--json]
                scan --root <dir> [--depth 4]

@@ -220,3 +220,28 @@ test('W-11: the Gantt layout puts plan and actual bars on one day axis and group
   assert.equal(ganttLayout(plan, { now, zoom: 'month' }).rows[0].plan.width, 5 * 9);
   assert.deepEqual(ganttLayout({ rows: [] }).rows, []);
 });
+
+test('W-12: the ERD layout places tables in columns and draws one edge per reference', async () => {
+  const { erdLayout } = await load('workspace-format.js');
+  const schema = {
+    tables: [
+      { name: 'users', columns: [{ name: 'id' }, { name: 'email' }] },
+      { name: 'orders', columns: [{ name: 'id' }, { name: 'user_id' }] },
+      { name: 'items', columns: [{ name: 'order_id' }] },
+      { name: 'tags', columns: [{ name: 'id' }] }
+    ],
+    refs: [
+      { from: { table: 'orders', column: 'user_id' }, kind: '>', to: { table: 'users', column: 'id' } },
+      { from: { table: 'items', column: 'order_id' }, kind: '>', to: { table: 'orders', column: 'id' } }
+    ]
+  };
+  const layout = erdLayout(schema);
+  assert.equal(layout.tables[0].name, 'orders', 'the most connected table comes first');
+  assert.equal(new Set(layout.tables.map((table) => table.x)).size, 2, 'four tables in two columns');
+  for (const a of layout.tables) for (const b of layout.tables) {
+    if (a !== b && a.x === b.x) assert.ok(a.y + a.height <= b.y || b.y + b.height <= a.y, 'tables in one column do not overlap');
+  }
+  assert.equal(layout.edges.length, 2);
+  assert.match(layout.edges[0].d, /^M\d+ \d+ C/);
+  assert.deepEqual(erdLayout({ tables: [] }).tables, []);
+});
