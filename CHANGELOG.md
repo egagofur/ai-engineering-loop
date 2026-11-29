@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 ## Unreleased
 
+## 3.3.0 - 2026-11-30
+
+AEL Studio becomes a local workspace: GitLab tasks, run log, specbook, planner, reports, timeline and diagrams, in a new light design (#185-#191).
+
 - **Added:** Studio pinned projects: a pin on each project card lists that project first everywhere; Tasks and Runs default to pinned projects.
 - **Added:** Studio Drawings: a project's Excalidraw files and diagram images (and Excalidraw files beside the project) in one gallery, drawn by Studio and opened on a pan/zoom canvas.
 - **Changed:** Studio's database diagram is a pan/pinch-zoom canvas with table search and a "connected only" view; charts show their values on hover; the Live status chip has no dot; Studio fits tablets (768-1100 px).
