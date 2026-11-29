@@ -27,7 +27,7 @@
     {#each changes.areas as area (area.name)}
       <button type="button" class="changes__area" aria-expanded={open === area.name} onclick={() => (open = open === area.name ? null : area.name)}>
         <span class="changes__name mono">{area.name}</span>
-        <span class="changes__bar" aria-hidden="true"><i class="is-add" use:css={{ width: `${(area.added / max) * 100}%` }}></i><i class="is-del" use:css={{ width: `${(area.removed / max) * 100}%` }}></i></span>
+        <span class="changes__bar" aria-hidden="true" data-tip={`${area.name}: +${area.added} added, −${area.removed} removed in ${area.files.length} file${area.files.length === 1 ? '' : 's'}`}><i class="is-add" use:css={{ width: `${(area.added / max) * 100}%` }}></i><i class="is-del" use:css={{ width: `${(area.removed / max) * 100}%` }}></i></span>
         <span class="changes__num">{area.files.length} · +{area.added} −{area.removed}</span>
       </button>
       {#if open === area.name}

@@ -57,7 +57,7 @@
 
   {#if record && record.durationMs !== 0}
     <span class="section-label">Time per stage</span>
-    <div class="strip" aria-hidden="true">{#each shares as item (item.stage)}<i use:css={{ flex: `${item.share} 0 0` }}></i>{/each}</div>
+    <div class="strip" aria-hidden="true">{#each shares as item (item.stage)}<i use:css={{ flex: `${item.share} 0 0` }} data-tip={`${item.name} · ${duration(item.ms)} · ${Math.round(item.share * 100)}%`}></i>{/each}</div>
     <dl class="kv mt-14">
       {#each shares as item (item.stage)}<dt>{item.name}</dt><dd>{duration(item.ms)}</dd>{/each}
       {#each record.waits.items as wait, index (index)}<dt>Waited for {WAIT_KIND[wait.kind] || wait.kind}</dt><dd>{wait.ms == null ? 'still waiting' : duration(wait.ms)}</dd>{/each}

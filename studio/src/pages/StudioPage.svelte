@@ -66,8 +66,7 @@
       {#if queue.length}<a class="linkbtn" href="#/studio" onclick={(event) => { event.preventDefault(); openLayer({ type: 'run', projectId: first.run.targetId, runId: first.run.runId }); }}>{queue.length} waiting for you</a>{:else}nothing waits for you{/if}
     {/snippet}
     {#snippet actions()}
-      <span class="statchip" title="Studio reads your projects every 2 seconds">
-        <span class="statchip__dot"><span class="live" class:is-off={studio.live !== 'live'}></span></span>
+      <span class="statchip statchip--plain" data-tip="Studio reads your projects every 2 seconds">
         <span><b>{studio.live === 'live' ? 'Live' : studio.live === 'offline' ? 'Offline' : 'Reconnecting'}</b><small>{studio.projects.length} project{studio.projects.length === 1 ? '' : 's'} watched</small></span>
       </span>
       <a class="btn btn--primary" href="#/inbox"><Icon name="inbox" />Open inbox</a>
@@ -78,7 +77,7 @@
     <article class="kpi kpi--ink">
       <span class="kpi__label"><Icon name="bolt" />Runs moving</span>
       <span class="kpi__value"><Count value={live.length} /></span>
-      <span class="kpi__foot">{live.length - queue.length} working · {queue.length} waiting<Spark values={startsPerDay} /></span>
+      <span class="kpi__foot">{live.length - queue.length} working · {queue.length} waiting<Spark values={startsPerDay} tips={startsPerDay.map((n, index) => `${new Date(Date.now() - (startsPerDay.length - 1 - index) * 86_400_000).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}: ${n} Run${n === 1 ? '' : 's'} started`)} /></span>
     </article>
     <article class="kpi">
       <span class="kpi__label"><Icon name="flag" />Waiting for you</span>
@@ -189,7 +188,7 @@
         <a class="btn btn--sm" href="#/runs">Details</a>
       </header>
       {#if stageWeek.sum}
-        <div class="strip" aria-hidden="true">{#each stageWeek.items as item (item.stage)}<i use:css={{ flex: `${item.share} 0 0` }}></i>{/each}</div>
+        <div class="strip" aria-hidden="true">{#each stageWeek.items as item (item.stage)}<i use:css={{ flex: `${item.share} 0 0` }} data-tip={`${STAGE_NAMES[item.stage]} · ${duration(item.ms)} · ${Math.round(item.share * 100)}%`}></i>{/each}</div>
         <dl class="kv mt-14">
           {#each stageWeek.items as item (item.stage)}<dt>{STAGE_NAMES[item.stage]}</dt><dd>{duration(item.ms)} · {Math.round(item.share * 100)}%</dd>{/each}
           <dt>Waiting for you</dt><dd>{duration(stageWeek.wait)}</dd>

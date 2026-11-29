@@ -87,9 +87,9 @@
           {#each layout.groups as group, index (group.name + index)}
             {#if group.name}<div class="gantt__grouprow" aria-hidden="true"></div>{/if}
             {#each group.rows as row (row.id)}
-              <div class="gantt__row" aria-hidden="true">
-                <i class="gantt__plan" use:css={{ left: `${row.plan.left}px`, width: `${row.plan.width}px` }}></i>
-                {#if row.actualBar}<i class="gantt__actual" class:is-open={row.actualBar.open} class:is-late={row.lateDays > 0} class:is-done={row.status === 'done'} use:css={{ left: `${row.actualBar.left}px`, width: `${row.actualBar.width}px` }}></i>{/if}
+              <div class="gantt__row">
+                <i class="gantt__plan" use:css={{ left: `${row.plan.left}px`, width: `${row.plan.width}px` }} data-tip={`Plan · ${fmt(row.start)} – ${fmt(row.end)}`}></i>
+                {#if row.actualBar}<i class="gantt__actual" class:is-open={row.actualBar.open} class:is-late={row.lateDays > 0} class:is-done={row.status === 'done'} use:css={{ left: `${row.actualBar.left}px`, width: `${row.actualBar.width}px` }} data-tip={`Actual · ${new Date(row.actual.start).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} – ${row.actual.end ? new Date(row.actual.end).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : 'now'}${row.lateDays ? ` · ${row.lateDays}d late` : ''}`}></i>{/if}
               </div>
             {/each}
           {/each}
