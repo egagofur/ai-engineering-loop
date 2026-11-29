@@ -42,7 +42,7 @@ test('every card action is previewed first; only the previewed payload is sent a
   assert.equal(entry.ok, true);
   assert.equal(entry.actor, 'Ega');
   assert.equal(entry.key, 'g/r#7');
-  assert.equal((fs.statSync(auditFile(dir)).mode & 0o777), 0o600);
+  if (process.platform !== 'win32') assert.equal((fs.statSync(auditFile(dir)).mode & 0o777), 0o600);
   for (const [input, summary] of [
     [{ action: 'comment', text: 'On it' }, 'Comment on g/r#7 "Fix login"'],
     [{ action: 'assign' }, 'Assign yourself to g/r#7 "Fix login"'],
@@ -88,7 +88,7 @@ test('project scan lists git repos under the scan roots, skips registered ones a
   fs.mkdirSync(path.join(root, 'work/app-b/.ai-engineering-loop'));
   const registered = new Set([fs.realpathSync(path.join(root, 'work/app-b'))]);
   const found = scanProjects(dir, { registered });
-  assert.deepEqual(found.map((item) => [path.relative(root, item.path), item.initialized]), [['work/app-a', false]]);
+  assert.deepEqual(found.map((item) => [path.relative(root, item.path).split(path.sep).join('/'), item.initialized]), [['work/app-a', false]]);
   const custom = home({ studio: { scanRoots: ['~/code'] } });
   fs.mkdirSync(path.join(custom, 'code', 'x', '.git'), { recursive: true });
   assert.deepEqual(scanProjects(custom).map((item) => item.name), ['x']);

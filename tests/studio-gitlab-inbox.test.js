@@ -141,7 +141,7 @@ test('after Studio was off, the catch-up sends one summary notification', async 
   assert.match(notices[0], /^AEL: GitLab \| 3 new cards since /);
   const saved = JSON.parse(fs.readFileSync(inboxFile(dir), 'utf8'));
   assert.equal(saved.events.length, 3, 'events survive a restart');
-  assert.equal((fs.statSync(inboxFile(dir)).mode & 0o777), 0o600, 'the inbox file is private');
+  if (process.platform !== 'win32') assert.equal((fs.statSync(inboxFile(dir)).mode & 0o777), 0o600, 'the inbox file is private');
 });
 
 test('a GitLab error is kept per source with its fix, and polling can be switched off', async () => {

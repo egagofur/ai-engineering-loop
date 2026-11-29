@@ -1,6 +1,9 @@
 // Studio motion (studio/DESIGN.md §6). One place for every duration and ease;
 // d() turns all of it off under prefers-reduced-motion.
-import { gsap } from 'gsap';
+import * as GSAP from 'gsap';
+
+// gsap is CommonJS for Node 18 (tests) and ESM for the bundle.
+const gsap = GSAP.gsap || (GSAP.default && GSAP.default.gsap) || GSAP.default;
 
 const reduced = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: true };
 const finePointer = typeof matchMedia === 'function' ? matchMedia('(hover: hover) and (pointer: fine)') : { matches: false };
