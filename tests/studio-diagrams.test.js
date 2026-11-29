@@ -15,8 +15,8 @@ test('W-12: a Run\'s changes come from diff.patch, grouped by area and set again
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'diff.patch'), [
     'diff --git a/src/billing/invoice.js b/src/billing/invoice.js', '--- a/src/billing/invoice.js', '+++ b/src/billing/invoice.js', '@@ -1,2 +1,3 @@', '-old', '+new', '+more',
-    'diff --git a/src/billing/export.test.js b/src/billing/export.test.js', 'new file mode 100644', '--- /dev/null', '+++ b/src/billing/export.test.js', '+a', '+b',
-    'diff --git a/README.md b/README.md', 'deleted file mode 100644', '--- a/README.md', '+++ /dev/null', '-gone',
+    'diff --git a/src/billing/export.test.js b/src/billing/export.test.js', 'new file mode 100644', '--- /dev/null', '+++ b/src/billing/export.test.js', '@@ -0,0 +1,2 @@', '+a', '+b',
+    'diff --git a/README.md b/README.md', 'deleted file mode 100644', '--- a/README.md', '+++ /dev/null', '@@ -1 +0,0 @@', '-gone',
     ''
   ].join('\n'));
   fs.writeFileSync(path.join(dir, 'impact-map.json'), JSON.stringify({ files: [{ path: 'src/billing/invoice.js' }, { path: 'src/billing/api.js' }] }));
@@ -105,4 +105,28 @@ test('W-12: the specbook map and the agent overview cached by index hash', () =>
   assert.equal(diagrams.specbookOverview(home, 'book', index).stale, false);
   assert.equal(diagrams.specbookOverview(home, 'book', { ...index, hash: 'h2' }).stale, true, 'a changed specbook marks the overview stale');
   assert.throws(() => diagrams.saveOverview(home, 'book', index, '  '), (error) => error.code === 'OVERVIEW_EMPTY');
+});
+
+test('DA review: hostile .dbml stays fast; index lines are not columns; anonymous Ref blocks; SQL comments in diffs', () => {
+  for (const text of ['Table t {\n a' + ' '.repeat(3000) + '!\n}', '\n'.repeat(200_000) + 'x', 'Ref: ' + 'a'.repeat(500_000), '/*'.repeat(100_000), 'Table '.repeat(50_000) + '{']) {
+    const started = Date.now();
+    diagrams.parseDbml(text);
+    assert.ok(Date.now() - started < 1500, `parsed ${text.length} characters in time`);
+  }
+  const users = diagrams.parseDbml('Table users {\n id int\n email varchar\n indexes {\n  email [unique]\n  id [pk]\n }\n}').tables[0];
+  assert.deepEqual(users.columns.map((column) => [column.name, column.pk]), [['id', true], ['email', false]]);
+  const anonymous = diagrams.parseDbml('Table users {\n id int\n}\nTable posts {\n uid int\n}\nRef {\n posts.uid > users.id\n}');
+  assert.equal(anonymous.refs.length, 1);
+  assert.equal(anonymous.tables[1].columns[0].fk, true);
+  const [file] = diagrams.parsePatch('diff --git a/q.sql b/q.sql\n--- a/q.sql\n+++ b/q.sql\n@@ -1,2 +1,2 @@\n--- old comment\n+++ new\n');
+  assert.deepEqual([file.added, file.removed], [1, 1], 'a removed SQL comment line is a change, not a header');
+});
+
+test('DA review: a Run folder that is a symlink is not read', { skip: process.platform === 'win32' }, () => {
+  const root = tmp();
+  const elsewhere = tmp();
+  fs.writeFileSync(path.join(elsewhere, 'diff.patch'), 'diff --git a/x b/x\n@@ -0,0 +1 @@\n+secret\n');
+  fs.mkdirSync(path.join(root, '.ai-engineering-loop', 'runs'), { recursive: true });
+  fs.symlinkSync(elsewhere, path.join(root, '.ai-engineering-loop', 'runs', 'run-link'));
+  assert.equal(diagrams.changesOf(root, 'run-link'), null);
 });
