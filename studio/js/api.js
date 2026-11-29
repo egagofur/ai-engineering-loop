@@ -119,8 +119,8 @@ export async function fetchSpecCandidates() {
   return (await request('/api/specbooks/candidates')).candidates;
 }
 
-export async function addSpecbook(path, name = null) {
-  return request('/api/specbooks', { method: 'POST', body: { path, ...(name ? { name } : {}) } });
+export async function addSpecbook(path, name = null, candidate = null) {
+  return request('/api/specbooks', { method: 'POST', body: { ...(candidate ? { candidate } : { path }), ...(name ? { name } : {}) } });
 }
 
 export async function fetchSpecDoc(id, path) {

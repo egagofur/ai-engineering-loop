@@ -96,9 +96,9 @@
     searchTimer = setTimeout(() => searchSpecbook(bookId, text).then((found) => { hits = found; }).catch(() => {}), 160);
   });
 
-  async function add(path) {
+  async function add(path, candidate = null) {
     try {
-      const result = await addSpecbook(path);
+      const result = await addSpecbook(path, null, candidate);
       toast(`Specbook ${result.specbook.name} added`);
       manual = '';
       await load();
@@ -141,12 +141,12 @@
   {#if books && !books.length}
     <section class="card card--flush list-card" aria-label="Add a specbook">
       <header class="chead"><div class="chead__text"><h2>Add a specbook</h2><p>A folder of Markdown specs: requirements, FSDs, test scenarios. Studio indexes it without AI and links it to your cards.</p></div></header>
-      {#each candidates as item (item.path)}
+      {#each candidates as item (item.key)}
         <div class="lrow">
           <span class="lrow__ico"><Icon name="book" /></span>
-          <span class="cell"><b>{item.name}</b><small class="mono">{item.path} · {item.files} files</small></span>
+          <span class="cell"><b>{item.name}</b><small class="mono">{item.label} · {item.files} files</small></span>
           <span class="lrow__side"></span>
-          <button type="button" class="btn btn--sm btn--primary" onclick={() => add(item.path)}>Add</button>
+          <button type="button" class="btn btn--sm btn--primary" onclick={() => add(null, item.key)}>Add</button>
         </div>
       {/each}
       <form class="toolbar pad-form" onsubmit={(event) => { event.preventDefault(); if (manual.trim()) add(manual.trim()); }}>

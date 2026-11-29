@@ -119,7 +119,9 @@ test('specbooks: add, list, read a document with its linked cards and backlinks,
   await withStudio({ home, gitlab, remote: () => ({ host: 'gl.test', project: 'g/backend' }) }, async (base) => {
     const candidates = await api(base, '/api/specbooks/candidates');
     assert.deepEqual(candidates.body.candidates.map((item) => item.name), ['team-specs'], 'spec folders inside registered projects are offered');
-    const added = await api(base, '/api/specbooks', { path: specs });
+    assert.equal(JSON.stringify(candidates.body).includes(specs), false, 'suggestions carry a key, not the folder path');
+    const added = await api(base, '/api/specbooks', { candidate: candidates.body.candidates[0].key });
+    assert.equal(JSON.stringify(added.body).includes(work), false, 'the reply carries no absolute path');
     assert.equal(added.body.specbook.id, 'team-specs');
     const list = await api(base, '/api/specbooks');
     assert.equal(list.body.specbooks[0].docs.length, 3);
@@ -204,6 +206,11 @@ test('W-18: a specbook lists the projects it belongs to; a project can be linked
     assert.deepEqual((await api(base, '/api/specbooks')).body.specbooks[0].projects, [id]);
     await api(base, '/api/specbooks/shared-specs/projects', { projectId: id, link: false });
     assert.deepEqual((await api(base, '/api/specbooks')).body.specbooks[0].projects, []);
+    const inner = specbook.registry(home).find((entry) => entry.path.startsWith(root));
+    specbook.linkProject(home, inner.id, root, false);
+    assert.deepEqual(specbook.specbookFor(home, root, [work, root]).map((entry) => entry.id), [], 'DA-01: unlinking wins over "the folder sits inside the project"');
+    specbook.addSpecbook(home, specs, { projects: [root] });
+    assert.deepEqual(specbook.specbookFor(home, path.join(work, 'old', 'backend'), [path.join(work, 'old', 'backend'), root]).map((entry) => entry.id), [], 'DA-02: a project with the same folder name is not linked');
     assert.equal((await api(base, '/api/specbooks/shared-specs/projects', { projectId: 'ffffffffffff' })).status, 404);
     assert.equal((await api(base, '/api/specbooks/nope/projects', { projectId: id })).status, 404);
   });
