@@ -604,3 +604,17 @@ input,textarea,select{font:inherit;color:inherit}
 .erd__key{font-size:var(--fs-2xs);letter-spacing:-.02em;font-weight:800;color:var(--brand)}
 .lrow--static:hover{background:transparent}
 @media (prefers-reduced-motion:reduce){.erd__edges path,.erd__table,.changes__area{transition:none}}
+
+/* Chart hover */
+.spark.is-live{pointer-events:auto}
+.spark__hit{fill:transparent;cursor:default}
+.spark__dot{fill:currentColor;stroke:var(--card);stroke-width:1.5}
+.kpi--ink .spark__dot{stroke:var(--ink-card)}
+.strip i[data-tip],.gantt__plan[data-tip],.gantt__actual[data-tip],.lanes__wait[data-tip],.changes__bar[data-tip]{cursor:default}
+.strip i[data-tip]:hover{filter:brightness(1.15)}
+.lanes__wait{pointer-events:auto}
+.lanes__legend{display:flex;flex-wrap:wrap;gap:14px;margin:0 0 10px;font-size:var(--fs-xs);color:var(--muted)}
+.lanes__legend span{display:inline-flex;align-items:center;gap:6px}
+.lanes__key{display:inline-block;width:22px;height:10px;border-radius:var(--r-pill);background:var(--ink)}
+.lanes__key--wait{background:repeating-linear-gradient(135deg,var(--ink) 0 4px,var(--muted) 4px 7px)}
+.statchip--plain{padding-left:16px}

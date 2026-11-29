@@ -12,11 +12,15 @@
 
   onMount(() => {
     const show = (event) => {
-      const target = event.target.closest?.('.top [data-tip]');
-      if (!target || innerWidth <= 760) return;
+      const target = event.target.closest?.('[data-tip]');
+      if (!target || !target.dataset.tip) return;
+      const inTop = Boolean(target.closest('.top'));
+      if (inTop && innerWidth <= 760) return;
       if (target.classList.contains('tnav__item') && innerWidth >= 1280) return;
       const box = target.getBoundingClientRect();
-      const next = { text: target.dataset.tip, x: box.left + box.width / 2, y: box.bottom + 10 };
+      // Below the top bar; above anything else (charts sit under the pointer).
+      const below = inTop || box.top < 60;
+      const next = { text: target.dataset.tip, x: Math.min(Math.max(box.left + box.width / 2, 80), innerWidth - 80), y: below ? box.bottom + 10 : box.top - 10, above: !below };
       queueMicrotask(() => { tip = next; });
     };
     // focusout fires synchronously while Svelte removes a focused element;
@@ -35,4 +39,4 @@
   });
 </script>
 
-{#if tip}<div class="tip" role="tooltip" bind:this={el} use:css={{ left: `${tip.x}px`, top: `${tip.y}px`, translate: '-50% 0' }}>{tip.text}</div>{/if}
+{#if tip}<div class="tip" role="tooltip" bind:this={el} use:css={{ left: `${tip.x}px`, top: `${tip.y}px`, translate: tip.above ? '-50% -100%' : '-50% 0' }}>{tip.text}</div>{/if}

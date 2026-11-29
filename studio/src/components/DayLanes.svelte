@@ -6,8 +6,10 @@
 
   let { plan, onopen } = $props();
   const ROW = 34;
+  const WAIT = { freeze: 'Freeze', question: 'answer', approval: 'delivery approval' };
 </script>
 
+<p class="lanes__legend"><span><i class="lanes__key"></i>Run (orange while running)</span><span><i class="lanes__key lanes__key--wait"></i>Striped: the Run waited for you (Freeze, a question, delivery approval)</span></p>
 <div class="lanes" role="group" aria-label="Runs by project and hour">
   <div class="lanes__axis" aria-hidden="true">
     <span class="lanes__name"></span>
@@ -23,9 +25,9 @@
           <button type="button" class="lanes__bar is-{result.tone}" class:is-live={bar.live}
             use:css={{ left: `${bar.left * 100}%`, width: `${bar.width * 100}%`, top: `${bar.row * ROW + 4}px` }}
             aria-label={`${bar.record.title}, ${clock(new Date(bar.start).toISOString())} to ${bar.live ? 'now' : clock(new Date(bar.end).toISOString())}, ${result.label}`}
-            title={`${bar.record.title} · ${clock(new Date(bar.start).toISOString())}–${bar.live ? 'now' : clock(new Date(bar.end).toISOString())} · ${duration(bar.end - bar.start)}`}
+            data-tip={`${bar.record.title} · ${clock(new Date(bar.start).toISOString())}–${bar.live ? 'now' : clock(new Date(bar.end).toISOString())} · ${duration(bar.end - bar.start)}`}
             onclick={() => onopen(bar.record)}>
-            {#each bar.waits as wait, index (index)}<i class="lanes__wait" aria-hidden="true" use:css={{ left: `${wait.left * 100}%`, width: `${wait.width * 100}%` }}></i>{/each}
+            {#each bar.waits as wait, index (index)}<i class="lanes__wait" aria-hidden="true" use:css={{ left: `${wait.left * 100}%`, width: `${wait.width * 100}%` }} data-tip={`Waited for your ${WAIT[wait.kind] || 'answer'} · ${duration(Math.round(wait.width * (bar.end - bar.start)))}`}></i>{/each}
             <span class="lanes__label">{bar.record.title}</span>
           </button>
         {/each}

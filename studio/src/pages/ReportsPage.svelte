@@ -32,6 +32,12 @@
     }).catch((error) => { problem = error.message; });
   });
 
+  // Sparkline points with a label each; empty windows are skipped.
+  function spark(metric) {
+    const shown = report.weeks.map((week, index) => ({ week, value: metric.series[index] })).filter((item) => item.value !== null);
+    return { values: shown.map((item) => item.value), tips: shown.map((item) => `7 days to ${new Date(item.week.end).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}: ${metricValue(metric, item.value)}`) };
+  }
+
   onMount(() => page(root));
 </script>
 
@@ -67,7 +73,7 @@
           <span class="kpi__foot">
             {#if trend}<span class="chip-mini" class:is-good={metric.good} class:is-bad={metric.good === false}>{trend}</span>{/if}
             <span>{metric.baseline !== null ? `before: ${metricValue(metric, metric.baseline)}` : 'no earlier data'}</span>
-            <Spark values={metric.series.filter((value) => value !== null)} />
+            <Spark {...spark(metric)} />
           </span>
           <p class="kpi__note">{metric.explain} · {metric.samples} sample{metric.samples === 1 ? '' : 's'}{metric.id === 'leadTime' && !metric.samples ? ' (needs Runs linked to GitLab cards Studio has seen)' : ''}</p>
         </article>
