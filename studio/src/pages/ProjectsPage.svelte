@@ -4,7 +4,8 @@
   import PageHead from '../components/PageHead.svelte';
   import StageDots from '../components/StageDots.svelte';
   import ErdView from '../components/ErdView.svelte';
-  import { studio, openLayer, toast, loadProjects } from '../store.svelte.js';
+  import DrawingsView from '../components/DrawingsView.svelte';
+  import { studio, openLayer, toast, loadProjects, pinnedFirst, togglePin, isPinned } from '../store.svelte.js';
   import { go } from '../router.svelte.js';
   import { page } from '../motion.js';
   import { fetchCandidates, fetchInitJobs, fetchSpecbooks, startInit } from '../../js/api.js';
@@ -18,6 +19,7 @@
   let timer = null;
   let books = $state([]);
   let erdFor = $state(null);
+  let drawingsFor = $state(null);
   const booksFor = (id) => books.filter((book) => (book.projects || []).includes(id));
 
   const runsFor = (id) => studio.runs.filter((run) => run.projectId === id);
@@ -99,12 +101,12 @@
   {/if}
 
   <div class="grid mt-14">
-    {#each studio.projects as project (project.id)}
+    {#each pinnedFirst(studio.projects) as project (project.id)}
       {@const runs = runsFor(project.id)}
       <section class="card s-4 xl-6 lg-12 card--col" aria-label={project.name}>
         <header class="chead">
           <div class="chead__text"><h2>{project.name}</h2><p>{project.state === 'waiting' ? 'Needs you' : project.state === 'working' ? 'Working' : project.state === 'missing' ? 'Folder missing' : 'Idle'}</p></div>
-          <span class="live" class:is-brand={project.state === 'waiting'} class:is-off={project.state !== 'working' && project.state !== 'waiting'}></span>
+          <button type="button" class="ibtn ibtn--sm pinbtn" class:is-on={isPinned(project.id)} aria-pressed={isPinned(project.id)} aria-label={isPinned(project.id) ? `Unpin ${project.name}` : `Pin ${project.name}`} data-tip={isPinned(project.id) ? 'Pinned: listed first everywhere' : 'Pin: list it first everywhere'} onclick={() => togglePin(project.id)}><Icon name="pin" size="sm" /></button>
         </header>
         {#if project.run}
           <button type="button" class="frow" onclick={() => openLayer({ type: 'run', projectId: project.id, runId: project.run.runId })}>
@@ -122,6 +124,7 @@
         <div class="toolbar mt-14 toolbar--tight">
           <button type="button" class="btn btn--sm" onclick={() => go('runs', { project: project.id })}>Run log<Icon name="arrowR" size="sm" /></button>
           <button type="button" class="btn btn--sm" onclick={() => (erdFor = project)}><Icon name="sketch" size="sm" />Database</button>
+          <button type="button" class="btn btn--sm" onclick={() => (drawingsFor = project)}><Icon name="file" size="sm" />Drawings</button>
           {#each booksFor(project.id) as book (book.id)}
             <button type="button" class="btn btn--sm" onclick={() => go('specbook', { project: project.id, book: book.id })}><Icon name="book" size="sm" />{book.name}</button>
           {/each}
@@ -132,3 +135,4 @@
 </div>
 
 {#if erdFor}<ErdView projectId={erdFor.id} projectName={erdFor.name} onclose={() => (erdFor = null)} />{/if}
+{#if drawingsFor}<DrawingsView projectId={drawingsFor.id} projectName={drawingsFor.name} onclose={() => (drawingsFor = null)} />{/if}

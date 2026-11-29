@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 ## Unreleased
 
+- **Added:** Studio pinned projects: a pin on each project card lists that project first everywhere; Tasks and Runs default to pinned projects.
+- **Added:** Studio Drawings: a project's Excalidraw files and diagram images (and Excalidraw files beside the project) in one gallery, drawn by Studio and opened on a pan/zoom canvas.
+- **Changed:** Studio's database diagram is a pan/pinch-zoom canvas with table search and a "connected only" view; charts show their values on hover; the Live status chip has no dot; Studio fits tablets (768-1100 px).
+- **Fixed:** a `.dbml` file whose header comment contains `/*` (for example `// source: src/*.ts`) showed "No database schema found".
 - **Added:** Studio diagrams: what a Run changed (from `diff.patch`, against its impact map), a database ERD from the project's `.dbml` files, and a specbook map with an agent-written overview cached by index hash (`ael specbook overview [--write <file>]`).
 - **Added:** `ael timeline import <plan.xlsx|.csv>` and `ael timeline show`: import the project plan (no dependencies; the .xlsx is read with zlib) and compare it with the Runs that did the work. Studio's Timeline page shows plan and actual bars, days late and rows matched only by title.
 - **Added:** Studio Reports page: lead time, cycle time, waiting on you, first-pass rate, iterations and blocking findings per Run, rework and throughput for the last 7 days against the weeks before, as sentences with sparklines; download as Markdown or CSV.

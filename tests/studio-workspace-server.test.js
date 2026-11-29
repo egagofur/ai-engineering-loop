@@ -277,3 +277,16 @@ test('W-12: run changes, the project ERD and the specbook overview are served; u
     assert.equal(overview.body.map.folders[0].docs, 1);
   });
 });
+
+test('pinned projects are stored in the user config, newest first; unknown ids are refused', async () => {
+  const { projectId } = require('../lib/studio/instance.js');
+  const { home, root } = fixture();
+  const id = projectId(root);
+  await withStudio({ home }, async (base) => {
+    assert.deepEqual((await api(base, '/api/pins')).body.pinned, []);
+    assert.deepEqual((await api(base, '/api/pins', { projectId: id })).body.pinned, [id]);
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(home, '.ai-engineering-loop', 'config.json'), 'utf8')).studio.pinned, [id]);
+    assert.deepEqual((await api(base, '/api/pins', { projectId: id, pinned: false })).body.pinned, []);
+    assert.equal((await api(base, '/api/pins', { projectId: 'ffffffffffff' })).status, 404);
+  });
+});

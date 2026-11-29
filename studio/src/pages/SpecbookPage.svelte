@@ -4,7 +4,7 @@
   import PageHead from '../components/PageHead.svelte';
   import Seg from '../components/Seg.svelte';
   import Select from '../components/Select.svelte';
-  import { studio, openLayer, toast } from '../store.svelte.js';
+  import { studio, openLayer, toast, pinnedFirst } from '../store.svelte.js';
   import { route, go } from '../router.svelte.js';
   import { page, rows } from '../motion.js';
   import { addSpecbook, linkSpecbook, fetchSpecbooks, fetchSpecOverview, fetchSpecCandidates, fetchSpecDoc, searchSpecbook } from '../../js/api.js';
@@ -27,7 +27,7 @@
   const project = $derived(books && route.params.project && books.some((entry) => (entry.projects || []).includes(route.params.project)) ? route.params.project : 'all');
   const projectName = $derived(project === 'all' ? null : (studio.projects.find((item) => item.id === project) || {}).name || 'this project');
   // Only projects that have a specbook are offered as a filter.
-  const projectOptions = $derived(books ? [{ id: 'all', label: 'All projects' }, ...studio.projects.filter((item) => books.some((entry) => (entry.projects || []).includes(item.id))).map((item) => ({ id: item.id, label: item.name }))] : []);
+  const projectOptions = $derived(books ? [{ id: 'all', label: 'All projects' }, ...pinnedFirst(studio.projects).filter((item) => books.some((entry) => (entry.projects || []).includes(item.id))).map((item) => ({ id: item.id, label: item.name }))] : []);
   const linkOptions = $derived(book ? studio.projects.filter((item) => !(book.projects || []).includes(item.id)).map((item) => ({ id: item.id, label: item.name })) : []);
   const visible = $derived(books ? books.filter((item) => project === 'all' || (item.projects || []).includes(project)) : []);
   const bookId = $derived(visible.some((item) => item.id === route.params.book) ? route.params.book : (visible[0] && visible[0].id) || null);

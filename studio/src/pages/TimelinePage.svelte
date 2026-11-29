@@ -5,7 +5,7 @@
   import Seg from '../components/Seg.svelte';
   import Select from '../components/Select.svelte';
   import { css } from '../css.js';
-  import { studio, openLayer } from '../store.svelte.js';
+  import { studio, openLayer, pinnedFirst } from '../store.svelte.js';
   import { route, go } from '../router.svelte.js';
   import { page } from '../motion.js';
   import { fetchTimeline } from '../../js/api.js';
@@ -19,7 +19,7 @@
   const zoom = $derived(route.params.zoom === 'month' ? 'month' : 'week');
   const layout = $derived(data && data.timeline ? ganttLayout(data.timeline, { now: studio.now, zoom }) : null);
   const counts = $derived(data && data.timeline ? data.timeline.counts : null);
-  const projectOptions = $derived(data ? data.projects.map((item) => ({ id: item.id, label: item.name })) : []);
+  const projectOptions = $derived(data ? pinnedFirst(data.projects).map((item) => ({ id: item.id, label: item.name })) : []);
   const set = (params) => go('timeline', Object.fromEntries(Object.entries({ project: data && data.project, zoom, ...params }).filter(([key, value]) => value && !(key === 'zoom' && value === 'week'))));
   const fmt = (iso) => new Date(`${iso}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 

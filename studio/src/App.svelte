@@ -18,7 +18,7 @@
   import ReportsPage from './pages/ReportsPage.svelte';
   import TimelinePage from './pages/TimelinePage.svelte';
   import { PAGES, route, startRouter, go, pageIndex } from './router.svelte.js';
-  import { studio, connect, loadInbox, loadMe, loadProjects, loadRuns, openLayer, closeLayer, freeze, setActor, toast, waits } from './store.svelte.js';
+  import { studio, connect, loadInbox, loadMe, loadPins, loadProjects, loadRuns, openLayer, closeLayer, freeze, setActor, toast, waits } from './store.svelte.js';
   import { enter, leave, pill, switchTheme } from './motion.js';
   import { cancelRun } from '../js/api.js';
 
@@ -159,6 +159,7 @@
     const stopRouter = startRouter();
     const stopLive = connect();
     loadMe();
+    loadPins();
     loadProjects();
     loadInbox();
     loadRuns();

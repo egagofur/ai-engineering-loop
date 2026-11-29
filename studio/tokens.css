@@ -15,6 +15,8 @@
   --card-2: #ededed;
   --card-3: #0808080f;
   --raised: #fafafa;
+  /* Drawing paper: white in both themes, as drawings are made on white. */
+  --paper: #ffffff;
   --well: #d8d6d4;
 
   /* Ink */

@@ -6,7 +6,7 @@
   import Spark from '../components/Spark.svelte';
   import StageDots from '../components/StageDots.svelte';
   import LoopBoard from '../components/LoopBoard.svelte';
-  import { studio, waits, liveRuns, openLayer } from '../store.svelte.js';
+  import { studio, waits, liveRuns, openLayer, pinnedFirst } from '../store.svelte.js';
   import { go } from '../router.svelte.js';
   import { page } from '../motion.js';
   import { css } from '../css.js';
@@ -49,7 +49,7 @@
     return { sum, wait, items: Object.entries(totals).map(([stage, ms]) => ({ stage, ms, share: sum ? ms / sum : 0 })) };
   });
   const recent = $derived(studio.runs.slice(0, 5));
-  const projects = $derived([...studio.projects].sort((a, b) => ({ waiting: 0, working: 1, idle: 2, missing: 3 }[a.state] - { waiting: 0, working: 1, idle: 2, missing: 3 }[b.state]) || a.name.localeCompare(b.name)).slice(0, 7));
+  const projects = $derived(pinnedFirst([...studio.projects].sort((a, b) => ({ waiting: 0, working: 1, idle: 2, missing: 3 }[a.state] - { waiting: 0, working: 1, idle: 2, missing: 3 }[b.state]) || a.name.localeCompare(b.name))).slice(0, 7));
   const progress = (run) => {
     if (!run) return 0;
     const ring = run.ring || [];
