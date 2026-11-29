@@ -234,3 +234,22 @@ test('W-10: /api/reports gives the eight metrics with sentences; export download
     assert.match(await md.text(), /^# AEL report/);
   });
 });
+
+test('W-11: /api/timeline lists projects with a plan and returns plan rows with actuals', async () => {
+  const { projectId } = require('../lib/studio/instance.js');
+  const { home, root } = fixture();
+  const empty = await withStudio({ home }, async (base) => {
+    const none = await api(base, '/api/timeline');
+    assert.deepEqual([none.body.projects, none.body.timeline], [[], null]);
+  });
+  void empty;
+  fs.writeFileSync(path.join(root, '.ai-engineering-loop', 'timeline.json'), JSON.stringify({ schemaVersion: 1, source: 'plan.xlsx', rows: [{ id: 'r1', task: 'Invoice export', start: '2026-11-02', end: '2026-11-06', card: 197 }] }));
+  createRun(root, { runId: 'run-t', task: 'Invoice export (Refs #197)' });
+  await withStudio({ home }, async (base) => {
+    const body = (await api(base, '/api/timeline')).body;
+    assert.deepEqual(body.projects.map((item) => item.id), [projectId(root)]);
+    assert.equal(body.timeline.rows[0].match, 'card');
+    assert.equal(body.timeline.rows[0].status, 'in_progress');
+    assert.equal(body.timeline.rows[0].runs[0].projectId, projectId(root), 'a row links to its Runs for the drawer');
+  });
+});

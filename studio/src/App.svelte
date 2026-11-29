@@ -16,12 +16,13 @@
   import TasksPage from './pages/TasksPage.svelte';
   import PlannerPage from './pages/PlannerPage.svelte';
   import ReportsPage from './pages/ReportsPage.svelte';
+  import TimelinePage from './pages/TimelinePage.svelte';
   import { PAGES, route, startRouter, go, pageIndex } from './router.svelte.js';
   import { studio, connect, loadInbox, loadMe, loadProjects, loadRuns, openLayer, closeLayer, freeze, setActor, toast, waits } from './store.svelte.js';
   import { enter, leave, pill, switchTheme } from './motion.js';
   import { cancelRun } from '../js/api.js';
 
-  const VIEWS = { studio: StudioPage, tasks: TasksPage, inbox: InboxPage, runs: RunsPage, planner: PlannerPage, specbook: SpecbookPage, reports: ReportsPage, projects: ProjectsPage };
+  const VIEWS = { studio: StudioPage, tasks: TasksPage, inbox: InboxPage, runs: RunsPage, planner: PlannerPage, specbook: SpecbookPage, timeline: TimelinePage, reports: ReportsPage, projects: ProjectsPage };
   const TAB_PAGES = PAGES.slice(0, 5);
 
   let shown = $state(route.page);

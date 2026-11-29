@@ -264,3 +264,54 @@ export function trendLabel(metric) {
   if (ratio > 0 && ratio <= 0.5) return `${arrow} ${Math.round(1 / ratio)}×`;
   return `${arrow} ${Math.round(Math.abs(ratio - 1) * 100)}%`;
 }
+
+// Timeline Gantt: plan bars and actual bars on one day axis, in pixels.
+// zoom 'week' = 30 px a day (labels every Monday), 'month' = 9 px a day
+// (labels on the 1st). Rows keep their phase so the view can group them.
+export function ganttLayout(timeline, { now = Date.now(), zoom = 'week' } = {}) {
+  const DAY_MS = 86_400_000;
+  const local = (iso) => { const [y, m, d] = String(iso).slice(0, 10).split('-').map(Number); return new Date(y, m - 1, d).getTime(); };
+  const rows = (timeline && timeline.rows) || [];
+  if (!rows.length) return { width: 0, ticks: [], rows: [], groups: [], today: null };
+  const points = [now];
+  for (const row of rows) {
+    points.push(local(row.start), local(row.end) + DAY_MS);
+    if (row.actual && row.actual.start) points.push(startOfDay(Date.parse(row.actual.start)));
+    if (row.actual && row.actual.end) points.push(startOfDay(Date.parse(row.actual.end)) + DAY_MS);
+  }
+  // Never wider than about three years, whatever a stray date says.
+  const to = startOfDay(Math.max(...points)) + 4 * DAY_MS;
+  const from = Math.max(startOfDay(Math.min(...points)) - 3 * DAY_MS, to - 1100 * DAY_MS);
+  const px = zoom === 'month' ? 9 : 30;
+  const x = (ms) => Math.round(((ms - from) / DAY_MS) * px);
+  const ticks = [];
+  for (let ms = from; ms <= to; ms += DAY_MS) {
+    const date = new Date(ms);
+    const label = zoom === 'month' ? date.getDate() === 1 : date.getDay() === 1;
+    if (label) ticks.push({ x: x(ms), label: date.toLocaleDateString('en-GB', zoom === 'month' ? { month: 'short', year: '2-digit' } : { day: 'numeric', month: 'short' }) });
+  }
+  const laid = rows.map((row) => {
+    const plan = { left: x(local(row.start)), width: Math.max(x(local(row.end) + DAY_MS) - x(local(row.start)), 4) };
+    let actual = null;
+    if (row.actual && row.actual.start) {
+      const start = startOfDay(Date.parse(row.actual.start));
+      const end = row.actual.end ? startOfDay(Date.parse(row.actual.end)) + DAY_MS : now;
+      actual = { left: x(start), width: Math.max(x(end) - x(start), 4), open: !row.actual.end };
+    }
+    return { ...row, plan, actualBar: actual };
+  });
+  const groups = [];
+  for (const row of laid) {
+    const name = row.phase || '';
+    const last = groups[groups.length - 1];
+    if (last && last.name === name) last.rows.push(row);
+    else groups.push({ name, rows: [row] });
+  }
+  return { width: x(to), ticks, rows: laid, groups, today: x(now) };
+}
+
+export const TIMELINE_STATUS = {
+  done: { label: 'Done', tone: 'good' },
+  in_progress: { label: 'In progress', tone: 'brand' },
+  not_started: { label: 'Not started', tone: 'quiet' }
+};

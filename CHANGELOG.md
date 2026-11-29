@@ -4,6 +4,7 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 ## Unreleased
 
+- **Added:** `ael timeline import <plan.xlsx|.csv>` and `ael timeline show`: import the project plan (no dependencies; the .xlsx is read with zlib) and compare it with the Runs that did the work. Studio's Timeline page shows plan and actual bars, days late and rows matched only by title.
 - **Added:** Studio Reports page: lead time, cycle time, waiting on you, first-pass rate, iterations and blocking findings per Run, rework and throughput for the last 7 days against the weeks before, as sentences with sparklines; download as Markdown or CSV.
 - **Added:** Studio Tasks page: your GitLab cards as a board with filters; drag a card (or Alt+←/→) to get the move preview, then confirm. Columns fall back to the project's or its group's GitLab board lists.
 - **Added:** Studio Planner page: one day as lanes per project, a bar per Run on an hour axis, waits striped, and how many Runs ran in parallel.
