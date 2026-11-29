@@ -36,7 +36,7 @@ test('every card action is previewed first; only the previewed payload is sent a
   assert.equal(preview.summary, 'Move g/r#7 "Fix login" from To Do to Doing');
   assert.equal(preview.sends, 'labels: +Doing -To Do');
   assert.equal(sent.length, 0, 'a preview sends nothing');
-  assert.deepEqual(await actions.perform(preview.confirm), { ok: true, summary: preview.summary });
+  assert.deepEqual(await actions.perform(preview.confirm), { ok: true, summary: preview.summary, audited: true });
   assert.deepEqual(sent, [['move', 'gl.test', 'g/r', 7, { action: 'move', to: 'Doing', from: 'To Do' }]]);
   const [entry] = readAudit(dir);
   assert.equal(entry.ok, true);
@@ -116,4 +116,49 @@ test('ael init runs in the background for a git folder and reports its status', 
   assert.equal(jobs.start(repo).id, job.id, 'a second click does not start a second init');
   children[0].emit('exit', 0);
   assert.equal(jobs.list()[0].status, 'done');
+});
+
+test('DA-01: a confirmation sends once; a double click or replay is refused', async () => {
+  const dir = home();
+  const { actions, sent } = actionsFor(dir);
+  const preview = actions.preview({ key: 'g/r#7', action: 'comment', text: 'Once only' });
+  await actions.perform(preview.confirm);
+  await assert.rejects(actions.perform(preview.confirm), (error) => error.code === 'CONFIRM_USED');
+  assert.equal(sent.length, 1);
+});
+
+test('DA-02: moving a card takes exactly one column, and only a configured column when the project lists them', () => {
+  const dir = home();
+  const { actions } = actionsFor(dir);
+  assert.throws(() => actions.preview({ key: 'g/r#7', action: 'move', to: 'Done,security' }), (error) => error.code === 'INVALID_ACTION' && /one column/.test(error.message));
+  const sent = [];
+  const listed = createCardActions({
+    home: dir,
+    gitlab: { moveColumn: async (...args) => sent.push(args) },
+    secret: 's',
+    inbox: { card: () => ({ ...CARD, columns: ['To Do', 'Doing'] }) }
+  });
+  assert.throws(() => listed.preview({ key: 'g/r#7', action: 'move', to: 'Security' }), /not one of this project's columns/);
+  assert.equal(listed.preview({ key: 'g/r#7', action: 'move', to: 'Doing' }).payload.to, 'Doing');
+});
+
+test('DA-03: the confirmation binds the GitLab host; a card that moved hosts must be previewed again', async () => {
+  const dir = home();
+  let host = 'gl.test';
+  const sent = [];
+  const actions = createCardActions({ home: dir, gitlab: { comment: async (...args) => sent.push(args) }, secret: 's', inbox: { card: () => ({ ...CARD, host }) } });
+  const preview = actions.preview({ key: 'g/r#7', action: 'comment', text: 'x' });
+  host = 'other.test';
+  await assert.rejects(actions.perform(preview.confirm), /changed since the preview/);
+  assert.equal(sent.length, 0);
+});
+
+test('DA-05: a GitLab write that landed is reported as done even if the audit file cannot be written', async () => {
+  const dir = home();
+  const { actions, sent } = actionsFor(dir);
+  fs.mkdirSync(auditFile(dir), { recursive: true });
+  const result = await actions.perform(actions.preview({ key: 'g/r#7', action: 'assign' }).confirm);
+  assert.equal(result.ok, true);
+  assert.equal(result.audited, false);
+  assert.equal(sent.length, 1);
 });

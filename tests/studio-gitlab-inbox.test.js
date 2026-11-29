@@ -160,3 +160,26 @@ test('a GitLab error is kept per source with its fix, and polling can be switche
   await quiet.poll();
   assert.equal(called, false);
 });
+
+test('DA-04: assigned issues follow every page, and cards of projects that are gone are dropped', async () => {
+  const pages = [];
+  const fake = fakeGlab({
+    'GET user': { id: 1, username: 'ega' },
+    'GET projects/g%2Fr/issues': (target) => {
+      const page = Number(new URL(`https://x/${target}`).searchParams.get('page'));
+      pages.push(page);
+      return page === 1 ? Array.from({ length: 100 }, (_, i) => issue(i + 1, `Card ${i + 1}`)) : [issue(101, 'Card 101')];
+    }
+  });
+  const issues = await createGitlab({ exec: fake.exec }).assignedIssues('gl.test', 'g/r');
+  assert.equal(issues.length, 101);
+  assert.deepEqual(pages, [1, 2]);
+  const dir = home();
+  let remote = { host: 'gl.test', project: 'g/r' };
+  const inbox = createInbox({ home: dir, gitlab: { assignedIssues: async (host, project) => [{ key: `${project}#1`, project, iid: 1, title: 'x', labels: [] }] }, projects: () => [{ id: 'p', name: 'p', path: '/r' }], remote: () => remote });
+  await inbox.poll();
+  assert.equal(inbox.snapshot().cards.length, 1);
+  remote = null;
+  await createInbox({ home: dir, gitlab: { assignedIssues: async () => [] }, projects: () => [{ id: 'p', name: 'p', path: '/r' }], remote: () => remote }).poll();
+  assert.equal(JSON.parse(fs.readFileSync(inboxFile(dir), 'utf8')).cards['g/r#1'], undefined, 'a project that no longer has the remote stops showing its cards');
+});
