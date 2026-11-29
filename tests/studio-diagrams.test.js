@@ -120,6 +120,8 @@ test('DA review: hostile .dbml stays fast; index lines are not columns; anonymou
   assert.equal(anonymous.tables[1].columns[0].fk, true);
   const [file] = diagrams.parsePatch('diff --git a/q.sql b/q.sql\n--- a/q.sql\n+++ b/q.sql\n@@ -1,2 +1,2 @@\n--- old comment\n+++ new\n');
   assert.deepEqual([file.added, file.removed], [1, 1], 'a removed SQL comment line is a change, not a header');
+  const [bare] = diagrams.parsePatch('diff --git a/x b/x\n--- a/x\n+++ b/x\n+one\n-two\n');
+  assert.deepEqual([bare.added, bare.removed], [1, 1], 'a patch without @@ still counts its lines');
 });
 
 test('DA review: a Run folder that is a symlink is not read', { skip: process.platform === 'win32' }, () => {
