@@ -138,3 +138,15 @@ export async function cancelRun(projectId, runId, { reason, forceLive = false })
 export async function linkSpecbook(id, projectId, link = true) {
   return request(`/api/specbooks/${segment(id)}/projects`, { method: 'POST', body: { projectId, link } });
 }
+
+export async function fetchReport({ project = null, weeks = 8 } = {}) {
+  const params = new URLSearchParams({ weeks: String(weeks) });
+  if (project) params.set('project', project);
+  return (await request(`/api/reports?${params}`)).report;
+}
+
+export function reportExportUrl({ project = null, weeks = 8, format = 'md' } = {}) {
+  const params = new URLSearchParams({ weeks: String(weeks), format });
+  if (project) params.set('project', project);
+  return `/api/reports/export?${params}`;
+}

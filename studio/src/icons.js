@@ -16,6 +16,7 @@ export const ICONS = {
   arrowR: ['M5 12h14', 'M13 6l6 6-6 6'],
   chevR: ['M9 6l6 6-6 6'],
   chevL: ['M15 6l-6 6 6 6'],
+  chart: ['M4 20h16', 'M7 16v-5', 'M12 16V7', 'M17 16v-8'],
   board: ['M4 5h4.5v14H4z', 'M10 5h4.5v9H10z', 'M16 5h4v11h-4z'],
   calendar: ['M4.5 6h15v14h-15z', 'M4.5 10h15', 'M8.5 3.5v4', 'M15.5 3.5v4'],
   list: ['M9 6h11', 'M9 12h11', 'M9 18h11', 'M4.5 6h.01', 'M4.5 12h.01', 'M4.5 18h.01'],

@@ -215,3 +215,22 @@ test('W-18: a specbook lists the projects it belongs to; a project can be linked
     assert.equal((await api(base, '/api/specbooks/nope/projects', { projectId: id })).status, 404);
   });
 });
+
+test('W-10: /api/reports gives the eight metrics with sentences; export downloads CSV or Markdown', async () => {
+  const { home, root } = fixture();
+  createRun(root, { runId: 'run-r', task: 'Report me' });
+  await withStudio({ home }, async (base) => {
+    const report = await api(base, '/api/reports?weeks=4');
+    assert.equal(report.status, 200);
+    assert.equal(report.body.report.metrics.length, 8);
+    assert.equal(report.body.report.weeks.length, 4);
+    assert.ok(report.body.report.metrics.every((metric) => typeof metric.text === 'string'));
+    const csv = await fetch(`${base}/api/reports/export?format=csv`, { headers: { 'x-ael-studio-token': TOKEN } });
+    assert.equal(csv.status, 200);
+    assert.match(csv.headers.get('content-disposition'), /attachment; filename="ael-report-\d{4}-\d{2}-\d{2}\.csv"/);
+    assert.match(await csv.text(), /^week_ending,leadTime,/);
+    const md = await fetch(`${base}/api/reports/export`, { headers: { 'x-ael-studio-token': TOKEN } });
+    assert.match(md.headers.get('content-type'), /text\/markdown/);
+    assert.match(await md.text(), /^# AEL report/);
+  });
+});

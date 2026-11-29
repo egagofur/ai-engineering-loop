@@ -4,6 +4,7 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 ## Unreleased
 
+- **Added:** Studio Reports page: lead time, cycle time, waiting on you, first-pass rate, iterations and blocking findings per Run, rework and throughput for the last 7 days against the weeks before, as sentences with sparklines; download as Markdown or CSV.
 - **Added:** Studio Tasks page: your GitLab cards as a board with filters; drag a card (or Alt+←/→) to get the move preview, then confirm. Columns fall back to the project's or its group's GitLab board lists.
 - **Added:** Studio Planner page: one day as lanes per project, a bar per Run on an hour axis, waits striped, and how many Runs ran in parallel.
 - **Added:** Cancel a Run from Studio's Needs you card or the Run drawer, with the same rules as `ael run --abandon`, recorded in the audit log.

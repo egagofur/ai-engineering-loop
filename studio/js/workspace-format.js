@@ -244,3 +244,23 @@ export function moveTarget(card, column) {
 export function canMove(card, column) {
   return Boolean(moveTarget(card, column));
 }
+
+// Report metric values for tiles: "42 min", "67%", "1.4", "5".
+export function metricValue(metric, value = metric && metric.value) {
+  if (value === null || value === undefined || !metric) return '—';
+  if (metric.unit === 'percent') return `${Math.round(value * 100)}%`;
+  if (metric.unit === 'count') return String(Math.round(value));
+  if (metric.unit === 'number') return String(Math.round(value * 10) / 10);
+  return duration(value);
+}
+
+export function trendLabel(metric) {
+  if (!metric || metric.trend === 'flat' || metric.baseline === null || metric.value === null) return null;
+  const arrow = metric.trend === 'up' ? '↑' : '↓';
+  if (!metric.baseline) return arrow;
+  // Big moves read better as a multiple: "↑ 14×" instead of "↑ 1300%".
+  const ratio = metric.value / metric.baseline;
+  if (ratio >= 2) return `${arrow} ${Math.round(ratio)}×`;
+  if (ratio > 0 && ratio <= 0.5) return `${arrow} ${Math.round(1 / ratio)}×`;
+  return `${arrow} ${Math.round(Math.abs(ratio - 1) * 100)}%`;
+}
