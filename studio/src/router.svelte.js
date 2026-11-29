@@ -8,6 +8,7 @@ export const PAGES = [
   { id: 'runs', label: 'Runs', icon: 'runs', mark: 3 },
   { id: 'planner', label: 'Planner', icon: 'calendar', mark: 2 },
   { id: 'specbook', label: 'Specbook', icon: 'book', mark: 1 },
+  { id: 'reports', label: 'Reports', icon: 'chart', mark: 3 },
   { id: 'projects', label: 'Projects', icon: 'folder', mark: 4 }
 ];
 
