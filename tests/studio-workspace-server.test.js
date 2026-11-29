@@ -110,28 +110,28 @@ test('adding a project: candidates come from the scan roots and init runs as a b
 
 test('specbooks: add, list, read a document with its linked cards and backlinks, search; unknown paths refused', async () => {
   const { home, work } = fixture();
-  const specs = path.join(work, 'backend', 'dltx-specs');
+  const specs = path.join(work, 'backend', 'team-specs');
   fs.mkdirSync(path.join(specs, 'specs', 'fsd'), { recursive: true });
-  fs.writeFileSync(path.join(specs, 'specs', 'fsd', 'revenue-line.md'), '# Revenue Line\n\n## 1. Overview\n\nText.\n');
-  fs.writeFileSync(path.join(specs, 'specs', 'fsd', 'gap-review.md'), '# Gap Review\n\nSee specs/fsd/revenue-line.md\n');
+  fs.writeFileSync(path.join(specs, 'specs', 'fsd', 'invoice-export.md'), '# Invoice Export\n\n## 1. Overview\n\nText.\n');
+  fs.writeFileSync(path.join(specs, 'specs', 'fsd', 'gap-review.md'), '# Gap Review\n\nSee specs/fsd/invoice-export.md\n');
   fs.writeFileSync(path.join(specs, 'specs', 'fsd', 'other.md'), '# Other\n');
-  const gitlab = fakeGitlab([{ iid: 197, title: '[BE] Revenue Line: import columns' }]);
+  const gitlab = fakeGitlab([{ iid: 197, title: '[BE] Invoice Export: import columns' }]);
   await withStudio({ home, gitlab, remote: () => ({ host: 'gl.test', project: 'g/backend' }) }, async (base) => {
     const candidates = await api(base, '/api/specbooks/candidates');
-    assert.deepEqual(candidates.body.candidates.map((item) => item.name), ['dltx-specs'], 'spec folders inside registered projects are offered');
+    assert.deepEqual(candidates.body.candidates.map((item) => item.name), ['team-specs'], 'spec folders inside registered projects are offered');
     const added = await api(base, '/api/specbooks', { path: specs });
-    assert.equal(added.body.specbook.id, 'dltx-specs');
+    assert.equal(added.body.specbook.id, 'team-specs');
     const list = await api(base, '/api/specbooks');
     assert.equal(list.body.specbooks[0].docs.length, 3);
     const inbox = await api(base, '/api/inbox/refresh', {});
-    assert.deepEqual(inbox.body.inbox.cards[0].specs.map((spec) => spec.path), ['specs/fsd/revenue-line.md'], 'a card links to its spec');
-    const doc = await api(base, `/api/specbooks/dltx-specs/doc?path=${encodeURIComponent('specs/fsd/revenue-line.md')}`);
-    assert.equal(doc.body.doc.title, 'Revenue Line');
+    assert.deepEqual(inbox.body.inbox.cards[0].specs.map((spec) => spec.path), ['specs/fsd/invoice-export.md'], 'a card links to its spec');
+    const doc = await api(base, `/api/specbooks/team-specs/doc?path=${encodeURIComponent('specs/fsd/invoice-export.md')}`);
+    assert.equal(doc.body.doc.title, 'Invoice Export');
     assert.deepEqual(doc.body.doc.cards.map((card) => card.iid), [197]);
     assert.deepEqual(doc.body.doc.backlinks.map((link) => link.path), ['specs/fsd/gap-review.md']);
-    assert.equal((await api(base, `/api/specbooks/dltx-specs/doc?path=${encodeURIComponent('../../../etc/passwd')}`)).status, 404);
+    assert.equal((await api(base, `/api/specbooks/team-specs/doc?path=${encodeURIComponent('../../../etc/passwd')}`)).status, 404);
     assert.equal((await api(base, '/api/specbooks/nope/doc?path=x')).status, 404);
-    const hits = await api(base, '/api/specbooks/dltx-specs/search?q=revenue');
-    assert.equal(hits.body.hits[0].path, 'specs/fsd/revenue-line.md');
+    const hits = await api(base, '/api/specbooks/team-specs/search?q=invoice');
+    assert.equal(hits.body.hits[0].path, 'specs/fsd/invoice-export.md');
   });
 });

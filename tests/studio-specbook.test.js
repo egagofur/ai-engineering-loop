@@ -21,26 +21,26 @@ function fixture() {
     fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
     fs.writeFileSync(path.join(root, rel), text);
   };
-  write('specs/fsd/transactions/revenue-line.md', '# Revenue Line\n\nStatus: Draft\n\n## 1. Overview\n\nRevenue Line shows billing.\n\n## 4. Halaman\n\n### 4.1 Daftar Revenue Line\n\n- **Feature ID:** RVL-001\n- Route `/transactions/revenue-lines`\n\nSee specs/fsd/gap-review.md.\n');
-  write('specs/fsd/gap-review.md', '# Gap Review\n\n## Revenue Line\n\nGAP-012 open. Source: specs/fsd/transactions/revenue-line.md\n');
-  write('specs/requirement/petty-cash-line.md', '# Master Data Petty Cash Line\n\n## List Data\n\nColumns.\n');
-  write('specs/test-scenarios/transactions/revenue-line.md', '# Test Scenario: Revenue Line\n\n### TS-01: Melihat daftar\n\nFSD: specs/fsd/transactions/revenue-line.md\n');
+  write('specs/fsd/billing/invoice-export.md', '# Invoice Export\n\nStatus: Draft\n\n## 1. Overview\n\nInvoice Export shows billing.\n\n## 4. Pages\n\n### 4.1 Invoice Export List\n\n- **Feature ID:** INV-001\n- Route `/billing/invoice-exports`\n\nSee specs/fsd/gap-review.md.\n');
+  write('specs/fsd/gap-review.md', '# Gap Review\n\n## Invoice Export\n\nGAP-012 open. Source: specs/fsd/billing/invoice-export.md\n');
+  write('specs/requirement/stock-transfer.md', '# Master Data Stock Transfer\n\n## List Data\n\nColumns.\n');
+  write('specs/test-scenarios/billing/invoice-export.md', '# Test Scenario: Invoice Export\n\n### TS-01: View the list\n\nFSD: specs/fsd/billing/invoice-export.md\n');
   write('node_modules/x/README.md', '# ignored\n');
   return { home, root, write };
 }
 
 test('a specbook is indexed from file text: kinds, titles, headings, ids, routes, links; cached until a file changes', () => {
   const { home, root, write } = fixture();
-  const entry = specbook.addSpecbook(home, root, { name: 'DLTX specs' });
-  assert.equal(entry.id, 'dltx-specs');
+  const entry = specbook.addSpecbook(home, root, { name: 'Team specs' });
+  assert.equal(entry.id, 'team-specs');
   const index = specbook.buildIndex(home, entry);
   assert.deepEqual(index.counts, { fsd: 2, requirement: 1, test: 1 });
-  const doc = index.docs.find((item) => item.path === 'specs/fsd/transactions/revenue-line.md');
-  assert.equal(doc.title, 'Revenue Line');
+  const doc = index.docs.find((item) => item.path === 'specs/fsd/billing/invoice-export.md');
+  assert.equal(doc.title, 'Invoice Export');
   assert.equal(doc.status, 'Draft');
-  assert.deepEqual(doc.headings.map((heading) => heading.text), ['1. Overview', '4. Halaman', '4.1 Daftar Revenue Line']);
-  assert.deepEqual(doc.features, ['RVL-001']);
-  assert.deepEqual(doc.routes, ['/transactions/revenue-lines']);
+  assert.deepEqual(doc.headings.map((heading) => heading.text), ['1. Overview', '4. Pages', '4.1 Invoice Export List']);
+  assert.deepEqual(doc.features, ['INV-001']);
+  assert.deepEqual(doc.routes, ['/billing/invoice-exports']);
   assert.ok(doc.links.includes('specs/fsd/gap-review.md'));
   assert.ok(!index.docs.some((item) => item.path.includes('node_modules')), 'dependency folders are skipped');
   assert.equal(specbook.buildIndex(home, entry).builtAt, index.builtAt, 'unchanged files reuse the cached index');
@@ -54,12 +54,12 @@ test('a specbook is indexed from file text: kinds, titles, headings, ids, routes
 test('search and card linking are deterministic: ids win, then title and path words; real specs outrank loose notes', () => {
   const { home, root } = fixture();
   const index = specbook.buildIndex(home, specbook.addSpecbook(home, root));
-  assert.equal(specbook.search(index, 'RVL-001')[0].path, 'specs/fsd/transactions/revenue-line.md');
-  assert.equal(specbook.search(index, 'TS-01')[0].path, 'specs/test-scenarios/transactions/revenue-line.md');
-  const related = specbook.relatedSpecs(index, '[BE] [Transactions] Revenue Line: Terima Urutan Kolom');
-  assert.deepEqual(related.map((hit) => hit.path).sort(), ['specs/fsd/transactions/revenue-line.md', 'specs/test-scenarios/transactions/revenue-line.md']);
+  assert.equal(specbook.search(index, 'INV-001')[0].path, 'specs/fsd/billing/invoice-export.md');
+  assert.equal(specbook.search(index, 'TS-01')[0].path, 'specs/test-scenarios/billing/invoice-export.md');
+  const related = specbook.relatedSpecs(index, '[BE] [Billing] Invoice Export: accept column order');
+  assert.deepEqual(related.map((hit) => hit.path).sort(), ['specs/fsd/billing/invoice-export.md', 'specs/test-scenarios/billing/invoice-export.md']);
   assert.deepEqual(specbook.relatedSpecs(index, '[BE] Fix deploy pipeline'), [], 'weak matches are not shown');
-  assert.deepEqual(specbook.backlinks(index, 'specs/fsd/transactions/revenue-line.md').map((link) => link.path).sort(), ['specs/fsd/gap-review.md', 'specs/test-scenarios/transactions/revenue-line.md']);
+  assert.deepEqual(specbook.backlinks(index, 'specs/fsd/billing/invoice-export.md').map((link) => link.path).sort(), ['specs/fsd/gap-review.md', 'specs/test-scenarios/billing/invoice-export.md']);
 });
 
 test('documents are read only by their indexed path; anything else is refused', () => {
@@ -77,12 +77,12 @@ test('the CLI gives agents small answers: find returns paths and headings, show 
   const env = { ...process.env, AEL_HOME: home };
   const run = (...args) => JSON.parse(spawnSync(process.execPath, [CLI, 'specbook', ...args, '--json'], { env, encoding: 'utf8' }).stdout.trim().split('\n').pop());
   assert.equal(run('add', root, '--name', 'specs').ok, true);
-  const found = run('find', 'revenue', 'line');
-  assert.equal(found.hits[0].path.endsWith('revenue-line.md'), true);
+  const found = run('find', 'invoice', 'line');
+  assert.equal(found.hits[0].path.endsWith('invoice-export.md'), true);
   assert.ok(!('markdown' in found.hits[0]), 'find never returns whole documents');
-  const section = run('show', 'specs/fsd/transactions/revenue-line.md', '--section', 'Overview');
-  assert.equal(section.markdown, '## 1. Overview\n\nRevenue Line shows billing.\n');
-  const missing = run('show', 'specs/fsd/transactions/revenue-line.md', '--section', 'Nope');
+  const section = run('show', 'specs/fsd/billing/invoice-export.md', '--section', 'Overview');
+  assert.equal(section.markdown, '## 1. Overview\n\nInvoice Export shows billing.\n');
+  const missing = run('show', 'specs/fsd/billing/invoice-export.md', '--section', 'Nope');
   assert.equal(missing.code, 'SPECBOOK_SECTION_NOT_FOUND');
   assert.equal(run('list').specbooks.length, 1);
 });
