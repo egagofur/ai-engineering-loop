@@ -21,7 +21,7 @@ const writeJson = (root, runId, file, value) => fs.writeFileSync(runFile(root, r
 const writeLines = (root, runId, file, rows) => fs.writeFileSync(runFile(root, runId, file), rows.map((row) => JSON.stringify(row)).join('\n') + '\n');
 
 function deliveredRun(root, runId = 'run-a') {
-  createRun(root, { runId, task: 'Fix the rental lookup (Refs #201)', now: new Date('2026-11-26T09:56:00Z') });
+  createRun(root, { runId, task: 'Fix the order lookup (Refs #201)', now: new Date('2026-11-26T09:56:00Z') });
   const state = JSON.parse(fs.readFileSync(runFile(root, runId, 'state.json'), 'utf8'));
   state.state = 'DELIVERED';
   state.tier = { current: 'T1' };
@@ -75,10 +75,10 @@ test('an explicit --issue card wins over inference; inference falls back to bran
 test('--issue accepts a number, #number or an issue URL and is stored on the Run under its lock', () => {
   assert.deepEqual(parseIssueRef('123'), { iid: 123, project: null });
   assert.deepEqual(parseIssueRef('#9'), { iid: 9, project: null });
-  assert.deepEqual(parseIssueRef('https://gitlab.dot.co.id/dltx-solution/smart-stock-engine/backend-service/-/issues/201'), {
+  assert.deepEqual(parseIssueRef('https://gitlab.example.com/acme/shop/backend-service/-/issues/201'), {
     iid: 201,
-    project: 'dltx-solution/smart-stock-engine/backend-service',
-    url: 'https://gitlab.dot.co.id/dltx-solution/smart-stock-engine/backend-service/-/issues/201'
+    project: 'acme/shop/backend-service',
+    url: 'https://gitlab.example.com/acme/shop/backend-service/-/issues/201'
   });
   assert.equal(parseIssueRef('https://github.com/o/r/issues/5').project, 'o/r');
   assert.throws(() => parseIssueRef('nope'), (error) => error.code === 'INVALID_USAGE' && /ael run --issue/.test(error.fix));

@@ -53,10 +53,10 @@ const api = (base, route, body) => fetch(`${base}${route}`, {
 
 test('the run log, the inbox and card links come from one Studio session', async () => {
   const { home, root } = fixture();
-  createRun(root, { runId: 'run-1', task: 'Fix revenue line (Refs #197)', now: new Date('2026-11-27T02:00:00Z') });
-  createRun(root, { runId: 'run-2', task: 'Retry revenue line', now: new Date('2026-11-28T02:00:00Z') });
+  createRun(root, { runId: 'run-1', task: 'Fix invoice export (Refs #197)', now: new Date('2026-11-27T02:00:00Z') });
+  createRun(root, { runId: 'run-2', task: 'Retry invoice export', now: new Date('2026-11-28T02:00:00Z') });
   setRunCard(root, 'run-2', { iid: 197, project: 'g/backend' });
-  const gitlab = fakeGitlab([{ iid: 197, title: 'Revenue Line', labels: ['Doing'] }, { iid: 300, title: 'Untouched card' }]);
+  const gitlab = fakeGitlab([{ iid: 197, title: 'Invoice export', labels: ['Doing'] }, { iid: 300, title: 'Untouched card' }]);
   await withStudio({ home, gitlab, remote: () => ({ host: 'gl.test', project: 'g/backend' }) }, async (base) => {
     const runs = await api(base, '/api/runs');
     assert.equal(runs.status, 200);

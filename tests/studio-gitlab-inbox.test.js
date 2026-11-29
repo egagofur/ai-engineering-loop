@@ -24,8 +24,8 @@ function fakeGlab(routes) {
 const issue = (iid, title, labels = [], updated = '2026-11-29T01:00:00Z') => ({ iid, title, labels, web_url: `https://gl.test/g/r/-/issues/${iid}`, updated_at: updated, created_at: updated });
 
 test('remotes parse for https, ssh and scp forms; github is not a GitLab source', () => {
-  assert.deepEqual(parseRemote('https://gitlab.dot.co.id/dltx-solution/smart-stock-engine/backend-service.git'), { host: 'gitlab.dot.co.id', project: 'dltx-solution/smart-stock-engine/backend-service' });
-  assert.deepEqual(parseRemote('git@gitlab.dot.co.id:dot/web.git'), { host: 'gitlab.dot.co.id', project: 'dot/web' });
+  assert.deepEqual(parseRemote('https://gitlab.example.com/acme/shop/backend-service.git'), { host: 'gitlab.example.com', project: 'acme/shop/backend-service' });
+  assert.deepEqual(parseRemote('git@gitlab.example.com:team/web.git'), { host: 'gitlab.example.com', project: 'team/web' });
   assert.deepEqual(parseRemote('ssh://git@gl.test:2222/a/b/c.git'), { host: 'gl.test', project: 'a/b/c' });
   assert.equal(parseRemote('https://gl.test/only-one'), null);
   assert.equal(parseRemote('not a url'), null);

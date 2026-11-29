@@ -71,7 +71,7 @@ test('the segmented control marks the pressed option and has one thumb', async (
 
 test('a card shows how often it was worked and offers only the four confirmed actions', async () => {
   const store = await import(pathToFileURL(path.join(STUDIO, 'src', 'store.svelte.js')).href);
-  store.studio.inbox = { cards: [{ key: 'g/r#12', iid: 12, title: 'Fix revenue line', project: 'g/r', projectName: 'backend', labels: ['Doing', 'Bug'], column: 'Doing', updatedAt: new Date().toISOString(), runs: [] }], events: [], unread: 0, errors: [] };
+  store.studio.inbox = { cards: [{ key: 'g/r#12', iid: 12, title: 'Fix invoice export', project: 'g/r', projectName: 'backend', labels: ['Doing', 'Bug'], column: 'Doing', updatedAt: new Date().toISOString(), runs: [] }], events: [], unread: 0, errors: [] };
   store.studio.runs = [
     { runId: 'r2', projectId: 'p', projectName: 'backend', title: 'Retry', outcome: 'delivered', startedAt: new Date().toISOString(), card: { key: 'g/r#12', source: 'explicit' } },
     { runId: 'r1', projectId: 'p', projectName: 'backend', title: 'First go', outcome: 'cancelled', startedAt: new Date().toISOString(), card: { key: 'g/r#12', source: 'inferred' } }

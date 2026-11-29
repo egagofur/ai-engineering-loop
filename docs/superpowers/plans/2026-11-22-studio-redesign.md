@@ -79,7 +79,7 @@
 
 **Interfaces:**
 - Consumes: `listProjects({ home, prune: false })` (`lib/project-registry.js`), `loadRegistry(mainRoot)` (`lib/run-isolation.js`), `projectId` (Task 2).
-- Produces: `discoverProjects({ home }): Project[]` where `Project = { id, name, path, missing: boolean, worktrees: [{ id, path, branch, runId }] }`; `name` = last two path segments (`dltx/backend-service`).
+- Produces: `discoverProjects({ home }): Project[]` where `Project = { id, name, path, missing: boolean, worktrees: [{ id, path, branch, runId }] }`; `name` = last two path segments (`acme/backend-service`).
 - `resolveProject(projects, id): Project | null` — the only way the server turns an id into a path.
 - `contextPath(root: string, ...parts): string` — joins under `<root>/.ai-engineering-loop/` and throws `PATH_OUTSIDE_SCOPE` if the resolved path escapes it.
 
