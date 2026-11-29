@@ -93,6 +93,8 @@
       {/if}
       <ul class="select__list" id={uid} role="listbox" aria-label={label} tabindex="-1" bind:this={list} onkeydown={keys}>
         {#each shown as option, index (option.id)}
+          <!-- Keys are handled by the listbox and the search box (aria-activedescendant). -->
+          <!-- svelte-ignore a11y_click_events_have_key_events -->
           <li id={`${uid}-${index}`} role="option" aria-selected={option.id === value} data-index={index} class="select__opt" class:is-active={index === active}
             onpointermove={() => (active = index)} onclick={() => pick(option)}>
             <span class="select__label">{option.label}</span>
