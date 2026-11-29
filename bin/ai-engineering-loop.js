@@ -3117,6 +3117,45 @@ function handleUpdateRollback() {
   }
 }
 
+// Command: timeline — import the project plan (.xlsx/.csv) into
+// .ai-engineering-loop/timeline.json and show it against linked Runs.
+function handleTimeline() {
+  const timeline = require('../lib/timeline.js');
+  const action = process.argv[3] || 'show';
+  const json = process.argv.includes('--json');
+  const positional = process.argv.slice(4).filter((arg, index, list) => !arg.startsWith('--') && list[index - 1] !== '--sheet');
+  try {
+    let result;
+    if (action === 'import') {
+      if (!positional[0]) throw Object.assign(new Error('timeline import needs the plan file'), { code: 'INVALID_USAGE', fix: 'ael timeline import plan.xlsx [--sheet "Plan"]' });
+      const imported = timeline.importTimeline(CWD, path.resolve(CWD, positional[0]), { sheet: argValue('--sheet') });
+      result = { file: path.relative(CWD, timeline.timelinePath(CWD)), sheet: imported.sheet, rows: imported.rows.length, phases: [...new Set(imported.rows.map((row) => row.phase).filter(Boolean))].length, linkedByCard: imported.rows.filter((row) => row.card).length, warnings: imported.warnings };
+    } else if (action === 'show') {
+      const plan = timeline.loadTimeline(CWD);
+      if (!plan) throw Object.assign(new Error('This project has no timeline yet'), { code: 'TIMELINE_NOT_FOUND', fix: 'ael timeline import plan.xlsx' });
+      const runs = require('../lib/studio/run-log.js').createRunLog().recordsFor(CWD, { limit: 2000 });
+      result = timeline.withActuals(plan, runs);
+    } else throw Object.assign(new Error(`Unknown timeline action: ${action}`), { code: 'UNKNOWN_ACTION', fix: 'ael timeline import <file> | ael timeline show' });
+    if (json) console.log(JSON.stringify({ ok: true, action, ...result }));
+    else if (action === 'import') {
+      log.success(`✓ ${result.rows} plan rows imported${result.sheet ? ` from sheet "${result.sheet}"` : ''} into ${result.file} (${result.linkedByCard} linked to a card).`);
+      for (const warning of result.warnings) console.log(`- ${warning}`);
+      console.log('See it in Studio (Timeline) or: ael timeline show');
+    } else {
+      const { counts } = result;
+      console.log(`${counts.total} rows: ${counts.done} done, ${counts.in_progress} in progress, ${counts.not_started} not started; ${counts.late} late.`);
+      for (const row of result.rows) console.log(`- [${row.status}${row.lateDays ? `, ${row.lateDays}d late` : ''}${row.needsConfirmation ? ', needs confirmation' : ''}] ${row.start}..${row.end} ${row.task}`);
+    }
+  } catch (err) {
+    if (json) console.log(JSON.stringify({ ok: false, code: err.code || 'TIMELINE_FAILED', error: err.message, ...(err.fix ? { fix: err.fix } : {}) }));
+    else {
+      log.error(err.message);
+      if (err.fix) console.error(`FIX: ${err.fix}`);
+    }
+    process.exit(1);
+  }
+}
+
 // Command: specbook — register spec folders and read them cheaply. Agents use
 // `specbook find "<words or ids>"` and `specbook show <path> --section <heading>`
 // instead of reading whole specs.
@@ -5673,6 +5712,7 @@ Commands:
                --from <old-version> [--dry-run] [--json]
   projects     Registry of local projects with .ai-engineering-loop/ (~/.ai-engineering-loop/projects.json)
   specbook     list | add <folder> [--name <n>] [--project <path>] | remove <id> | index | find "<words|ids>" | show <path> [--section <heading>] [--id <id>] [--json]
+  timeline     import <plan.xlsx|.csv> [--sheet <name>] | show [--json]  (project plan vs Runs)
                list|add [dir]|remove [dir] [--json]
                scan --root <dir> [--depth 4]
   workflow     Build or adapt the per-user personal recipe (writes only under the AEL home)
@@ -5860,6 +5900,9 @@ switch (command) {
     break;
   case 'specbook':
     handleSpecbook();
+    break;
+  case 'timeline':
+    handleTimeline();
     break;
   case 'status':
     handleStatus();

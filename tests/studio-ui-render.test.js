@@ -20,7 +20,7 @@ test('the shell: brand, nav island with a single sliding pill, tools, main landm
   assert.match(html, /<span class="brand__mark brand__mark--bot"><svg class="botmark"[^>]*>[\s\S]*class="botmark__eye"[\s\S]*class="botmark__eye"/, 'the brand mark is the AEL bot');
   assert.match(fs.readFileSync(path.join(STUDIO, 'app', 'index.html'), 'utf8'), /<link rel="icon" href="data:image\/svg\+xml,/);
   const pages = [...html.matchAll(/<a class="tnav__item" href="#\/([a-z]+)"/g)].map((match) => match[1]);
-  assert.deepEqual(pages, ['studio', 'tasks', 'inbox', 'runs', 'planner', 'specbook', 'reports', 'projects']);
+  assert.deepEqual(pages, ['studio', 'tasks', 'inbox', 'runs', 'planner', 'specbook', 'timeline', 'reports', 'projects']);
   assert.equal((html.match(/class="tnav__pill"/g) || []).length, 1, 'one pill shape, clipped to the active item');
   assert.match(html, /href="#\/studio" aria-current="page"/);
   assert.match(html, /<button type="button" class="search-pill"[^>]*aria-label="Search"/);
@@ -197,4 +197,26 @@ test('W-14: the tasks board filters cards and keeps configured columns as drop t
   assert.equal(moveTarget(other, merged[1]), null, 'g/c has no Doing column');
   assert.equal(moveTarget(cards[1], merged[0]), 'To Do', 'the label sent is the card project\'s own spelling');
   assert.equal(moveTarget(other, { key: 'done', name: 'Done' }), 'Done');
+});
+
+test('W-11: the Gantt layout puts plan and actual bars on one day axis and groups rows by phase', async () => {
+  const { ganttLayout } = await load('workspace-format.js');
+  const now = new Date(2026, 10, 10, 12).getTime();
+  const plan = { rows: [
+    { id: 'r1', task: 'API', phase: 'Backend', start: '2026-11-02', end: '2026-11-06', actual: { start: new Date(2026, 10, 3, 9).toISOString(), end: new Date(2026, 10, 8, 9).toISOString() } },
+    { id: 'r2', task: 'Retry', phase: 'Backend', start: '2026-11-09', end: '2026-11-12', actual: { start: new Date(2026, 10, 9, 9).toISOString(), end: null } },
+    { id: 'r3', task: 'Page', phase: 'Frontend', start: '2026-11-16', end: '2026-11-20', actual: null }
+  ] };
+  const week = ganttLayout(plan, { now, zoom: 'week' });
+  assert.deepEqual(week.groups.map((group) => [group.name, group.rows.length]), [['Backend', 2], ['Frontend', 1]]);
+  const [api, retry, page] = week.rows;
+  assert.equal(api.plan.width, 5 * 30, 'five planned days');
+  assert.equal(api.actualBar.left - api.plan.left, 30, 'started a day late');
+  assert.equal(api.actualBar.width, 6 * 30, 'the 3rd to the 8th');
+  assert.equal(retry.actualBar.open, true, 'an open row runs up to now');
+  assert.equal(page.actualBar, null);
+  assert.ok(week.today > retry.plan.left && week.today < page.plan.left);
+  assert.ok(week.ticks.every((tick) => tick.x >= 0 && tick.x <= week.width));
+  assert.equal(ganttLayout(plan, { now, zoom: 'month' }).rows[0].plan.width, 5 * 9);
+  assert.deepEqual(ganttLayout({ rows: [] }).rows, []);
 });

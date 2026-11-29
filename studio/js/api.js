@@ -150,3 +150,8 @@ export function reportExportUrl({ project = null, weeks = 8, format = 'md' } = {
   if (project) params.set('project', project);
   return `/api/reports/export?${params}`;
 }
+
+export async function fetchTimeline(project = null) {
+  const params = project ? `?${new URLSearchParams({ project })}` : '';
+  return request(`/api/timeline${params}`);
+}
