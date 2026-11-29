@@ -7,10 +7,11 @@
   import PageHead from '../components/PageHead.svelte';
   import Seg from '../components/Seg.svelte';
   import Modal from '../components/Modal.svelte';
+  import Select from '../components/Select.svelte';
   import { studio, openLayer, loadInbox, toast } from '../store.svelte.js';
   import { page } from '../motion.js';
   import { performCardAction, previewCardAction } from '../../js/api.js';
-  import { canMove, relative, taskBoard, taskFilter, worked } from '../../js/workspace-format.js';
+  import { columnKey, moveTarget, relative, taskBoard, taskFilter, worked } from '../../js/workspace-format.js';
 
   let root = $state();
   let project = $state('all');
@@ -24,13 +25,28 @@
   let refreshing = $state(false);
 
   const cards = $derived(studio.inbox.cards.filter((card) => card.watched !== false));
-  const projects = $derived([...new Map(cards.map((card) => [card.project, card.projectName || card.project])).entries()]);
-  const labels = $derived([...new Set(cards.flatMap((card) => card.labels || []))].sort());
+  const count = (list, pick) => list.reduce((map, card) => { for (const key of pick(card)) map.set(key, (map.get(key) || 0) + 1); return map; }, new Map());
+  const projectOptions = $derived.by(() => {
+    const counts = count(cards, (card) => [card.project]);
+    const names = new Map(cards.map((card) => [card.project, card.projectName || card.project]));
+    return [{ id: 'all', label: 'All projects', hint: String(cards.length) }, ...[...counts.entries()].sort((a, b) => b[1] - a[1]).map(([id, n]) => ({ id, label: names.get(id), hint: String(n) }))];
+  });
+  const labelOptions = $derived.by(() => {
+    // "Ready to review" and "Ready to Review" are one choice.
+    const inScope = cards.filter((card) => project === 'all' || card.project === project);
+    const names = new Map();
+    for (const card of inScope) for (const item of card.labels || []) if (!names.has(columnKey(item))) names.set(columnKey(item), item);
+    const counts = count(inScope, (card) => [...new Set((card.labels || []).map(columnKey))]);
+    return [{ id: 'all', label: 'Any label' }, ...[...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([key, n]) => ({ id: names.get(key), label: names.get(key), hint: String(n) }))];
+  });
   const shown = $derived(taskFilter(cards, { project, label, worked: state, query }));
-  const board = $derived(taskBoard(shown));
+  // One project: every column of its board, so a card can be dropped on an
+  // empty one. All projects: only columns that hold a card.
+  const board = $derived(taskBoard(shown, { keepEmpty: project !== 'all' }));
 
-  async function ask(card, to, origin = null) {
-    if (!canMove(card, to)) return;
+  async function ask(card, column, origin = null) {
+    const to = moveTarget(card, column);
+    if (!to) return;
     pending = { card, to, origin, preview: null, problem: null };
     try {
       pending.preview = await previewCardAction({ key: card.key, action: 'move', to });
@@ -57,9 +73,9 @@
   function key(event, card) {
     if (!event.altKey || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
     event.preventDefault();
-    const names = board.filter((column) => column.droppable).map((column) => column.name);
-    const at = names.indexOf(card.column);
-    const next = names[at < 0 ? 0 : at + (event.key === 'ArrowRight' ? 1 : -1)];
+    const targets = board.filter((column) => column.droppable && (column.key === (board.find((item) => item.items.includes(card)) || {}).key || moveTarget(card, column)));
+    const at = targets.findIndex((column) => column.items.includes(card));
+    const next = targets[at < 0 ? 0 : at + (event.key === 'ArrowRight' ? 1 : -1)];
     if (next) ask(card, next);
   }
 
@@ -68,7 +84,7 @@
     const card = dragging;
     dragging = null;
     over = null;
-    if (card && column.droppable) ask(card, column.name, { x: event.clientX, y: event.clientY });
+    if (card && column.droppable) ask(card, column, { x: event.clientX, y: event.clientY });
   }
 
   async function refresh() {
@@ -89,17 +105,18 @@
   </PageHead>
 
   <div class="toolbar">
-    <label class="selectwrap"><span class="sr-only">Project</span><select class="input input--select" bind:value={project}><option value="all">All projects</option>{#each projects as [id, name] (id)}<option value={id}>{name}</option>{/each}</select></label>
-    <label class="selectwrap"><span class="sr-only">Label</span><select class="input input--select" bind:value={label}><option value="all">Any label</option>{#each labels as item (item)}<option value={item}>{item}</option>{/each}</select></label>
+    <Select label="Project" icon="folder" value={project} options={projectOptions} searchAt={2} onchange={(next) => { project = next; label = 'all'; }} />
+    <Select label="Label" icon="flag" value={label} options={labelOptions} searchAt={2} onchange={(next) => (label = next)} />
     <Seg value={state} label="Worked" onchange={(next) => (state = next)} options={[{ id: 'all', label: 'All' }, { id: 'todo', label: 'Not started' }, { id: 'worked', label: 'Worked' }]} />
     <input class="input grow" type="search" placeholder="Search title, #iid, label…" aria-label="Search cards" bind:value={query} />
   </div>
 
   {#if board.length}
     <div class="kanban" role="list" aria-label="Board" aria-describedby="kanban-help">
-      {#each board as column (column.name)}
-        <section class="kanban__col" class:is-over={over === column.name && column.droppable} class:is-locked={dragging && !canMove(dragging, column.name) && dragging.column !== column.name} role="listitem" aria-label={`${column.name}, ${column.items.length} cards`}
-          ondragover={(event) => { if (dragging && column.droppable && canMove(dragging, column.name)) { event.preventDefault(); over = column.name; } }}
+      {#each board as column (column.key || column.name)}
+        {@const target = dragging ? moveTarget(dragging, column) : null}
+        <section class="kanban__col" class:is-empty={!column.items.length} class:is-over={over === column.key && column.droppable} class:is-locked={dragging && !target && !column.items.includes(dragging)} role="listitem" aria-label={`${column.name}, ${column.items.length} cards`}
+          ondragover={(event) => { if (column.droppable && target) { event.preventDefault(); over = column.key; } }}
           ondragleave={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) over = null; }}
           ondrop={(event) => drop(event, column)}>
           <header class="kanban__head"><b>{column.name}</b><span class="kanban__count">{column.items.length}</span></header>

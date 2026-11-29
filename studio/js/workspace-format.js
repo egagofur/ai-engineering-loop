@@ -201,7 +201,7 @@ export function taskFilter(cards, { project = 'all', label = 'all', worked: stat
   const words = String(query).trim().toLowerCase().split(/\s+/).filter(Boolean);
   return (cards || []).filter((card) => {
     if (project !== 'all' && card.project !== project) return false;
-    if (label !== 'all' && !(card.labels || []).includes(label)) return false;
+    if (label !== 'all' && !(card.labels || []).some((item) => columnKey(item) === columnKey(label))) return false;
     const runs = (card.runs || []).length;
     if (state === 'todo' && runs) return false;
     if (state === 'worked' && !runs) return false;
@@ -211,18 +211,36 @@ export function taskFilter(cards, { project = 'all', label = 'all', worked: stat
   });
 }
 
-export function taskBoard(cards) {
-  const names = [];
-  const add = (name) => { if (name && !names.includes(name)) names.push(name); };
-  for (const card of cards) for (const name of card.columns || []) add(name);
+// Columns from different projects with the same meaning ("To Do", "Todo",
+// "todo") are one column; they are ordered the way work moves.
+export const columnKey = (name) => String(name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+const FLOW = ['backlog', 'todo', 'open', 'ready', 'doing', 'inprogress', 'wip', 'mergerequest', 'codereview', 'review', 'readytoreview', 'inreview', 'readytotest', 'testing', 'inqa', 'qa', 'qafailed', 'passedqa', 'donedevelopment', 'done', 'closed'];
+
+export function taskBoard(cards, { keepEmpty = true } = {}) {
+  const names = new Map();
+  const add = (name) => { const key = columnKey(name); if (key && !names.has(key)) names.set(key, name); };
   for (const card of cards) add(card.column);
-  const columns = names.map((name) => ({ name, droppable: true, items: cards.filter((card) => card.column === name) }));
+  for (const card of cards) for (const name of card.columns || []) add(name);
+  const rank = (key, index) => (FLOW.includes(key) ? FLOW.indexOf(key) : FLOW.length + index);
+  const columns = [...names.entries()]
+    .map(([key, name], index) => ({ key, name, order: rank(key, index), droppable: true, items: cards.filter((card) => columnKey(card.column) === key) }))
+    .sort((a, b) => a.order - b.order)
+    .filter((column) => keepEmpty || column.items.length)
+    .map(({ order, ...column }) => column);
   const loose = cards.filter((card) => !card.column);
-  if (loose.length) columns.push({ name: NO_COLUMN, droppable: false, items: loose });
+  if (loose.length) columns.push({ key: '', name: NO_COLUMN, droppable: false, items: loose });
   return columns;
 }
 
-export function canMove(card, to) {
-  if (!card || !to || to === NO_COLUMN || card.column === to) return false;
-  return !(card.columns && card.columns.length) || card.columns.includes(to);
+// The label to send when this card is dropped on a column, or null when the
+// card's own project has no such column.
+export function moveTarget(card, column) {
+  const key = typeof column === 'string' ? columnKey(column) : column && column.key;
+  if (!card || !key || key === columnKey(card.column)) return null;
+  if (card.columns && card.columns.length) return card.columns.find((name) => columnKey(name) === key) || null;
+  return typeof column === 'string' ? column : column.name;
+}
+
+export function canMove(card, column) {
+  return Boolean(moveTarget(card, column));
 }

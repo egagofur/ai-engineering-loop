@@ -48,7 +48,7 @@
   {#if view === 'board'}
     <div class="kanban" aria-label="Runs by outcome">
       {#each columns as column (column.id)}
-        <section class="kanban__col" aria-label={`${column.label}, ${column.items.length}`}>
+        <section class="kanban__col" class:is-empty={!column.items.length} aria-label={`${column.label}, ${column.items.length}`}>
           <header class="kanban__head"><b>{column.label}</b><span class="kanban__count">{column.items.length}</span></header>
           <div class="kanban__list">
             {#each column.items.slice(0, 60) as run (run.projectId + run.runId)}

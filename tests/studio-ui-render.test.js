@@ -175,7 +175,7 @@ test('W-15/W-17: day lanes put each project on a row, stack overlapping Runs, an
 });
 
 test('W-14: the tasks board filters cards and keeps configured columns as drop targets', async () => {
-  const { taskBoard, taskFilter, canMove, NO_COLUMN } = await load('workspace-format.js');
+  const { taskBoard, taskFilter, canMove, moveTarget, NO_COLUMN } = await load('workspace-format.js');
   const cards = [
     { key: 'g/a#1', iid: 1, project: 'g/a', title: 'Invoice export', labels: ['To Do', 'backend'], column: 'To Do', columns: ['To Do', 'Doing', 'Review'], runs: [] },
     { key: 'g/a#2', iid: 2, project: 'g/a', title: 'Login fix', labels: ['Doing'], column: 'Doing', columns: ['To Do', 'Doing', 'Review'], runs: [{ outcome: 'delivered' }] },
@@ -191,4 +191,10 @@ test('W-14: the tasks board filters cards and keeps configured columns as drop t
   assert.equal(canMove(cards[0], 'Security'), false, 'not one of the project columns');
   assert.equal(canMove(cards[0], NO_COLUMN), false);
   assert.equal(canMove(cards[2], 'Doing'), true, 'a project without configured columns accepts any column');
+  const other = { key: 'g/c#4', iid: 4, project: 'g/c', title: 'x', labels: ['Todo'], column: 'Todo', columns: ['Done', 'Todo'], runs: [] };
+  const merged = taskBoard([...cards, other], { keepEmpty: false });
+  assert.deepEqual(merged.map((column) => [column.name, column.items.map((card) => card.iid)]), [['To Do', [1, 4]], ['Doing', [2]], [NO_COLUMN, [3]]], '"Todo" and "To Do" are one column; empty columns hidden; flow order');
+  assert.equal(moveTarget(other, merged[1]), null, 'g/c has no Doing column');
+  assert.equal(moveTarget(cards[1], merged[0]), 'To Do', 'the label sent is the card project\'s own spelling');
+  assert.equal(moveTarget(other, { key: 'done', name: 'Done' }), 'Done');
 });

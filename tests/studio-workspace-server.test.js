@@ -185,6 +185,12 @@ test('W-18: a specbook lists the projects it belongs to; a project can be linked
     await api(base, '/api/specbooks', { path: specs });
     const before = (await api(base, '/api/specbooks')).body.specbooks[0];
     assert.deepEqual(before.projects, [], 'a folder outside every project belongs to none until linked');
+    const specbook = require('../lib/studio/specbook.js');
+    assert.deepEqual(specbook.specbookFor(home, work, [work, root]).map((entry) => entry.id), ['shared-specs'], 'inside a registered parent folder');
+    fs.mkdirSync(path.join(root, 'inner-specs'));
+    fs.writeFileSync(path.join(root, 'inner-specs', 'a.md'), '# A\n');
+    specbook.addSpecbook(home, path.join(root, 'inner-specs'));
+    assert.deepEqual(specbook.specbookFor(home, work, [work, root]).map((entry) => entry.id), ['shared-specs'], 'a spec folder inside a deeper project belongs to that project, not to the parent folder');
     assert.equal(JSON.stringify(before).includes(specs), false, 'the specbook folder path is not sent to the browser');
     assert.equal((await api(base, '/api/specbooks/shared-specs/projects', { projectId: id })).status, 200);
     assert.deepEqual((await api(base, '/api/specbooks')).body.specbooks[0].projects, [id]);

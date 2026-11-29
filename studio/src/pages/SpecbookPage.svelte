@@ -3,6 +3,7 @@
   import Icon from '../components/Icon.svelte';
   import PageHead from '../components/PageHead.svelte';
   import Seg from '../components/Seg.svelte';
+  import Select from '../components/Select.svelte';
   import { studio, openLayer, toast } from '../store.svelte.js';
   import { route, go } from '../router.svelte.js';
   import { page, rows } from '../motion.js';
@@ -21,8 +22,11 @@
   let problem = $state(null);
 
   const KIND = { requirement: 'Requirements', fsd: 'FSD', test: 'Test scenarios', decision: 'Decisions', other: 'Other' };
-  const project = $derived(route.params.project || 'all');
+  const project = $derived(books && route.params.project && books.some((entry) => (entry.projects || []).includes(route.params.project)) ? route.params.project : 'all');
   const projectName = $derived(project === 'all' ? null : (studio.projects.find((item) => item.id === project) || {}).name || 'this project');
+  // Only projects that have a specbook are offered as a filter.
+  const projectOptions = $derived(books ? [{ id: 'all', label: 'All projects' }, ...studio.projects.filter((item) => books.some((entry) => (entry.projects || []).includes(item.id))).map((item) => ({ id: item.id, label: item.name }))] : []);
+  const linkOptions = $derived(book ? studio.projects.filter((item) => !(book.projects || []).includes(item.id)).map((item) => ({ id: item.id, label: item.name })) : []);
   const visible = $derived(books ? books.filter((item) => project === 'all' || (item.projects || []).includes(project)) : []);
   const bookId = $derived(visible.some((item) => item.id === route.params.book) ? route.params.book : (visible[0] && visible[0].id) || null);
   const nav = (params) => go('specbook', Object.fromEntries(Object.entries({ project: project === 'all' ? null : project, book: bookId, ...params }).filter(([, value]) => value)));
@@ -52,10 +56,11 @@
     nav({ doc: path });
   }
 
-  async function link(id, on = true) {
+  async function link(id, on = true, target = project) {
+    const name = (studio.projects.find((item) => item.id === target) || {}).name || 'the project';
     try {
-      await linkSpecbook(id, project, on);
-      toast(on ? `Linked to ${projectName}` : `Unlinked from ${projectName}`);
+      await linkSpecbook(id, target, on);
+      toast(on ? `${book ? book.name : 'Specbook'} linked to ${name}` : `Unlinked from ${name}`);
       books = await fetchSpecbooks();
     } catch (error) {
       problem = error.message;
@@ -125,10 +130,11 @@
 
   {#if books && books.length}
     <div class="toolbar">
-      <label class="selectwrap"><span class="sr-only">Project</span><select class="input input--select" value={project} onchange={(event) => go('specbook', event.currentTarget.value === 'all' ? {} : { project: event.currentTarget.value })}><option value="all">All projects</option>{#each studio.projects as item (item.id)}<option value={item.id}>{item.name}{books.some((entry) => (entry.projects || []).includes(item.id)) ? '' : ' · no specbook'}</option>{/each}</select></label>
+      <Select label="Project" icon="folder" value={project} options={projectOptions} searchAt={6} onchange={(next) => go('specbook', next === 'all' ? {} : { project: next })} />
       {#if visible.length > 1}<Seg value={bookId} label="Specbook" onchange={(next) => go('specbook', project === 'all' ? { book: next } : { project, book: next })} options={visible.map((item) => ({ id: item.id, label: item.name }))} />{/if}
       <span class="grow"></span>
-      {#if book && project !== 'all'}<button type="button" class="btn btn--sm btn--ghost" onclick={() => link(book.id, false)}><Icon name="close" size="sm" />Unlink from {projectName}</button>{/if}
+      {#if book && project !== 'all'}<button type="button" class="btn btn--sm btn--ghost" onclick={() => link(book.id, false)}><Icon name="close" size="sm" />Unlink from {projectName}</button>
+      {:else if book && linkOptions.length}<Select label="Link to project" icon="link" value={null} placeholder="Link to a project…" options={linkOptions} searchAt={6} onchange={(next) => link(book.id, true, next)} />{/if}
     </div>
   {/if}
 
@@ -147,18 +153,6 @@
         <input class="input grow" bind:value={manual} placeholder="Full path, e.g. ~/Development/my-specs" aria-label="Specbook path" />
         <button type="submit" class="btn">Add</button>
       </form>
-    </section>
-  {:else if books && project !== 'all' && !visible.length}
-    <section class="card card--flush list-card" aria-label="Link a specbook">
-      <header class="chead"><div class="chead__text"><h2>{projectName} has no specbook</h2><p>Link one you already added. Cards and Runs of this project then point to its specs.</p></div></header>
-      {#each books as item (item.id)}
-        <div class="lrow">
-          <span class="lrow__ico"><Icon name="book" /></span>
-          <span class="cell"><b>{item.name}</b><small>{item.docs.length} documents</small></span>
-          <span class="lrow__side"></span>
-          <button type="button" class="btn btn--sm btn--primary" onclick={() => link(item.id)}>Link</button>
-        </div>
-      {/each}
     </section>
   {:else if book}
     <div class="spec">

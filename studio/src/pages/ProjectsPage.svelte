@@ -121,8 +121,6 @@
           <button type="button" class="btn btn--sm" onclick={() => go('runs', { project: project.id })}>Run log<Icon name="arrowR" size="sm" /></button>
           {#each booksFor(project.id) as book (book.id)}
             <button type="button" class="btn btn--sm" onclick={() => go('specbook', { project: project.id, book: book.id })}><Icon name="book" size="sm" />{book.name}</button>
-          {:else}
-            <button type="button" class="btn btn--sm btn--ghost" onclick={() => go('specbook', { project: project.id })}><Icon name="book" size="sm" />No specbook</button>
           {/each}
         </div>
       </section>
