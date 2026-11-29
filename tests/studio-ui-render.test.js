@@ -17,6 +17,8 @@ const ring = (now) => ['goal', 'maker', 'verify', 'review', 'judge', 'deliver'].
 test('the shell: brand, nav island with a single sliding pill, tools, main landmark and a phone tab bar', async () => {
   const html = await renderComponent('App.svelte');
   assert.match(html, /<header class="top">/);
+  assert.match(html, /<span class="brand__mark brand__mark--bot"><svg class="botmark"[^>]*>[\s\S]*class="botmark__eye"[\s\S]*class="botmark__eye"/, 'the brand mark is the AEL bot');
+  assert.match(fs.readFileSync(path.join(STUDIO, 'app', 'index.html'), 'utf8'), /<link rel="icon" href="data:image\/svg\+xml,/);
   const pages = [...html.matchAll(/<a class="tnav__item" href="#\/([a-z]+)"/g)].map((match) => match[1]);
   assert.deepEqual(pages, ['studio', 'inbox', 'runs', 'specbook', 'projects']);
   assert.equal((html.match(/class="tnav__pill"/g) || []).length, 1, 'one pill shape, clipped to the active item');

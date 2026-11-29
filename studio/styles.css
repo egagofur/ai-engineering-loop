@@ -433,3 +433,11 @@ input,textarea,select{font:inherit;color:inherit}
 .prose th{font-weight:700;background:var(--card-2)}
 .prose tr:last-child td{border-bottom:0}
 @media (width<=999px){.spec{grid-template-columns:1fr}.spec__nav{position:static;max-height:50vh}.spec__doc{max-height:none}}
+.botmark{display:block;flex:none}
+.botmark__body{fill:var(--brand)}
+.botmark__shine{fill:none;stroke:var(--brand-ink);stroke-width:2.2;stroke-linecap:round;opacity:.45}
+.botmark__eye{fill:var(--ink-card)}
+.brand__mark--bot{background:transparent;width:40px;height:40px}
+.brand:hover .botmark__eye{transform-box:fill-box;transform-origin:center;animation:blink .32s var(--ease)}
+@keyframes blink{50%{transform:scaleY(.12)}}
+@media (prefers-reduced-motion:reduce){.brand:hover .botmark__eye{animation:none}}
