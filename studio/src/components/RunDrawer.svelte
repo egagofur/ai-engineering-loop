@@ -107,7 +107,7 @@
     {:else if waiting}
       <span class="muted">Answer this in your agent host.</span>
     {/if}
-    {#if !record || record.outcome === 'in_progress'}
+    {#if waiting || !record || record.outcome === 'in_progress'}
       <button type="button" class="btn btn--ghost" onclick={(event) => oncancel({ projectId, runId, title, origin: { x: event.clientX, y: event.clientY } })}><Icon name="stop" />Cancel Run</button>
     {/if}
     <button type="button" class="btn" onclick={() => drawer.close()}>Close</button>

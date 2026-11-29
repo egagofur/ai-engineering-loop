@@ -109,9 +109,9 @@
     if (!reason || cancelBusy) return;
     cancelBusy = true;
     try {
-      await cancelRun(layer.projectId, layer.runId, { reason, forceLive: cancelLive != null });
+      const result = await cancelRun(layer.projectId, layer.runId, { reason, forceLive: cancelLive != null });
       closeLayer();
-      toast(`Run cancelled. Its data is kept in the run log.`);
+      toast(result.dismissed ? `The Run was already finished; its open question is closed.` : `Run cancelled. Its data is kept in the run log.`);
       loadProjects();
       loadRuns();
     } catch (error) {

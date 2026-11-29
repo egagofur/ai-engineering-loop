@@ -168,8 +168,16 @@ test('W-16: cancelling a Run from Studio uses the abandon rules, records the hum
     assert.equal(done.body.result.by, 'Ega');
     assert.equal(loadRun(root, 'run-old').state, 'CANCELLED');
     const again = await api(base, route('run-old'), { reason: 'again' });
-    assert.equal(again.body.code, 'RUN_ALREADY_FINISHED');
+    assert.equal(again.body.code, 'RUN_ALREADY_FINISHED', 'a finished Run that waits for nothing has nothing to cancel');
+    const { appendRunQuestion, listRunInteractions } = require('../lib/run-interactions.js');
+    appendRunQuestion(root, 'run-old', { message: 'Rebase onto main?' });
+    const dismissed = await api(base, route('run-old'), { reason: 'already merged' });
+    assert.equal(dismissed.status, 200, 'a finished Run still waiting on a question: Cancel closes the wait');
+    assert.equal(dismissed.body.result.dismissed, 1);
+    assert.equal(listRunInteractions(root, 'run-old').pending.length, 0);
+    assert.equal(loadRun(root, 'run-old').state, 'CANCELLED', 'the finished state is not touched');
   });
+  assert.equal(readAudit(home).filter((entry) => entry.action === 'dismiss-wait').length, 1);
   const entries = readAudit(home).filter((entry) => entry.action === 'cancel-run');
   assert.deepEqual(entries.map((entry) => [entry.runId, entry.actor, entry.reason]), [['run-old', 'Ega', 'card moved to next sprint'], ['run-live', 'Ega', 'wrong task']]);
 });
