@@ -129,11 +129,14 @@
     loadProjects();
     loadInbox();
     loadRuns();
+    const tabObserver = new ResizeObserver(() => tabbar && pill(tabPill, tabbar.querySelector('[aria-current="page"]'), { radius: 16, animate: false }));
+    tabObserver.observe(tabbar);
     const runsTimer = setInterval(() => { if (document.visibilityState === 'visible') loadRuns(); }, 60_000);
     return () => {
       stopRouter();
       stopLive();
       clearInterval(runsTimer);
+      tabObserver.disconnect();
     };
   });
 </script>

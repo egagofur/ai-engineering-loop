@@ -5,8 +5,12 @@ import { gsap } from 'gsap';
 const reduced = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: true };
 const finePointer = typeof matchMedia === 'function' ? matchMedia('(hover: hover) and (pointer: fine)') : { matches: false };
 
+// A tab loaded in the background gets ~1 frame per second; animating there
+// would leave the page blank until it is shown, so it renders final states.
+const hidden = () => typeof document !== 'undefined' && document.visibilityState === 'hidden';
+const still = () => reduced.matches || hidden();
 export const isReduced = () => reduced.matches;
-export const d = (seconds) => (reduced.matches ? 0 : seconds);
+export const d = (seconds) => (still() ? 0 : seconds);
 
 const all = (root, selector) => (root ? [...root.querySelectorAll(selector)] : []);
 
@@ -64,7 +68,7 @@ export function grow(targets, { delay = 0.6, stagger = 0.04 } = {}) {
 }
 
 export function pop(targets, { delay = 0.9, stagger = 0.03, from = 0.6 } = {}) {
-  if (!targets.length || reduced.matches) return;
+  if (!targets.length || still()) return;
   gsap.fromTo(targets, { scale: from, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.6, ease: 'back.out(3)', delay, stagger, overwrite: 'auto', clearProps: 'transform,opacity' });
 }
 
@@ -95,7 +99,7 @@ export function flash(el) {
   el.classList.remove('is-flash');
   void el.offsetWidth;
   el.classList.add('is-flash');
-  if (!reduced.matches) gsap.fromTo(el, { y: -4, scale: 1.08 }, { y: 0, scale: 1, duration: 0.55, ease: 'back.out(2.4)', overwrite: 'auto', clearProps: 'transform' });
+  if (!still()) gsap.fromTo(el, { y: -4, scale: 1.08 }, { y: 0, scale: 1, duration: 0.55, ease: 'back.out(2.4)', overwrite: 'auto', clearProps: 'transform' });
 }
 
 const counters = new WeakMap();
@@ -105,7 +109,7 @@ export function count(el, to, format, { duration = 1.2, delay = 0 } = {}) {
   let state = counters.get(el);
   if (!state) counters.set(el, (state = { v: 0 }));
   gsap.killTweensOf(state);
-  if (reduced.matches || state.v === to) {
+  if (still() || state.v === to) {
     state.v = to;
     el.textContent = format(to);
     return;
@@ -204,7 +208,7 @@ export function tipIn(el) {
 // Route change: leaving cards fade and drop, the view slides away; the new
 // view slides in from the side we are travelling to.
 export function leave(view, direction) {
-  if (!view || reduced.matches) return Promise.resolve();
+  if (!view || still()) return Promise.resolve();
   const visible = all(view, '.card, .kpi').filter((el) => {
     const box = el.getBoundingClientRect();
     return box.bottom > 0 && box.top < innerHeight;
@@ -216,7 +220,7 @@ export function leave(view, direction) {
 }
 
 export function enter(view, direction) {
-  if (!view || reduced.matches) return;
+  if (!view || still()) return;
   gsap.fromTo(view, { x: direction * 26 }, { x: 0, duration: 0.7, ease: 'expo.out', overwrite: true, clearProps: 'transform' });
 }
 

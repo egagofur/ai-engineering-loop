@@ -111,7 +111,8 @@ test('plain-language formatting: durations, days, relative times and the Run sen
 
 test('motion goes through one reduced-motion switch, animates only cheap properties and never reads layout per frame', () => {
   const motion = source('motion.js');
-  assert.match(motion, /export const d = \(seconds\) => \(reduced\.matches \? 0 : seconds\);/);
+  assert.match(motion, /const still = \(\) => reduced\.matches \|\| hidden\(\);/);
+  assert.match(motion, /export const d = \(seconds\) => \(still\(\) \? 0 : seconds\);/, 'reduced motion and background tabs render final states');
   for (const call of motion.match(/gsap\.(?:to|fromTo|set)\([^;]*/g)) assert.doesNotMatch(call, /\b(width|height|top|left|margin|padding)\s*:/, 'tweens move transform, opacity and clip-path only');
   assert.match(motion, /clipPath: clip\(state\)/, 'the stretchy pill tweens a clip-path inset');
   assert.match(motion, /if \(!start \|\| reduced\.matches\)/, 'the theme circle is skipped under reduced motion');

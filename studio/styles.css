@@ -399,3 +399,11 @@ input,textarea,select{font:inherit;color:inherit}
 .grow{flex:1;min-width:0}
 .flist.flush{padding:0}
 .pad-form{padding:10px 14px 14px;margin:0}
+.search-ibtn{display:none}
+@media (width<=760px){
+  .search-ibtn{display:grid}
+  .top .btn--brand .btn__label{display:none}
+  .top .btn--brand{padding:0 14px;height:44px}
+  .tools{gap:6px}
+  .tools .avatar{display:none}
+}

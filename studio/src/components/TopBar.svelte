@@ -61,12 +61,13 @@
       {/each}
     </nav>
     <div class="tools">
+      <button type="button" class="ibtn search-ibtn" onclick={onsearch} aria-label="Search"><Icon name="search" /></button>
       <button type="button" class="search-pill" onclick={onsearch} aria-label="Search" data-tip="Search  ⌘K"><Icon name="search" size="sm" /><span>Search…</span><span class="kbd">⌘K</span></button>
       <button type="button" class="ibtn" onclick={(event) => ontheme(event.currentTarget)} aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'} data-tip={isDark ? 'Light mode' : 'Dark mode'}><Icon name={isDark ? 'sun' : 'moon'} /></button>
       <button type="button" class="ibtn" onclick={(event) => onbell(event.currentTarget)} aria-label={studio.inbox.unread ? `Inbox, ${studio.inbox.unread} unread` : 'Inbox'} data-tip="Inbox"><Icon name="bell" />{#if studio.inbox.unread}<span class="ibtn__badge">{studio.inbox.unread}</span>{/if}</button>
       <span class="avatar" title={studio.me.actor || 'You'} aria-label={`Signed in as ${studio.me.actor || 'unknown'}`}>{initials(studio.me.actor)}</span>
       {#if waiting}
-        <button type="button" class="btn btn--brand" use:mag onclick={onneeds}><Icon name="bolt" />Needs you · {waiting}</button>
+        <button type="button" class="btn btn--brand" use:mag onclick={onneeds} aria-label={`Needs you, ${waiting}`}><Icon name="bolt" /><span class="btn__label">Needs you · </span>{waiting}</button>
       {/if}
     </div>
   </div>
