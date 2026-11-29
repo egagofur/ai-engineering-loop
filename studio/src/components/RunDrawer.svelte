@@ -11,7 +11,7 @@
   import { SKETCH_VIEWS, recommendedView, sketchOptions } from '../../js/detail.js';
   import { duration, fullTime, outcome, relative, runSentence, stageShares } from '../../js/workspace-format.js';
 
-  let { projectId, runId, onclose, onfreeze } = $props();
+  let { projectId, runId, onclose, onfreeze, oncancel = () => {} } = $props();
   let drawer = $state();
   let detail = $state(null);
   let error = $state(null);
@@ -106,6 +106,9 @@
       <button type="button" class="btn btn--primary" onclick={(event) => onfreeze({ projectId, runId, goalHash: waiting.goalHash, origin: { x: event.clientX, y: event.clientY } })}><Icon name="freeze" />{studio.me.actorValid ? `Freeze as ${studio.me.actor}` : 'Freeze…'}</button>
     {:else if waiting}
       <span class="muted">Answer this in your agent host.</span>
+    {/if}
+    {#if !record || record.outcome === 'in_progress'}
+      <button type="button" class="btn btn--ghost" onclick={(event) => oncancel({ projectId, runId, title, origin: { x: event.clientX, y: event.clientY } })}><Icon name="stop" />Cancel Run</button>
     {/if}
     <button type="button" class="btn" onclick={() => drawer.close()}>Close</button>
   {/snippet}

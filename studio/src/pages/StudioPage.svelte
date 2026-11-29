@@ -12,7 +12,7 @@
   import { css } from '../css.js';
   import { dayLabel, duration, outcome, relative, STAGE_NAMES } from '../../js/workspace-format.js';
 
-  let { onfreeze } = $props();
+  let { onfreeze, oncancel = () => {} } = $props();
   let root = $state();
 
   const WAIT_TITLE = { freeze: 'Goal waiting for Freeze', approval: 'Delivery waiting for approval', question: 'The agent asks you something' };
@@ -125,6 +125,7 @@
             {:else}
               <span class="muted">Answer in your agent host</span>
             {/if}
+            <button type="button" class="btn btn--sm btn--ghost-ink" onclick={(event) => oncancel({ projectId: first.run.targetId, runId: first.run.runId, title: first.run.task || first.run.runId, origin: { x: event.clientX, y: event.clientY } })} aria-label="Cancel this Run"><Icon name="stop" size="sm" />Cancel</button>
           </div>
         </div>
         {#if queue.length > 1}

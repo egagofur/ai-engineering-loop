@@ -135,3 +135,41 @@ test('specbooks: add, list, read a document with its linked cards and backlinks,
     assert.equal(hits.body.hits[0].path, 'specs/fsd/invoice-export.md');
   });
 });
+
+test('W-16: cancelling a Run from Studio uses the abandon rules, records the human and is audited', async () => {
+  const { projectId } = require('../lib/studio/instance.js');
+  const { loadRun } = require('../lib/run-state.js');
+  const { readAudit } = require('../lib/studio/workspace.js');
+  const { home, root } = fixture();
+  const old = new Date(Date.now() - 3 * 60 * 60_000);
+  createRun(root, { runId: 'run-old', task: 'Stuck task', now: old });
+  createRun(root, { runId: 'run-live', task: 'Busy task' });
+  createRun(root, { runId: 'run-auto', task: 'Night task', mode: 'UNATTENDED', now: old });
+  const id = projectId(root);
+  await withStudio({ home }, async (base) => {
+    const route = (runId) => `/api/projects/${id}/runs/${runId}/cancel`;
+    const noReason = await api(base, route('run-old'), { reason: ' ' });
+    assert.equal(noReason.status, 400);
+    assert.equal(noReason.body.code, 'INVALID_ABANDON_REASON');
+
+    const live = await api(base, route('run-live'), { reason: 'wrong task' });
+    assert.equal(live.status, 409, 'a Run an agent touched minutes ago needs an explicit "cancel anyway"');
+    assert.equal(live.body.code, 'RUN_LIVE');
+    assert.equal(loadRun(root, 'run-live').state === 'CANCELLED', false);
+    assert.equal((await api(base, route('run-live'), { reason: 'wrong task', forceLive: true })).status, 200);
+
+    const auto = await api(base, route('run-auto'), { reason: 'not needed' });
+    assert.equal(auto.status, 403);
+    assert.equal(auto.body.code, 'UNATTENDED_REQUIRES_HUMAN');
+
+    const done = await api(base, route('run-old'), { reason: 'card moved to next sprint' });
+    assert.equal(done.status, 200);
+    assert.equal(done.body.result.state, 'CANCELLED');
+    assert.equal(done.body.result.by, 'Ega');
+    assert.equal(loadRun(root, 'run-old').state, 'CANCELLED');
+    const again = await api(base, route('run-old'), { reason: 'again' });
+    assert.equal(again.body.code, 'RUN_ALREADY_FINISHED');
+  });
+  const entries = readAudit(home).filter((entry) => entry.action === 'cancel-run');
+  assert.deepEqual(entries.map((entry) => [entry.runId, entry.actor, entry.reason]), [['run-old', 'Ega', 'card moved to next sprint'], ['run-live', 'Ega', 'wrong task']]);
+});

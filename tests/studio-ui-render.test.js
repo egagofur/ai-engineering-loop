@@ -135,3 +135,12 @@ test('the built page loads one script and one stylesheet, self-hosted fonts and 
     assert.doesNotMatch(source(file), /\sstyle(:[a-z-]+)?=/, `${file} sets styles through the css action`);
   }
 });
+
+test('W-16: Needs you and the Run drawer offer Cancel Run, which opens a modal that asks for a reason', () => {
+  assert.match(source('pages/StudioPage.svelte'), /oncancel\(\{ projectId: first\.run\.targetId/);
+  assert.match(source('components/RunDrawer.svelte'), /record\.outcome === 'in_progress'[\s\S]*oncancel\(/);
+  const app = source('App.svelte');
+  assert.match(app, /type: 'cancel'/);
+  assert.match(app, /cancelRun\(layer\.projectId, layer\.runId, \{ reason, forceLive: cancelLive != null \}\)/);
+  assert.match(app, /error\.code === 'RUN_LIVE'/, 'a live Run needs a second, explicit "Cancel anyway"');
+});

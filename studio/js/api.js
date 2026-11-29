@@ -130,3 +130,7 @@ export async function fetchSpecDoc(id, path) {
 export async function searchSpecbook(id, q) {
   return (await request(`/api/specbooks/${segment(id)}/search?q=${encodeURIComponent(q)}`)).hits;
 }
+
+export async function cancelRun(projectId, runId, { reason, forceLive = false }) {
+  return (await request(`/api/projects/${segment(projectId)}/runs/${segment(runId)}/cancel`, { method: 'POST', body: { reason, forceLive } })).result;
+}

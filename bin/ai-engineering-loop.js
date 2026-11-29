@@ -1601,12 +1601,11 @@ function handleRunAbandon() {
   try {
     const plan = runAbandon.planAbandon(CWD, { runId: argValue('--run'), reason: argValue('--reason'), by: argValue('--by') });
     const { run } = plan;
-    const activity = require('../lib/run-isolation.js').runActivity(CWD, run);
-    if (activity.live && !process.argv.includes('--force-live')) {
-      throw Object.assign(new Error(`Run ${run.runId} was active ${activity.idleMinutes} minute(s) ago; another session may still be working on it. Add --force-live only if you are sure, or start this task in a worktree: run --worktree "<task>".`), { code: 'RUN_LIVE' });
-    }
-    if (run.mode === 'UNATTENDED' && !yes) {
-      throw Object.assign(new Error(`Run ${run.runId} is UNATTENDED. Agents must not abandon it; a human can re-run with --yes.`), { code: 'UNATTENDED_REQUIRES_HUMAN', exitCode: 2 });
+    try {
+      runAbandon.guardAbandon(CWD, run, { forceLive: process.argv.includes('--force-live'), humanYes: yes });
+    } catch (err) {
+      if (err.code === 'RUN_LIVE') err.message += ' Add --force-live only if you are sure, or start this task in a worktree: run --worktree "<task>".';
+      throw err;
     }
     if (!yes) {
       if (json || !process.stdin.isTTY || !process.stdout.isTTY) {
