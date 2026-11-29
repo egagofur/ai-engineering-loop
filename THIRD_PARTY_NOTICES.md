@@ -9,13 +9,19 @@ AEL vendors design and animation skills from `emilkowalski/skills` so `ai-engine
 
 The vendored skill text remains authored by the original project. See the upstream repository for updates and full project context.
 
-## three.js
+## GSAP
 
-Studio's kitchen scene renders with a vendored, unmodified copy of three.js. The vendored files are build input: Vite bundles the parts the scene uses into the shipped Studio chunk.
+Studio's motion uses GSAP, bundled into `studio/app/assets/` at build time. GSAP is a devDependency, not a runtime dependency of the CLI.
 
-- Source: https://github.com/mrdoob/three.js (npm package `three`, version 0.185.1, fetched with `npm pack three@0.185.1`)
-- License: MIT, kept as `studio/vendor/three.LICENSE` and shipped as `studio/app/licenses/three.LICENSE`
-- Vendored files: `studio/vendor/three.module.min.js` and the `studio/vendor/three.core.min.js` it imports, both copied from the package `build/` folder.
+- Source: https://gsap.com (npm package `gsap`, version 3.15.1)
+- License: GSAP Standard "no charge" license, https://gsap.com/standard-license (notice shipped as `studio/app/licenses/gsap.LICENSE`)
+
+## Urbanist
+
+Studio's typeface, self-hosted as woff2 files in `studio/app/assets/` (no remote font requests).
+
+- Source: https://github.com/coreyhu/Urbanist (npm package `@fontsource-variable/urbanist`, version 5.3.0)
+- License: SIL Open Font License 1.1, shipped as `studio/app/licenses/urbanist.OFL`
 
 ## Svelte
 

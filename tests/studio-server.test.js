@@ -425,23 +425,26 @@ test('static files come only from the built Studio app; traversal, sources and o
     assert.match(styles.headers['content-type'], /^text\/css/);
     assert.equal((await rawGet(port, '/assets/../../package.json', headers)).status, 404);
     assert.equal((await rawGet(port, '/assets/..%2F..%2Fpackage.json', headers)).status, 404);
-    for (const gone of ['/app.js', '/tokens.css', '/styles.css', '/js/main.js', '/js/restaurant.js', '/src/App.svelte', '/vendor/three.module.min.js', '/index.html.map', '/assets/', '/api/bootstrap']) {
+    for (const gone of ['/app.js', '/tokens.css', '/styles.css', '/js/main.js', '/src/App.svelte', '/vendor/three.module.min.js', '/index.html.map', '/assets/', '/api/bootstrap']) {
       assert.equal((await rawGet(port, gone, headers)).status, 404, gone);
     }
   });
 });
 
-test('the app bundle and the lazily loaded kitchen chunk are served as JavaScript', async () => {
+test('the app bundle is JavaScript and the self-hosted font is woff2, cached and never recompressed', async () => {
   const { home } = fixture();
   await withStudio({ home }, async ({ port }) => {
     const headers = { 'x-ael-studio-token': TOKEN };
     const html = (await rawGet(port, '/', headers)).body;
     const entry = html.match(/src="(\/assets\/index-[^"]+\.js)"/)[1];
-    for (const file of [entry, builtAsset(/^restaurant-.+\.js$/)]) {
-      const response = await rawGet(port, file, headers);
-      assert.equal(response.status, 200, file);
-      assert.match(response.headers['content-type'], /^text\/javascript/, file);
-    }
+    const script = await rawGet(port, entry, headers);
+    assert.equal(script.status, 200);
+    assert.match(script.headers['content-type'], /^text\/javascript/);
+    const font = await rawBytes(port, builtAsset(/^urbanist-latin-wght-normal-.+\.woff2$/), { ...headers, 'accept-encoding': 'br' });
+    assert.equal(font.status, 200);
+    assert.equal(font.headers['content-type'], 'font/woff2');
+    assert.equal(font.headers['content-encoding'], undefined, 'woff2 is already compressed');
+    assert.equal(font.headers['cache-control'], 'private, max-age=31536000, immutable');
   });
 });
 
@@ -480,7 +483,7 @@ test('hashed assets are cached for a year; the page revalidates with no-cache; b
   const { home } = fixture();
   await withStudio({ home }, async ({ port }) => {
     const headers = { 'x-ael-studio-token': TOKEN };
-    const chunk = builtAsset(/^restaurant-.+\.js$/);
+    const chunk = builtAsset(/^index-.+\.js$/);
     const first = await rawBytes(port, chunk, headers);
     assert.equal(first.status, 200);
     assert.equal(first.headers['cache-control'], 'private, max-age=31536000, immutable');
@@ -499,14 +502,14 @@ test('hashed assets are cached for a year; the page revalidates with no-cache; b
 test('static files are brotli or gzip encoded when the browser accepts it and identical once decoded', async () => {
   const { home } = fixture();
   const zlib = require('node:zlib');
-  const chunk = builtAsset(/^restaurant-.+\.js$/);
+  const chunk = builtAsset(/^index-.+\.js$/);
   const original = fs.readFileSync(path.join(APP_ASSETS, chunk.slice('/assets/'.length)));
   await withStudio({ home }, async ({ port }) => {
     const headers = { 'x-ael-studio-token': TOKEN };
     const br = await rawBytes(port, chunk, { ...headers, 'accept-encoding': 'gzip, deflate, br' });
     assert.equal(br.headers['content-encoding'], 'br');
     assert.equal(br.headers.vary, 'accept-encoding');
-    assert.ok(br.body.length < original.length / 3, `brotli body ${br.body.length} bytes`);
+    assert.ok(br.body.length < original.length / 2, `brotli body ${br.body.length} bytes`);
     assert.ok(zlib.brotliDecompressSync(br.body).equals(original));
     const gzip = await rawBytes(port, chunk, { ...headers, 'accept-encoding': 'gzip' });
     assert.equal(gzip.headers['content-encoding'], 'gzip');

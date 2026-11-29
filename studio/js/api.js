@@ -68,3 +68,45 @@ export async function freezeGoal(projectId, runId, expectedHash) {
 export async function fetchRuns(projectId) {
   return (await request(`/api/projects/${segment(projectId)}/runs`)).runs;
 }
+
+export async function fetchRunLog({ project = null, limit = 300 } = {}) {
+  const params = new URLSearchParams({ limit: String(limit) });
+  if (project) params.set('project', project);
+  return (await request(`/api/runs?${params}`)).runs;
+}
+
+export async function fetchInbox() {
+  return (await request('/api/inbox')).inbox;
+}
+
+export async function refreshInbox() {
+  return (await request('/api/inbox/refresh', { method: 'POST', body: {} })).inbox;
+}
+
+export async function markInboxRead(ids = null) {
+  return (await request('/api/inbox/read', { method: 'POST', body: ids ? { ids } : {} })).inbox;
+}
+
+export async function previewCardAction(input) {
+  return (await request('/api/cards/preview', { method: 'POST', body: input })).preview;
+}
+
+export async function performCardAction(confirm) {
+  return request('/api/cards/action', { method: 'POST', body: { confirm } });
+}
+
+export async function fetchAudit() {
+  return (await request('/api/audit')).entries;
+}
+
+export async function fetchCandidates() {
+  return (await request('/api/projects/candidates')).candidates;
+}
+
+export async function startInit(path) {
+  return (await request('/api/projects/init', { method: 'POST', body: { path } })).job;
+}
+
+export async function fetchInitJobs() {
+  return (await request('/api/projects/init')).jobs;
+}

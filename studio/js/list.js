@@ -96,13 +96,3 @@ export function listFreezeLabel(actor) {
 export function listFreezeName(targetName, actor) {
   return actor ? `Freeze ${targetName} as ${actor}` : `Freeze ${targetName}`;
 }
-
-export function overviewChips(projects) {
-  const list = projects || [];
-  const working = list.filter((project) => project.state === 'working').length;
-  const waiting = list.filter((project) => project.state === 'waiting').length;
-  const chips = [{ kind: 'count', text: `${list.length} ${list.length === 1 ? 'kitchen' : 'kitchens'}` }];
-  chips.push({ kind: working ? 'working' : 'count', text: `${working} ${working === 1 ? 'chef' : 'chefs'} cooking` });
-  if (waiting) chips.push({ kind: 'waiting', text: `${waiting} ${waiting === 1 ? 'order needs' : 'orders need'} you` });
-  return chips;
-}
