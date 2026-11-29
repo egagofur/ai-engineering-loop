@@ -1,4 +1,5 @@
 <script>
+  import RunChanges from './RunChanges.svelte';
   import { onMount } from 'svelte';
   import Drawer from './Drawer.svelte';
   import Icon from './Icon.svelte';
@@ -70,6 +71,8 @@
     <div class="fact"><dt>Judge</dt><dd>{(record && record.verdict) || 'Not judged yet'}</dd></div>
     <div class="fact"><dt>Findings</dt><dd>{#if record && record.findings}{record.findings.total} found{#if record.findings.blocking} · <span class="tag is-bad">{record.findings.blocking} blocking</span>{/if}{:else}No review yet{/if}</dd></div>
   </dl>
+
+  <RunChanges {projectId} {runId} />
 
   {#if detail && detail.goalMarkdown}
     <div class="advanced">

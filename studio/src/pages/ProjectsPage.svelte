@@ -3,6 +3,7 @@
   import Icon from '../components/Icon.svelte';
   import PageHead from '../components/PageHead.svelte';
   import StageDots from '../components/StageDots.svelte';
+  import ErdView from '../components/ErdView.svelte';
   import { studio, openLayer, toast, loadProjects } from '../store.svelte.js';
   import { go } from '../router.svelte.js';
   import { page } from '../motion.js';
@@ -16,6 +17,7 @@
   let problem = $state(null);
   let timer = null;
   let books = $state([]);
+  let erdFor = $state(null);
   const booksFor = (id) => books.filter((book) => (book.projects || []).includes(id));
 
   const runsFor = (id) => studio.runs.filter((run) => run.projectId === id);
@@ -119,6 +121,7 @@
         </dl>
         <div class="toolbar mt-14 toolbar--tight">
           <button type="button" class="btn btn--sm" onclick={() => go('runs', { project: project.id })}>Run log<Icon name="arrowR" size="sm" /></button>
+          <button type="button" class="btn btn--sm" onclick={() => (erdFor = project)}><Icon name="sketch" size="sm" />Database</button>
           {#each booksFor(project.id) as book (book.id)}
             <button type="button" class="btn btn--sm" onclick={() => go('specbook', { project: project.id, book: book.id })}><Icon name="book" size="sm" />{book.name}</button>
           {/each}
@@ -127,3 +130,5 @@
     {/each}
   </div>
 </div>
+
+{#if erdFor}<ErdView projectId={erdFor.id} projectName={erdFor.name} onclose={() => (erdFor = null)} />{/if}

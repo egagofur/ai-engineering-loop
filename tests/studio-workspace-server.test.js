@@ -253,3 +253,27 @@ test('W-11: /api/timeline lists projects with a plan and returns plan rows with 
     assert.equal(body.timeline.rows[0].runs[0].projectId, projectId(root), 'a row links to its Runs for the drawer');
   });
 });
+
+test('W-12: run changes, the project ERD and the specbook overview are served; unknown .dbml paths are refused', async () => {
+  const { projectId } = require('../lib/studio/instance.js');
+  const { home, root, work } = fixture();
+  createRun(root, { runId: 'run-d', task: 'Diagram me' });
+  fs.writeFileSync(path.join(root, '.ai-engineering-loop', 'runs', 'run-d', 'diff.patch'), 'diff --git a/src/a.js b/src/a.js\n+x\n');
+  fs.mkdirSync(path.join(root, 'db'));
+  fs.writeFileSync(path.join(root, 'db', 'schema.dbml'), 'Table users { id int [pk] }\nTable posts { id int [pk]\n user_id int [ref: > users.id] }');
+  const specs = path.join(work, 'specs-x');
+  fs.mkdirSync(specs);
+  fs.writeFileSync(path.join(specs, 'a.md'), '# A\n');
+  const id = projectId(root);
+  await withStudio({ home }, async (base) => {
+    const changes = await api(base, `/api/projects/${id}/runs/run-d/changes`);
+    assert.equal(changes.body.changes.totals.files, 1);
+    const erd = await api(base, `/api/projects/${id}/erd`);
+    assert.deepEqual([erd.body.files, erd.body.schema.tables.length, erd.body.schema.refs.length], [['db/schema.dbml'], 2, 1]);
+    assert.equal((await api(base, `/api/projects/${id}/erd?file=${encodeURIComponent('../../etc/passwd')}`)).status, 404);
+    await api(base, '/api/specbooks', { path: specs });
+    const overview = await api(base, '/api/specbooks/specs-x/overview');
+    assert.equal(overview.body.overview, null);
+    assert.equal(overview.body.map.folders[0].docs, 1);
+  });
+});

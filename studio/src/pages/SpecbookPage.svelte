@@ -7,7 +7,7 @@
   import { studio, openLayer, toast } from '../store.svelte.js';
   import { route, go } from '../router.svelte.js';
   import { page, rows } from '../motion.js';
-  import { addSpecbook, linkSpecbook, fetchSpecbooks, fetchSpecCandidates, fetchSpecDoc, searchSpecbook } from '../../js/api.js';
+  import { addSpecbook, linkSpecbook, fetchSpecbooks, fetchSpecOverview, fetchSpecCandidates, fetchSpecDoc, searchSpecbook } from '../../js/api.js';
   import { renderDocument } from '../../js/markdown.js';
 
   let root = $state();
@@ -20,6 +20,8 @@
   let doc = $state(null);
   let reader = $state();
   let problem = $state(null);
+  let overview = $state(null);
+  const showOverview = $derived(route.params.view === 'overview');
 
   const KIND = { requirement: 'Requirements', fsd: 'FSD', test: 'Test scenarios', decision: 'Decisions', other: 'Other' };
   const project = $derived(books && route.params.project && books.some((entry) => (entry.projects || []).includes(route.params.project)) ? route.params.project : 'all');
@@ -51,6 +53,14 @@
       problem = error.message;
     }
   }
+
+  $effect(() => {
+    const id = bookId;
+    if (!showOverview || !id) return;
+    overview = null;
+    fetchSpecOverview(id).then((next) => { overview = next; }).catch((error) => { problem = error.message; });
+  });
+  const overviewHtml = $derived(overview && overview.overview ? renderDocument(overview.overview.markdown).html : null);
 
   async function open(path) {
     nav({ doc: path });
@@ -131,6 +141,7 @@
   {#if books && books.length}
     <div class="toolbar">
       <Select label="Project" icon="folder" value={project} options={projectOptions} searchAt={6} onchange={(next) => go('specbook', next === 'all' ? {} : { project: next })} />
+      {#if book}<Seg value={showOverview ? 'overview' : 'docs'} label="Specbook view" onchange={(next) => nav({ view: next === 'overview' ? 'overview' : null, doc: null })} options={[{ id: 'docs', label: 'Documents' }, { id: 'overview', label: 'Overview' }]} />{/if}
       {#if visible.length > 1}<Seg value={bookId} label="Specbook" onchange={(next) => go('specbook', project === 'all' ? { book: next } : { project, book: next })} options={visible.map((item) => ({ id: item.id, label: item.name }))} />{/if}
       <span class="grow"></span>
       {#if book && project !== 'all'}<button type="button" class="btn btn--sm btn--ghost" onclick={() => link(book.id, false)}><Icon name="close" size="sm" />Unlink from {projectName}</button>
@@ -154,6 +165,38 @@
         <button type="submit" class="btn">Add</button>
       </form>
     </section>
+  {:else if book && showOverview}
+    <div class="grid">
+      <section class="card s-7 xl-12" aria-label="Overview">
+        <header class="chead"><div class="chead__text"><h2>Overview</h2><p>{overview && overview.overview ? `Written by ${overview.overview.by || 'an agent'} · ${new Date(overview.overview.writtenAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}` : 'Written by your agent from a short brief, then cached'}</p></div>{#if overview && overview.overview && overview.overview.stale}<span class="tag is-warn">specbook changed since</span>{/if}</header>
+        {#if overviewHtml}
+          <div class="prose">{@html overviewHtml}</div>
+        {:else if overview}
+          <p class="muted">No overview yet. In your agent host, ask it to run <span class="mono">ael specbook overview</span>: it prints a short brief (titles and ids, not the specs), writes the overview from it and saves it with <span class="mono">ael specbook overview --write overview.md</span>. Studio shows it until the specbook changes.</p>
+        {/if}
+        {#if overview && overview.overview && overview.overview.stale}<p class="muted mt-14">To refresh, run <span class="mono">ael specbook overview</span> again in your agent host.</p>{/if}
+      </section>
+      <section class="card card--flush list-card s-5 xl-12" aria-label="Map">
+        <div class="day">Map<small>folders by documents; links between folders</small></div>
+        {#if overview}
+          {#each overview.map.folders as folder (folder.folder)}
+            <div class="lrow lrow--static">
+              <span class="lrow__ico"><Icon name="folder" /></span>
+              <span class="cell"><b class="mono">{folder.folder}</b><small>{Object.entries(folder.kinds).map(([kind, n]) => `${n} ${KIND[kind] || kind}`).join(' · ')}{folder.features ? ` · ${folder.features} Feature IDs` : ''}</small></span>
+              <span class="lrow__side"><span class="tag">{folder.docs}</span></span>
+            </div>
+          {/each}
+          {#if overview.map.links.length}
+            <div class="day">Links</div>
+            {#each overview.map.links.slice(0, 12) as link (link.from + link.to)}
+              <div class="lrow lrow--static"><span class="lrow__ico"><Icon name="link" /></span><span class="cell"><small class="mono">{link.from} → {link.to}</small></span><span class="lrow__side"><span class="tag">{link.count}</span></span></div>
+            {/each}
+          {/if}
+        {:else}
+          <p class="empty">Reading the index…</p>
+        {/if}
+      </section>
+    </div>
   {:else if book}
     <div class="spec">
       <section class="card card--flush spec__nav" aria-label="Documents">

@@ -16,9 +16,12 @@
       if (!target || innerWidth <= 760) return;
       if (target.classList.contains('tnav__item') && innerWidth >= 1280) return;
       const box = target.getBoundingClientRect();
-      tip = { text: target.dataset.tip, x: box.left + box.width / 2, y: box.bottom + 10 };
+      const next = { text: target.dataset.tip, x: box.left + box.width / 2, y: box.bottom + 10 };
+      queueMicrotask(() => { tip = next; });
     };
-    const hide = () => { tip = null; };
+    // focusout fires synchronously while Svelte removes a focused element;
+    // changing state then is unsafe, so it waits for a microtask.
+    const hide = () => queueMicrotask(() => { tip = null; });
     document.addEventListener('pointerover', show);
     document.addEventListener('focusin', show);
     document.addEventListener('pointerout', hide);

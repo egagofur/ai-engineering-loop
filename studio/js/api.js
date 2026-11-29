@@ -155,3 +155,15 @@ export async function fetchTimeline(project = null) {
   const params = project ? `?${new URLSearchParams({ project })}` : '';
   return request(`/api/timeline${params}`);
 }
+
+export async function fetchRunChanges(projectId, runId) {
+  return (await request(`/api/projects/${segment(projectId)}/runs/${segment(runId)}/changes`)).changes;
+}
+
+export async function fetchErd(projectId, file = null) {
+  return request(`/api/projects/${segment(projectId)}/erd${file ? `?${new URLSearchParams({ file })}` : ''}`);
+}
+
+export async function fetchSpecOverview(id) {
+  return request(`/api/specbooks/${segment(id)}/overview`);
+}

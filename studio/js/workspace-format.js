@@ -315,3 +315,45 @@ export const TIMELINE_STATUS = {
   in_progress: { label: 'In progress', tone: 'brand' },
   not_started: { label: 'Not started', tone: 'quiet' }
 };
+
+// ERD layout: tables as cards in columns, most-connected first, so related
+// tables sit near each other; edges run from the foreign-key row to the
+// referenced row. Pixel positions only; the view draws them.
+export function erdLayout(schema, { columnWidth = 240, gapX = 72, gapY = 28, head = 38, rowHeight = 26, maxColumns = 4 } = {}) {
+  const tables = (schema && schema.tables) || [];
+  if (!tables.length) return { width: 0, height: 0, tables: [], edges: [] };
+  const degree = new Map(tables.map((table) => [table.name, 0]));
+  for (const ref of schema.refs || []) {
+    degree.set(ref.from.table, (degree.get(ref.from.table) || 0) + 1);
+    degree.set(ref.to.table, (degree.get(ref.to.table) || 0) + 1);
+  }
+  const order = [...tables].sort((a, b) => degree.get(b.name) - degree.get(a.name) || a.name.localeCompare(b.name));
+  const columns = Math.min(maxColumns, Math.max(1, Math.ceil(Math.sqrt(order.length))));
+  const heights = Array(columns).fill(0);
+  const placed = new Map();
+  for (const table of order) {
+    const column = heights.indexOf(Math.min(...heights));
+    const height = head + table.columns.length * rowHeight + 8;
+    placed.set(table.name, { ...table, x: column * (columnWidth + gapX), y: heights[column], width: columnWidth, height });
+    heights[column] += height + gapY;
+  }
+  const rowY = (table, columnName) => {
+    const index = table.columns.findIndex((column) => column.name === columnName);
+    return table.y + head + (index < 0 ? 0 : index) * rowHeight + rowHeight / 2;
+  };
+  const edges = (schema.refs || []).map((ref, index) => {
+    const from = placed.get(ref.from.table);
+    const to = placed.get(ref.to.table);
+    if (!from || !to) return null;
+    const leftToRight = from.x <= to.x;
+    const x1 = leftToRight ? from.x + from.width : from.x;
+    const x2 = from === to ? to.x + to.width : leftToRight ? to.x : to.x + to.width;
+    const y1 = rowY(from, ref.from.column);
+    const y2 = rowY(to, ref.to.column);
+    const bend = from === to || from.x === to.x ? 40 : Math.max(30, Math.abs(x2 - x1) / 2);
+    const c1 = x1 + (leftToRight || from.x === to.x ? bend : -bend);
+    const c2 = x2 + (from.x === to.x ? bend : leftToRight ? -bend : bend);
+    return { id: `${index}`, d: `M${x1} ${y1} C${c1} ${y1} ${c2} ${y2} ${x2} ${y2}`, from: ref.from, to: ref.to, kind: ref.kind };
+  }).filter(Boolean);
+  return { width: columns * columnWidth + (columns - 1) * gapX, height: Math.max(...heights) - gapY, tables: [...placed.values()], edges };
+}
