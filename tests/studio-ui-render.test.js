@@ -18,7 +18,7 @@ test('the shell: brand, nav island with a single sliding pill, tools, main landm
   const html = await renderComponent('App.svelte');
   assert.match(html, /<header class="top">/);
   const pages = [...html.matchAll(/<a class="tnav__item" href="#\/([a-z]+)"/g)].map((match) => match[1]);
-  assert.deepEqual(pages, ['studio', 'inbox', 'runs', 'projects']);
+  assert.deepEqual(pages, ['studio', 'inbox', 'runs', 'specbook', 'projects']);
   assert.equal((html.match(/class="tnav__pill"/g) || []).length, 1, 'one pill shape, clipped to the active item');
   assert.match(html, /href="#\/studio" aria-current="page"/);
   assert.match(html, /<button type="button" class="search-pill"[^>]*aria-label="Search"/);

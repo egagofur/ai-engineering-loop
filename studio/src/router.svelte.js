@@ -5,6 +5,7 @@ export const PAGES = [
   { id: 'studio', label: 'Studio', icon: 'home', mark: 1 },
   { id: 'inbox', label: 'Inbox', icon: 'inbox', mark: 2 },
   { id: 'runs', label: 'Runs', icon: 'runs', mark: 3 },
+  { id: 'specbook', label: 'Specbook', icon: 'book', mark: 1 },
   { id: 'projects', label: 'Projects', icon: 'folder', mark: 4 }
 ];
 

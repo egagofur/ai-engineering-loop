@@ -12,11 +12,12 @@
   import InboxPage from './pages/InboxPage.svelte';
   import RunsPage from './pages/RunsPage.svelte';
   import ProjectsPage from './pages/ProjectsPage.svelte';
+  import SpecbookPage from './pages/SpecbookPage.svelte';
   import { PAGES, route, startRouter, go, pageIndex } from './router.svelte.js';
   import { studio, connect, loadInbox, loadMe, loadProjects, loadRuns, openLayer, closeLayer, freeze, setActor, toast, waits } from './store.svelte.js';
   import { enter, leave, pill, switchTheme } from './motion.js';
 
-  const VIEWS = { studio: StudioPage, inbox: InboxPage, runs: RunsPage, projects: ProjectsPage };
+  const VIEWS = { studio: StudioPage, inbox: InboxPage, runs: RunsPage, specbook: SpecbookPage, projects: ProjectsPage };
   const TAB_PAGES = PAGES.slice(0, 5);
 
   let shown = $state(route.page);
@@ -111,7 +112,7 @@
       studio.finder = true;
     } else if (key === 'g') gAt = performance.now();
     else if (performance.now() - gAt < 900) {
-      const target = { s: 'studio', i: 'inbox', r: 'runs', p: 'projects' }[key];
+      const target = { s: 'studio', i: 'inbox', r: 'runs', b: 'specbook', p: 'projects' }[key];
       if (target) go(target);
       gAt = 0;
     } else if (key === 'n') openNeeds();

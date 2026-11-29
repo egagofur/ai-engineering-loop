@@ -3118,6 +3118,77 @@ function handleUpdateRollback() {
   }
 }
 
+// Command: specbook — register spec folders and read them cheaply. Agents use
+// `specbook find "<words or ids>"` and `specbook show <path> --section <heading>`
+// instead of reading whole specs.
+function handleSpecbook() {
+  const specbook = require('../lib/studio/specbook.js');
+  const action = process.argv[3] || 'list';
+  const json = process.argv.includes('--json');
+  const positional = process.argv.slice(4).filter((arg, index, list) => !arg.startsWith('--') && !['--name', '--project', '--id', '--kind', '--limit', '--section'].includes(list[index - 1]));
+  const home = homeDir();
+  const pick = () => {
+    const list = specbook.registry(home);
+    const wanted = argValue('--id');
+    const entry = wanted ? list.find((item) => item.id === wanted) : list.length === 1 ? list[0] : specbook.specbookFor(home, CWD)[0];
+    if (!entry) throw Object.assign(new Error(list.length ? 'Several specbooks are registered; pass --id <id>' : 'No specbook is registered'), { code: 'SPECBOOK_NOT_FOUND', fix: list.length ? 'ael specbook list' : 'ael specbook add <folder>' });
+    return entry;
+  };
+  try {
+    let result;
+    if (action === 'list') result = { specbooks: specbook.registry(home) };
+    else if (action === 'add') {
+      const projects = [];
+      for (let index = 0; index < process.argv.length; index += 1) if (process.argv[index] === '--project' && process.argv[index + 1]) projects.push(process.argv[index + 1]);
+      const entry = specbook.addSpecbook(home, positional[0] || CWD, { name: argValue('--name'), projects });
+      const index = specbook.buildIndex(home, entry, { force: true });
+      result = { added: entry, counts: index.counts, docs: index.docs.length };
+    } else if (action === 'remove') {
+      specbook.removeSpecbook(home, positional[0] || argValue('--id'));
+      result = { removed: positional[0] || argValue('--id') };
+    } else if (action === 'index') {
+      const entry = pick();
+      const index = specbook.buildIndex(home, entry, { force: process.argv.includes('--force') });
+      result = { id: entry.id, hash: index.hash, counts: index.counts, docs: index.docs.map((doc) => ({ path: doc.path, kind: doc.kind, title: doc.title, features: doc.features.slice(0, 8), tests: doc.tests.length })) };
+    } else if (action === 'find') {
+      const query = positional.join(' ');
+      if (!query) throw Object.assign(new Error('specbook find needs words or ids to look for'), { code: 'INVALID_USAGE', fix: 'ael specbook find "revenue line import"' });
+      const entry = pick();
+      result = { id: entry.id, query, hits: specbook.search(specbook.buildIndex(home, entry), query, { limit: Number(argValue('--limit')) || 8, kind: argValue('--kind') }) };
+    } else if (action === 'show') {
+      const entry = pick();
+      const doc = specbook.readDoc(entry, specbook.buildIndex(home, entry), positional[0]);
+      const section = argValue('--section');
+      let markdown = doc.markdown;
+      if (section) {
+        const lines = markdown.split(/\r?\n/);
+        const start = lines.findIndex((line) => /^#{1,6}\s/.test(line) && line.toLowerCase().includes(section.toLowerCase()));
+        if (start < 0) throw Object.assign(new Error(`No heading matches "${section}" in ${doc.path}`), { code: 'SPECBOOK_SECTION_NOT_FOUND', fix: `ael specbook show ${doc.path} --json (lists the headings)` });
+        const depth = lines[start].match(/^#+/)[0].length;
+        const end = lines.findIndex((line, index) => index > start && /^#{1,6}\s/.test(line) && line.match(/^#+/)[0].length <= depth);
+        markdown = lines.slice(start, end < 0 ? undefined : end).join('\n');
+      }
+      result = { id: entry.id, path: doc.path, title: doc.title, headings: doc.headings.map((heading) => heading.text), markdown };
+    } else throw Object.assign(new Error(`Unknown specbook action: ${action}`), { code: 'UNKNOWN_ACTION', fix: 'ael specbook list|add|remove|index|find|show' });
+    if (json) console.log(JSON.stringify({ ok: true, action, ...result }));
+    else if (action === 'show') console.log(result.markdown);
+    else if (action === 'find') {
+      if (!result.hits.length) console.log(`No spec matches "${result.query}".`);
+      for (const hit of result.hits) console.log(`- ${hit.path} (${hit.kind}) ${hit.title}${hit.headings.length ? `\n    ${hit.headings.join(' · ')}` : ''}`);
+    } else if (action === 'list') {
+      if (!result.specbooks.length) console.log('No specbook registered. Add one: ael specbook add <folder>');
+      for (const entry of result.specbooks) console.log(`- ${entry.id}: ${entry.path}`);
+    } else console.log(JSON.stringify(result, null, 2));
+  } catch (err) {
+    if (json) console.log(JSON.stringify({ ok: false, code: err.code || 'SPECBOOK_FAILED', error: err.message, ...(err.fix ? { fix: err.fix } : {}) }));
+    else {
+      log.error(err.message);
+      if (err.fix) console.error(`FIX: ${err.fix}`);
+    }
+    process.exit(1);
+  }
+}
+
 function handleProjects() {
   const action = process.argv[3] || 'list';
   const json = process.argv.includes('--json');
@@ -5602,6 +5673,7 @@ Commands:
   migrate      Run major-version migrations (migrations/<major>.js); update apply calls it across a major
                --from <old-version> [--dry-run] [--json]
   projects     Registry of local projects with .ai-engineering-loop/ (~/.ai-engineering-loop/projects.json)
+  specbook     list | add <folder> [--name <n>] [--project <path>] | remove <id> | index | find "<words|ids>" | show <path> [--section <heading>] [--id <id>] [--json]
                list|add [dir]|remove [dir] [--json]
                scan --root <dir> [--depth 4]
   workflow     Build or adapt the per-user personal recipe (writes only under the AEL home)
@@ -5786,6 +5858,9 @@ switch (command) {
     break;
   case 'projects':
     handleProjects();
+    break;
+  case 'specbook':
+    handleSpecbook();
     break;
   case 'status':
     handleStatus();
