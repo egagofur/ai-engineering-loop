@@ -47,7 +47,7 @@
     {#snippet sub()}{data && data.timeline ? `${data.timeline.source}${data.timeline.sheet ? ` · ${data.timeline.sheet}` : ''} · imported ${relative(data.timeline.importedAt, studio.now)} · plan against the Runs that did the work` : 'Your project plan from Excel, next to what actually ran.'}{/snippet}
     {#snippet actions()}
       {#if counts}
-        <span class="statchip"><span class="statchip__dot"><Icon name="calendar" size="sm" /></span><span><b>{counts.done} done · {counts.in_progress} in progress · {counts.not_started} not started</b><small>{counts.late ? `${counts.late} late` : 'nothing late'}</small></span></span>
+        <span class="statchip"><span class="statchip__dot"><Icon name="calendar" size="sm" /></span><span><b>{counts.done} done · {counts.in_progress} in progress · {counts.not_started} not started</b><small>{counts.late ? `${counts.late} late` : 'nothing late'}{counts.unconfirmed ? ` · ${counts.unconfirmed} to confirm` : ''}</small></span></span>
       {/if}
     {/snippet}
   </PageHead>

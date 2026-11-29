@@ -279,8 +279,9 @@ export function ganttLayout(timeline, { now = Date.now(), zoom = 'week' } = {}) 
     if (row.actual && row.actual.start) points.push(startOfDay(Date.parse(row.actual.start)));
     if (row.actual && row.actual.end) points.push(startOfDay(Date.parse(row.actual.end)) + DAY_MS);
   }
-  const from = startOfDay(Math.min(...points)) - 3 * DAY_MS;
+  // Never wider than about three years, whatever a stray date says.
   const to = startOfDay(Math.max(...points)) + 4 * DAY_MS;
+  const from = Math.max(startOfDay(Math.min(...points)) - 3 * DAY_MS, to - 1100 * DAY_MS);
   const px = zoom === 'month' ? 9 : 30;
   const x = (ms) => Math.round(((ms - from) / DAY_MS) * px);
   const ticks = [];

@@ -3143,7 +3143,7 @@ function handleTimeline() {
       console.log('See it in Studio (Timeline) or: ael timeline show');
     } else {
       const { counts } = result;
-      console.log(`${counts.total} rows: ${counts.done} done, ${counts.in_progress} in progress, ${counts.not_started} not started; ${counts.late} late.`);
+      console.log(`${counts.total} rows: ${counts.done} done, ${counts.in_progress} in progress, ${counts.not_started} not started; ${counts.late} late${counts.unconfirmed ? `; ${counts.unconfirmed} matched by title only (not counted until confirmed)` : ''}.`);
       for (const row of result.rows) console.log(`- [${row.status}${row.lateDays ? `, ${row.lateDays}d late` : ''}${row.needsConfirmation ? ', needs confirmation' : ''}] ${row.start}..${row.end} ${row.task}`);
     }
   } catch (err) {

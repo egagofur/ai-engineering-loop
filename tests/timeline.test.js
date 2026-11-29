@@ -135,7 +135,29 @@ test('W-11: actuals from Runs linked by card are certain; title matches need con
   assert.equal(by.r3.lateDays, 0, 'not due yet');
   assert.equal(by.r4.status, 'not_started');
   assert.ok(by.r4.lateDays > 0, 'due and not started is late');
-  assert.deepEqual(result.counts, { total: 4, done: 1, in_progress: 1, not_started: 2, late: 3 });
+  assert.deepEqual(result.counts, { total: 4, done: 1, in_progress: 0, not_started: 2, late: 2, unconfirmed: 1 }, 'a title match is not progress until confirmed');
   assert.equal(timeline.titleScore('Dashboard polish', 'Polish the dashboard'), 1);
   assert.equal(timeline.titleScore('Login', 'Login page'), 0, 'one word is not enough to match');
+});
+
+test('DA review: hostile or damaged .xlsx files fail fast with XLSX_UNREADABLE', () => {
+  const unreadable = (error) => error.code === 'XLSX_UNREADABLE';
+  // Replace the sheet XML in a stored (uncompressed) workbook, keeping its length.
+  const withSheet = (body) => {
+    const text = makeXlsx([['Task', 'Start', 'End', 'Pad']], { deflate: false }).toString('latin1');
+    const start = text.indexOf('<?xml version="1.0"?><worksheet>');
+    const end = text.indexOf('</worksheet>', start) + 12;
+    assert.ok(body.length <= end - start, 'test sheet must fit in place');
+    return Buffer.from(text.slice(0, start) + body.padEnd(end - start, ' ') + text.slice(end), 'latin1');
+  };
+  assert.equal(readXlsx(withSheet('<worksheet><sheetData><row r="4000000000"><c r="A1"><v>1</v></c></row></sheetData></worksheet>')).rows.length, 0, 'a huge row number is ignored, not allocated');
+  assert.throws(() => readXlsx(withSheet('<worksheet><sheetData><row r="1"><c r="A1"><v>1</v>')), unreadable, 'an unclosed row');
+  assert.throws(() => readXlsx(Buffer.concat([makeXlsx([['a']]).subarray(0, 40), Buffer.alloc(30)])), unreadable);
+  const broken = makeXlsx([['a']]);
+  broken.writeUInt32LE(0x7fffffff, broken.length - 6);
+  assert.throws(() => readXlsx(broken), unreadable, 'an offset outside the file');
+  assert.equal(excelDate(45000.75), '2023-03-15', 'a date with a time of 18:00 stays on its day');
+  assert.equal(excelDate(1, { date1904: true }), '1904-01-02');
+  assert.equal(timeline.toDate('2026'), null, 'a bare year is not an Excel date');
+  assert.equal(timeline.toDate(1), null);
 });
