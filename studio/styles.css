@@ -628,3 +628,19 @@ input,textarea,select{font:inherit;color:inherit}
 /* Pin */
 .pinbtn{margin-left:auto;color:var(--muted)}
 .pinbtn.is-on{background:var(--ink);color:var(--card);box-shadow:none}
+
+/* Drawings */
+.drawings{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.dcard{display:flex;flex-direction:column;gap:8px;padding:8px 8px 12px;text-align:left;border-radius:var(--r-lg);background:var(--card);box-shadow:var(--shadow),inset 0 0 0 1px var(--line);transition:translate .2s var(--ease),box-shadow .2s var(--ease)}
+.dcard:hover{translate:0 -2px}
+.dcard:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.dcard__thumb{height:150px;display:grid;place-items:center;overflow:hidden;border-radius:var(--r-md);background:var(--paper);color:var(--muted);box-shadow:inset 0 0 0 1px var(--line)}
+.dcard__thumb img{max-width:100%;max-height:100%;object-fit:contain}
+.dcard .cell{padding:0 4px}
+.dcard .cell b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dcard .cell small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dcard__meta{display:flex;align-items:center;justify-content:space-between;padding:0 4px;font-size:var(--fs-2xs);color:var(--muted)}
+.drawings__count{font-size:var(--fs-xs)}
+.drawing .erd__canvas img{display:block;max-width:none;user-select:none;-webkit-user-drag:none}
+.xdraw{display:block}
+@media (prefers-reduced-motion:reduce){.dcard{transition:none}}

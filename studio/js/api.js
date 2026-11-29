@@ -175,3 +175,15 @@ export async function fetchPins() {
 export async function setPin(projectId, pinned) {
   return (await request('/api/pins', { method: 'POST', body: { projectId, pinned } })).pinned;
 }
+
+export async function fetchDrawings(projectId) {
+  return request(`/api/projects/${segment(projectId)}/drawings`);
+}
+
+export async function fetchDrawingScene(projectId, key) {
+  return (await request(`/api/projects/${segment(projectId)}/drawings/file?${new URLSearchParams({ key })}`)).scene;
+}
+
+export function drawingFileUrl(projectId, key) {
+  return `/api/projects/${segment(projectId)}/drawings/file?${new URLSearchParams({ key })}`;
+}

@@ -138,3 +138,28 @@ test('a "/*" inside a // comment or a string does not swallow the file', () => {
   assert.deepEqual(erd.tables.map((table) => [table.name, table.columns.length]), [['a', 2], ['b', 2]]);
   assert.equal(erd.refs.length, 1);
 });
+
+test('drawings: Excalidraw files and diagram images of a project and its workspace folder; only listed files are read', () => {
+  const drawings = require('../lib/studio/drawings.js');
+  const base = tmp();
+  const workspace = path.join(base, 'team');
+  const root = path.join(workspace, 'api');
+  for (const dir of ['docs/flows', 'src/assets', 'node_modules/x']) fs.mkdirSync(path.join(root, dir), { recursive: true });
+  const scene = { type: 'excalidraw', elements: [{ id: 'a', type: 'rectangle', x: 0, y: 0, width: 10, height: 10, strokeColor: '#1e1e1e' }, { id: 'b', type: 'text', isDeleted: true, text: 'gone' }], files: {}, appState: { viewBackgroundColor: '#fff8e1' } };
+  fs.writeFileSync(path.join(root, 'docs', 'flows', 'login.excalidraw'), JSON.stringify(scene));
+  fs.writeFileSync(path.join(root, 'docs', 'flows', 'erd.png'), 'png');
+  fs.writeFileSync(path.join(root, 'src', 'assets', 'logo.png'), 'png');
+  fs.writeFileSync(path.join(root, 'node_modules', 'x', 'a.excalidraw'), '{}');
+  fs.writeFileSync(path.join(workspace, 'data-flow.excalidraw'), JSON.stringify(scene));
+  fs.writeFileSync(path.join(workspace, 'notes.md'), '#');
+  const found = drawings.findDrawings(root);
+  assert.equal(found.workspace, 'team');
+  assert.deepEqual(found.drawings.map((item) => [item.where, item.path, item.kind]), [['project', 'docs/flows/erd.png', 'png'], ['project', 'docs/flows/login.excalidraw', 'excalidraw'], ['workspace', 'data-flow.excalidraw', 'excalidraw']], 'images only in docs-like folders; nothing from node_modules');
+  const login = found.drawings.find((item) => item.name === 'login.excalidraw');
+  const read = drawings.readDrawing(root, login.key);
+  assert.deepEqual(read.scene.elements.map((item) => item.id), ['a'], 'deleted elements are dropped');
+  assert.equal(read.scene.background, '#fff8e1');
+  assert.equal(drawings.readDrawing(root, 'not-a-key'), null);
+  assert.equal(drawings.publicItem(login).full, undefined, 'absolute paths stay on the server');
+  assert.throws(() => drawings.readScene('nope'), (error) => error.code === 'DRAWING_UNREADABLE');
+});

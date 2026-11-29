@@ -245,3 +245,30 @@ test('W-12: the ERD layout places tables in columns and draws one edge per refer
   assert.match(layout.edges[0].d, /^M\d+ \d+ C/);
   assert.deepEqual(erdLayout({ tables: [] }).tables, []);
 });
+
+test('Excalidraw scenes become plain SVG shapes: boxes, arrows with heads, multi-line text, rotation', async () => {
+  const { sceneToSvg } = await import(pathToFileURL(path.join(STUDIO, 'js', 'excalidraw.js')).href);
+  const drawing = sceneToSvg({
+    background: '#fff8e1',
+    elements: [
+      { id: 'r', type: 'rectangle', x: 0, y: 0, width: 100, height: 50, strokeColor: '#1e1e1e', backgroundColor: '#a5d8ff', fillStyle: 'solid', roundness: { type: 3 }, angle: Math.PI / 2 },
+      { id: 'a', type: 'arrow', x: 100, y: 25, points: [[0, 0], [80, 0]], endArrowhead: 'arrow', strokeStyle: 'dashed', strokeWidth: 2 },
+      { id: 't', type: 'text', x: 10, y: 60, width: 80, height: 50, text: 'Login\nflow', fontSize: 20, fontFamily: 1, textAlign: 'center' },
+      { id: 'bad', type: 'rectangle', x: 0, y: 0, width: 10, height: 10, strokeColor: 'red;stroke:url(javascript:1)' }
+    ]
+  });
+  assert.equal(drawing.background, '#fff8e1');
+  const [rect, arrow, head, text, bad] = drawing.shapes;
+  assert.equal(rect.kind, 'rect');
+  assert.ok(rect.rx > 0, 'rounded corners');
+  assert.match(rect.transform, /^rotate\(90 50 25\)$/);
+  assert.equal(arrow.d, 'M100 25 L180 25');
+  assert.ok(arrow.dash, 'dashed');
+  assert.match(head.d, /L180 25/, 'the arrowhead points at the end');
+  assert.deepEqual(text.lines.map((line) => line.text), ['Login', 'flow']);
+  assert.equal(text.anchor, 'middle');
+  assert.match(text.font, /Virgil/);
+  assert.equal(bad.stroke, '#1e1e1e', 'a colour that is not a colour falls back');
+  assert.match(drawing.viewBox, /^-40 -40 /);
+  assert.deepEqual(sceneToSvg({ elements: [] }).shapes, []);
+});
