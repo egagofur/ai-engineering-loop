@@ -3,8 +3,9 @@
   import Icon from '../components/Icon.svelte';
   import PageHead from '../components/PageHead.svelte';
   import Seg from '../components/Seg.svelte';
+  import Select from '../components/Select.svelte';
   import DayLanes from '../components/DayLanes.svelte';
-  import { studio, openLayer, loadRuns } from '../store.svelte.js';
+  import { studio, openLayer, loadRuns, pinnedFirst } from '../store.svelte.js';
   import { route, go } from '../router.svelte.js';
   import { page } from '../motion.js';
   import { clock, dayLanes, daySentence, duration, groupByDay, outcome, runColumns, runSentence } from '../../js/workspace-format.js';
@@ -15,10 +16,13 @@
   const view = $derived(VIEW_IDS.includes(route.params.view) ? route.params.view : 'list');
   const setView = (next) => go('runs', { ...route.params, view: next });
 
-  const project = $derived(route.params.project || null);
+  // No choice in the URL: pinned projects when there are any, else all.
+  const scope = $derived(route.params.project || (studio.pinned.length ? 'pinned' : 'all'));
+  const project = $derived(scope === 'all' || scope === 'pinned' ? null : scope);
+  const projectOptions = $derived([{ id: 'all', label: 'All projects' }, ...(studio.pinned.length ? [{ id: 'pinned', label: 'Pinned projects' }] : []), ...pinnedFirst(studio.projects).map((item) => ({ id: item.id, label: item.name, hint: studio.pinned.includes(item.id) ? 'pinned' : undefined }))]);
   const projectName = $derived(project ? (studio.projects.find((item) => item.id === project) || {}).name : null);
   const cardRuns = $derived(studio.runs.reduce((map, run) => (run.card ? map.set(run.card.key, (map.get(run.card.key) || 0) + 1) : map), new Map()));
-  const list = $derived(studio.runs.filter((run) => (!project || run.projectId === project) && (status === 'all' || (status === 'live' ? run.outcome === 'in_progress' : status === 'done' ? run.outcome === 'delivered' : !['in_progress', 'delivered'].includes(run.outcome)))));
+  const list = $derived(studio.runs.filter((run) => (scope === 'pinned' ? studio.pinned.includes(run.projectId) : !project || run.projectId === project) && (status === 'all' || (status === 'live' ? run.outcome === 'in_progress' : status === 'done' ? run.outcome === 'delivered' : !['in_progress', 'delivered'].includes(run.outcome)))));
   const days = $derived(groupByDay(list, studio.now));
   const columns = $derived(runColumns(list));
   const timeline = $derived(days.slice(0, 7).map((day) => ({ label: day.label, plan: dayLanes(day.items, Date.parse(day.date), studio.now) })));
@@ -34,12 +38,12 @@
   <PageHead title="Runs" mark={3}>
     {#snippet sub()}Every Run, when it happened and how it went{projectName ? ` · ${projectName}` : ''}. {studio.runs.length} recorded.{/snippet}
     {#snippet actions()}
-      {#if project}<button type="button" class="btn" onclick={() => go('runs')}><Icon name="close" />All projects</button>{/if}
       <button type="button" class="btn" onclick={loadRuns}><Icon name="refresh" />Refresh</button>
     {/snippet}
   </PageHead>
 
   <div class="toolbar">
+    <Select label="Project" icon="folder" value={scope} options={projectOptions} searchAt={6} onchange={(next) => go('runs', { ...route.params, project: next })} />
     <Seg value={view} label="Run view" onchange={setView} options={[{ id: 'list', label: 'List' }, { id: 'board', label: 'Board' }, { id: 'timeline', label: 'Timeline' }]} />
     <span class="grow"></span>
     <Seg value={status} label="Run status" onchange={(next) => (status = next)} options={[{ id: 'all', label: 'All' }, { id: 'live', label: 'Running' }, { id: 'done', label: 'Delivered' }, { id: 'other', label: 'Stopped' }]} />

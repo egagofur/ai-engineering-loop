@@ -8,7 +8,7 @@
   import Seg from '../components/Seg.svelte';
   import Modal from '../components/Modal.svelte';
   import Select from '../components/Select.svelte';
-  import { studio, openLayer, loadInbox, toast } from '../store.svelte.js';
+  import { studio, openLayer, loadInbox, toast, pinnedFirst } from '../store.svelte.js';
   import { page } from '../motion.js';
   import { performCardAction, previewCardAction } from '../../js/api.js';
   import { columnKey, moveTarget, relative, taskBoard, taskFilter, worked } from '../../js/workspace-format.js';
@@ -29,20 +29,28 @@
   const projectOptions = $derived.by(() => {
     const counts = count(cards, (card) => [card.project]);
     const names = new Map(cards.map((card) => [card.project, card.projectName || card.project]));
-    return [{ id: 'all', label: 'All projects', hint: String(cards.length) }, ...[...counts.entries()].sort((a, b) => b[1] - a[1]).map(([id, n]) => ({ id, label: names.get(id), hint: String(n) }))];
+    const ids = new Map(cards.map((card) => [card.project, card.projectId]));
+    const pinnedCount = cards.filter((card) => studio.pinned.includes(card.projectId)).length;
+    const rest = pinnedFirst([...counts.entries()].sort((a, b) => b[1] - a[1]), ([id]) => ids.get(id)).map(([id, n]) => ({ id, label: names.get(id), hint: studio.pinned.includes(ids.get(id)) ? `pinned · ${n}` : String(n) }));
+    return [{ id: 'all', label: 'All projects', hint: String(cards.length) }, ...(studio.pinned.length ? [{ id: 'pinned', label: 'Pinned projects', hint: String(pinnedCount) }] : []), ...rest];
+  });
+  // Pinned projects are the default view once something is pinned.
+  let chosen = false;
+  $effect(() => {
+    if (!chosen && studio.pinned.length && project === 'all') project = 'pinned';
   });
   const labelOptions = $derived.by(() => {
     // "Ready to review" and "Ready to Review" are one choice.
-    const inScope = cards.filter((card) => project === 'all' || card.project === project);
+    const inScope = cards.filter((card) => project === 'all' || (project === 'pinned' ? studio.pinned.includes(card.projectId) : card.project === project));
     const names = new Map();
     for (const card of inScope) for (const item of card.labels || []) if (!names.has(columnKey(item))) names.set(columnKey(item), item);
     const counts = count(inScope, (card) => [...new Set((card.labels || []).map(columnKey))]);
     return [{ id: 'all', label: 'Any label' }, ...[...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([key, n]) => ({ id: names.get(key), label: names.get(key), hint: String(n) }))];
   });
-  const shown = $derived(taskFilter(cards, { project, label, worked: state, query }));
+  const shown = $derived(project === 'pinned' ? taskFilter(cards.filter((card) => studio.pinned.includes(card.projectId)), { label, worked: state, query }) : taskFilter(cards, { project, label, worked: state, query }));
   // One project: every column of its board, so a card can be dropped on an
   // empty one. All projects: only columns that hold a card.
-  const board = $derived(taskBoard(shown, { keepEmpty: project !== 'all' }));
+  const board = $derived(taskBoard(shown, { keepEmpty: project !== 'all' && project !== 'pinned' }));
 
   async function ask(card, column, origin = null) {
     const to = moveTarget(card, column);
@@ -105,7 +113,7 @@
   </PageHead>
 
   <div class="toolbar">
-    <Select label="Project" icon="folder" value={project} options={projectOptions} searchAt={2} onchange={(next) => { project = next; label = 'all'; }} />
+    <Select label="Project" icon="folder" value={project} options={projectOptions} searchAt={2} onchange={(next) => { chosen = true; project = next; label = 'all'; }} />
     <Select label="Label" icon="flag" value={label} options={labelOptions} searchAt={2} onchange={(next) => (label = next)} />
     <Seg value={state} label="Worked" onchange={(next) => (state = next)} options={[{ id: 'all', label: 'All' }, { id: 'todo', label: 'Not started' }, { id: 'worked', label: 'Worked' }]} />
     <input class="input grow" type="search" placeholder="Search title, #iid, label…" aria-label="Search cards" bind:value={query} />

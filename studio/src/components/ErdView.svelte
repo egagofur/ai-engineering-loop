@@ -6,6 +6,8 @@
   import Select from './Select.svelte';
   import Seg from './Seg.svelte';
   import { css } from '../css.js';
+  import { panzoom } from '../panzoom.js';
+  import { tick } from 'svelte';
   import { fetchErd } from '../../js/api.js';
   import { erdLayout } from '../../js/workspace-format.js';
 
@@ -14,6 +16,13 @@
   let problem = $state(null);
   let focus = $state(null);
   let only = $state(false);
+  let pz = null;
+  let zoom = $state(1);
+  // Fit the drawing whenever what is shown changes.
+  $effect(() => {
+    const next = layout;
+    if (next && next.tables.length) tick().then(() => pz && pz.fit(next.width, next.height));
+  });
   // With a table chosen, "Connected" draws only it and its neighbours.
   const shown = $derived.by(() => {
     if (!data || !data.schema) return null;
@@ -50,7 +59,16 @@
   {/if}
   {#if layout && layout.tables.length}
     <p class="muted erd__hint">{data.schema.tables.length} tables · {data.schema.refs.length} references{only ? ` · showing ${layout.tables.length} connected to ${focus}` : ''}. * means not null. Click a table to highlight what it connects to.</p>
-    <div class="erd" role="group" aria-label="Tables and references">
+    <div class="erd__tools" role="toolbar" aria-label="Zoom">
+      <button type="button" class="ibtn ibtn--sm" aria-label="Zoom out" onclick={() => pz && pz.zoomBy(1 / 1.25)}><Icon name="minus" size="sm" /></button>
+      <span class="erd__zoom">{Math.round(zoom * 100)}%</span>
+      <button type="button" class="ibtn ibtn--sm" aria-label="Zoom in" onclick={() => pz && pz.zoomBy(1.25)}><Icon name="plus" size="sm" /></button>
+      <button type="button" class="btn btn--sm" onclick={() => pz && pz.fit(layout.width, layout.height)}>Fit</button>
+      <span class="muted erd__help">Drag to move · pinch or ⌘/Ctrl + scroll to zoom</span>
+    </div>
+    <!-- The canvas takes focus so arrow keys, + / - and 0 work (panzoom.js). -->
+    <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+    <div class="erd" role="application" aria-roledescription="canvas" aria-label="Tables and references. Arrow keys move, plus and minus zoom, 0 fits." tabindex="0" use:panzoom={{ onready: (api) => { pz = api; }, onchange: (view) => { zoom = view.k; } }}>
       <div class="erd__canvas" use:css={{ width: `${layout.width}px`, height: `${layout.height}px` }}>
         <svg class="erd__edges" width={layout.width} height={layout.height} aria-hidden="true">
           {#each layout.edges as edge (edge.id)}<path d={edge.d} class:is-on={near && near.has(edge.from.table) && near.has(edge.to.table) && (edge.from.table === focus || edge.to.table === focus)} class:is-dim={near && !(edge.from.table === focus || edge.to.table === focus)} />{/each}

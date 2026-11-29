@@ -5,7 +5,7 @@
   import Seg from '../components/Seg.svelte';
   import Select from '../components/Select.svelte';
   import Spark from '../components/Spark.svelte';
-  import { studio } from '../store.svelte.js';
+  import { studio, pinnedFirst } from '../store.svelte.js';
   import { route, go } from '../router.svelte.js';
   import { page, tiles } from '../motion.js';
   import { fetchReport, reportExportUrl } from '../../js/api.js';
@@ -18,7 +18,7 @@
 
   const project = $derived(route.params.project || null);
   const weeks = $derived([4, 8, 12].includes(Number(route.params.weeks)) ? Number(route.params.weeks) : 8);
-  const projectOptions = $derived([{ id: 'all', label: 'All projects' }, ...studio.projects.map((item) => ({ id: item.id, label: item.name }))]);
+  const projectOptions = $derived([{ id: 'all', label: 'All projects' }, ...pinnedFirst(studio.projects).map((item) => ({ id: item.id, label: item.name, hint: studio.pinned.includes(item.id) ? 'pinned' : undefined }))]);
   const set = (params) => go('reports', Object.fromEntries(Object.entries({ project, weeks, ...params }).filter(([, value]) => value && value !== 'all' && value !== 8)));
   
   const highlights = $derived(report ? report.metrics.filter((metric) => metric.good !== null && metric.samples >= 3).sort((a, b) => Number(b.good === false) - Number(a.good === false)).slice(0, 3) : []);

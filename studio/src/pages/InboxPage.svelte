@@ -3,7 +3,7 @@
   import Icon from '../components/Icon.svelte';
   import PageHead from '../components/PageHead.svelte';
   import Seg from '../components/Seg.svelte';
-  import { studio, openLayer, loadInbox, readInbox } from '../store.svelte.js';
+  import { studio, openLayer, loadInbox, readInbox, pinnedFirst } from '../store.svelte.js';
   import { page } from '../motion.js';
   import { groupByDay, relative, worked } from '../../js/workspace-format.js';
 
@@ -16,7 +16,7 @@
   const shown = $derived(cards.filter((card) => (filter === 'todo' ? !card.runs.length : filter === 'worked' ? card.runs.length > 0 : true)));
   const columns = $derived.by(() => {
     const map = new Map();
-    for (const card of shown) {
+    for (const card of pinnedFirst(shown, (item) => item.projectId)) {
       const name = card.column || 'Assigned to you';
       map.set(name, [...(map.get(name) || []), card]);
     }

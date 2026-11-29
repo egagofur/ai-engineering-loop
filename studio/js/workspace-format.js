@@ -319,7 +319,7 @@ export const TIMELINE_STATUS = {
 // ERD layout: tables as cards in columns, most-connected first, so related
 // tables sit near each other; edges run from the foreign-key row to the
 // referenced row. Pixel positions only; the view draws them.
-export function erdLayout(schema, { columnWidth = 240, gapX = 72, gapY = 28, head = 38, rowHeight = 26, maxColumns = 8 } = {}) {
+export function erdLayout(schema, { columnWidth = 240, gapX = 72, gapY = 28, head = 38, rowHeight = 26, maxColumns = 12 } = {}) {
   const tables = (schema && schema.tables) || [];
   if (!tables.length) return { width: 0, height: 0, tables: [], edges: [] };
   const degree = new Map(tables.map((table) => [table.name, 0]));
@@ -328,7 +328,8 @@ export function erdLayout(schema, { columnWidth = 240, gapX = 72, gapY = 28, hea
     degree.set(ref.to.table, (degree.get(ref.to.table) || 0) + 1);
   }
   const order = [...tables].sort((a, b) => degree.get(b.name) - degree.get(a.name) || a.name.localeCompare(b.name));
-  const columns = Math.min(maxColumns, Math.max(1, Math.ceil(Math.sqrt(order.length))));
+  // Wider than tall, like the screen it is shown on.
+  const columns = Math.min(maxColumns, Math.max(1, Math.ceil(Math.sqrt(order.length * (order.length > 6 ? 1.8 : 1)))));
   const heights = Array(columns).fill(0);
   const placed = new Map();
   for (const table of order) {

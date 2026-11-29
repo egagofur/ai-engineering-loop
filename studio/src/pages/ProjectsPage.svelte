@@ -4,7 +4,7 @@
   import PageHead from '../components/PageHead.svelte';
   import StageDots from '../components/StageDots.svelte';
   import ErdView from '../components/ErdView.svelte';
-  import { studio, openLayer, toast, loadProjects } from '../store.svelte.js';
+  import { studio, openLayer, toast, loadProjects, pinnedFirst, togglePin, isPinned } from '../store.svelte.js';
   import { go } from '../router.svelte.js';
   import { page } from '../motion.js';
   import { fetchCandidates, fetchInitJobs, fetchSpecbooks, startInit } from '../../js/api.js';
@@ -99,12 +99,12 @@
   {/if}
 
   <div class="grid mt-14">
-    {#each studio.projects as project (project.id)}
+    {#each pinnedFirst(studio.projects) as project (project.id)}
       {@const runs = runsFor(project.id)}
       <section class="card s-4 xl-6 lg-12 card--col" aria-label={project.name}>
         <header class="chead">
           <div class="chead__text"><h2>{project.name}</h2><p>{project.state === 'waiting' ? 'Needs you' : project.state === 'working' ? 'Working' : project.state === 'missing' ? 'Folder missing' : 'Idle'}</p></div>
-          <span class="live" class:is-brand={project.state === 'waiting'} class:is-off={project.state !== 'working' && project.state !== 'waiting'}></span>
+          <button type="button" class="ibtn ibtn--sm pinbtn" class:is-on={isPinned(project.id)} aria-pressed={isPinned(project.id)} aria-label={isPinned(project.id) ? `Unpin ${project.name}` : `Pin ${project.name}`} data-tip={isPinned(project.id) ? 'Pinned: listed first everywhere' : 'Pin: list it first everywhere'} onclick={() => togglePin(project.id)}><Icon name="pin" size="sm" /></button>
         </header>
         {#if project.run}
           <button type="button" class="frow" onclick={() => openLayer({ type: 'run', projectId: project.id, runId: project.run.runId })}>

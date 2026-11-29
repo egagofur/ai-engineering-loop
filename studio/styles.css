@@ -588,10 +588,16 @@ input,textarea,select{font:inherit;color:inherit}
 /* ERD */
 .drawer--wide{width:min(1100px,calc(100vw - 20px))}
 .erd__hint{margin-bottom:10px;font-size:var(--fs-sm)}
-.erd{overflow:auto;overscroll-behavior:contain;max-height:calc(100dvh - 190px);padding:4px;border-radius:var(--r-lg);background:var(--card-2)}
-.erd__canvas{position:relative;margin:12px}
+.erd{position:relative;overflow:hidden;height:calc(100dvh - 250px);min-height:360px;border-radius:var(--r-lg);background:var(--card-2);background-image:radial-gradient(var(--line-2) 1px,transparent 1px);background-size:22px 22px;touch-action:none;cursor:grab;outline:0}
+.erd:focus-visible{box-shadow:inset 0 0 0 2px var(--ink)}
+.erd.is-panning{cursor:grabbing}
+.erd.is-panning .erd__table{pointer-events:none}
+.erd__tools{display:flex;align-items:center;gap:6px;margin-bottom:8px}
+.erd__zoom{min-width:46px;text-align:center;font-size:var(--fs-xs);font-weight:700;font-variant-numeric:tabular-nums}
+.erd__help{margin-left:auto;font-size:var(--fs-xs)}
+.erd__canvas{position:absolute;left:0;top:0;will-change:transform}
 .erd__edges{position:absolute;inset:0;overflow:visible;pointer-events:none}
-.erd__edges path{fill:none;stroke:var(--line-2);stroke-width:1.5;transition:stroke .2s var(--ease),opacity .2s var(--ease)}
+.erd__edges path{fill:none;stroke:var(--muted);stroke-opacity:.55;stroke-width:1.5;vector-effect:non-scaling-stroke;transition:stroke .2s var(--ease),opacity .2s var(--ease)}
 .erd__edges path.is-on{stroke:var(--brand);stroke-width:2}
 .erd__edges path.is-dim{opacity:.25}
 .erd__table{position:absolute;display:flex;flex-direction:column;overflow:hidden;text-align:left;border-radius:var(--r-md);background:var(--card);box-shadow:var(--shadow),inset 0 0 0 1px var(--line);transition:opacity .2s var(--ease),box-shadow .2s var(--ease)}
@@ -618,3 +624,7 @@ input,textarea,select{font:inherit;color:inherit}
 .lanes__key{display:inline-block;width:22px;height:10px;border-radius:var(--r-pill);background:var(--ink)}
 .lanes__key--wait{background:repeating-linear-gradient(135deg,var(--ink) 0 4px,var(--muted) 4px 7px)}
 .statchip--plain{padding-left:16px}
+
+/* Pin */
+.pinbtn{margin-left:auto;color:var(--muted)}
+.pinbtn.is-on{background:var(--ink);color:var(--card);box-shadow:none}

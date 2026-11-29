@@ -1,12 +1,13 @@
 // One reactive store for the whole Studio. Pages read from it; only the
 // functions here talk to the server.
-import { fetchInbox, fetchMe, fetchProjects, fetchRunLog, freezeGoal, markInboxRead, refreshInbox, saveActor } from '../js/api.js';
+import { fetchInbox, fetchMe, fetchPins, fetchProjects, fetchRunLog, freezeGoal, markInboxRead, refreshInbox, saveActor, setPin } from '../js/api.js';
 
 export const studio = $state({
   projects: [],
   loaded: false,
   live: 'connecting',
   me: { actor: null, actorValid: false },
+  pinned: [],
   inbox: { cards: [], events: [], unread: 0, errors: [], polledAt: null },
   inboxLoaded: false,
   runs: [],
@@ -66,6 +67,36 @@ export async function loadRuns() {
   } catch (error) {
     toast(error.message, { tone: 'bad' });
   }
+}
+
+export async function loadPins() {
+  try {
+    studio.pinned = await fetchPins();
+  } catch {
+    studio.pinned = [];
+  }
+}
+
+export async function togglePin(projectId) {
+  const on = !studio.pinned.includes(projectId);
+  studio.pinned = on ? [projectId, ...studio.pinned] : studio.pinned.filter((id) => id !== projectId);
+  try {
+    studio.pinned = await setPin(projectId, on);
+  } catch (error) {
+    toast(error.message, { tone: 'bad' });
+    await loadPins();
+  }
+}
+
+export const isPinned = (projectId) => studio.pinned.includes(projectId);
+
+// Pinned projects first (in pin order), the rest keep their order.
+export function pinnedFirst(list, idOf = (item) => item.id) {
+  const rank = (item) => {
+    const at = studio.pinned.indexOf(idOf(item));
+    return at < 0 ? Infinity : at;
+  };
+  return [...list].map((item, index) => ({ item, index })).sort((a, b) => rank(a.item) - rank(b.item) || a.index - b.index).map(({ item }) => item);
 }
 
 export async function loadMe() {

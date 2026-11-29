@@ -3,7 +3,7 @@
   import Icon from '../components/Icon.svelte';
   import PageHead from '../components/PageHead.svelte';
   import DayLanes from '../components/DayLanes.svelte';
-  import { studio, openLayer, loadRuns } from '../store.svelte.js';
+  import { studio, openLayer, loadRuns, pinnedFirst } from '../store.svelte.js';
   import { route, go } from '../router.svelte.js';
   import { page } from '../motion.js';
   import { dayLanes, daySentence, dayLabel } from '../../js/workspace-format.js';
@@ -16,7 +16,10 @@
     const wanted = /^\d{4}-\d{2}-\d{2}$/.test(route.params.day || '') ? new Date(`${route.params.day}T12:00:00`).getTime() : NaN;
     return Number.isFinite(wanted) ? midnight(wanted) : midnight(studio.now);
   });
-  const plan = $derived(dayLanes(studio.runs, day, studio.now));
+  const plan = $derived.by(() => {
+    const next = dayLanes(studio.runs, day, studio.now);
+    return { ...next, lanes: pinnedFirst(next.lanes, (lane) => lane.projectId) };
+  });
   const today = $derived(day === midnight(studio.now));
   const pick = (ms) => go('planner', ms === midnight(studio.now) ? {} : { day: iso(ms) });
 

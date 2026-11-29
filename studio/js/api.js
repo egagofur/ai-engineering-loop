@@ -167,3 +167,11 @@ export async function fetchErd(projectId, file = null) {
 export async function fetchSpecOverview(id) {
   return request(`/api/specbooks/${segment(id)}/overview`);
 }
+
+export async function fetchPins() {
+  return (await request('/api/pins')).pinned;
+}
+
+export async function setPin(projectId, pinned) {
+  return (await request('/api/pins', { method: 'POST', body: { projectId, pinned } })).pinned;
+}
