@@ -4,6 +4,13 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 ## Unreleased
 
+- **Added:** Studio Tasks page: your GitLab cards as a board with filters; drag a card (or Alt+←/→) to get the move preview, then confirm. Columns fall back to the project's or its group's GitLab board lists.
+- **Added:** Studio Planner page: one day as lanes per project, a bar per Run on an hour axis, waits striped, and how many Runs ran in parallel.
+- **Added:** Cancel a Run from Studio's Needs you card or the Run drawer, with the same rules as `ael run --abandon`, recorded in the audit log.
+- **Added:** Runs page views: List, Board (by outcome) and Timeline (day lanes).
+- **Added:** Specbook per project: filter the Specbook page by project, link a specbook to a project, see it on the project card. Specbook folder paths are no longer sent to the browser.
+- **Changed:** Studio's brand mark and favicon are the AEL bot.
+- **Added:** Specbook. Register a folder of Markdown specs once (`ael specbook add <folder>`, or from Studio) and read it in Studio's Specbook page: documents by kind, search by words, Feature ID, `TS-` or `GAP-` id, a reader with contents, tables and links, the GitLab cards that match each document, and the specs for each card. Indexed without AI and only when files change. Agents use `ael specbook find` and `ael specbook show --section` to read only what they need.
 - **Changed:** Studio is now a workspace with five pages (Studio, Inbox, Runs, Projects, plus a Run and a card drawer), rebuilt in the visual language of `studio/DESIGN.md`: paper and ink cards on a warm grey ground, pill navigation with a sliding active pill, the Urbanist typeface served by Studio, AEL orange only for things that need you, light and dark themes with a circular reveal, `⌘K` search and `g`+letter shortcuts. Motion runs on GSAP and is skipped entirely under `prefers-reduced-motion`.
 - **Removed:** the 3D restaurant kitchen, its bot and diners, and the vendored three.js. The Run's stage, waits and history now show as stage dots, the loop board and the Run drawer.
 - **Added:** `ael run --issue <n|#n|issue url>` links a Run to its GitLab or GitHub card. Studio matches older Runs from `#n` in the task, the branch name or the delivery summary and marks them inferred.

@@ -1,6 +1,7 @@
 <script>
   import { onMount } from 'svelte';
   import Icon from './Icon.svelte';
+  import BotMark from './BotMark.svelte';
   import { PAGES, route } from '../router.svelte.js';
   import { studio, waits } from '../store.svelte.js';
   import { initials } from '../../js/workspace-format.js';
@@ -48,7 +49,7 @@
 <header class="top" class:is-stuck={stuck}>
   <div class="top__in">
     <a class="brand" href="#/studio" aria-label="AEL Studio">
-      <span class="brand__mark"><Icon name="mark" /></span>
+      <span class="brand__mark brand__mark--bot"><BotMark /></span>
       <span class="brand__text"><b>AEL</b><small>Studio workspace</small></span>
     </a>
     <nav class="tnav" aria-label="Pages" bind:this={nav}>

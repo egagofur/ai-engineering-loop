@@ -6,7 +6,7 @@
   import { studio, openLayer, toast, loadProjects } from '../store.svelte.js';
   import { go } from '../router.svelte.js';
   import { page } from '../motion.js';
-  import { fetchCandidates, fetchInitJobs, startInit } from '../../js/api.js';
+  import { fetchCandidates, fetchInitJobs, fetchSpecbooks, startInit } from '../../js/api.js';
   import { duration } from '../../js/workspace-format.js';
 
   let root = $state();
@@ -15,6 +15,8 @@
   let manual = $state('');
   let problem = $state(null);
   let timer = null;
+  let books = $state([]);
+  const booksFor = (id) => books.filter((book) => (book.projects || []).includes(id));
 
   const runsFor = (id) => studio.runs.filter((run) => run.projectId === id);
 
@@ -50,6 +52,7 @@
   }
 
   onMount(() => {
+    fetchSpecbooks().then((list) => { books = list; }).catch(() => {});
     poll();
     const stop = page(root);
     return () => {
@@ -114,7 +117,12 @@
           <dt>Delivered</dt><dd>{runs.filter((run) => run.outcome === 'delivered').length}</dd>
           <dt>Worktree Runs</dt><dd>{(project.worktreeRuns || []).length}</dd>
         </dl>
-        <button type="button" class="btn btn--sm mt-14" onclick={() => go('runs', { project: project.id })}>Run log<Icon name="arrowR" size="sm" /></button>
+        <div class="toolbar mt-14 toolbar--tight">
+          <button type="button" class="btn btn--sm" onclick={() => go('runs', { project: project.id })}>Run log<Icon name="arrowR" size="sm" /></button>
+          {#each booksFor(project.id) as book (book.id)}
+            <button type="button" class="btn btn--sm" onclick={() => go('specbook', { project: project.id, book: book.id })}><Icon name="book" size="sm" />{book.name}</button>
+          {/each}
+        </div>
       </section>
     {/each}
   </div>

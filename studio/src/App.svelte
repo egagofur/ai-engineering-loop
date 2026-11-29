@@ -12,11 +12,15 @@
   import InboxPage from './pages/InboxPage.svelte';
   import RunsPage from './pages/RunsPage.svelte';
   import ProjectsPage from './pages/ProjectsPage.svelte';
+  import SpecbookPage from './pages/SpecbookPage.svelte';
+  import TasksPage from './pages/TasksPage.svelte';
+  import PlannerPage from './pages/PlannerPage.svelte';
   import { PAGES, route, startRouter, go, pageIndex } from './router.svelte.js';
   import { studio, connect, loadInbox, loadMe, loadProjects, loadRuns, openLayer, closeLayer, freeze, setActor, toast, waits } from './store.svelte.js';
   import { enter, leave, pill, switchTheme } from './motion.js';
+  import { cancelRun } from '../js/api.js';
 
-  const VIEWS = { studio: StudioPage, inbox: InboxPage, runs: RunsPage, projects: ProjectsPage };
+  const VIEWS = { studio: StudioPage, tasks: TasksPage, inbox: InboxPage, runs: RunsPage, planner: PlannerPage, specbook: SpecbookPage, projects: ProjectsPage };
   const TAB_PAGES = PAGES.slice(0, 5);
 
   let shown = $state(route.page);
@@ -24,6 +28,9 @@
   let tabbar = $state();
   let tabPill = $state();
   let nameDraft = $state('');
+  let cancelReason = $state('');
+  let cancelLive = $state(null);
+  let cancelBusy = $state(false);
   let busy = false;
 
   const Current = $derived(VIEWS[shown] || StudioPage);
@@ -91,6 +98,30 @@
     }
   }
 
+  function askCancel({ projectId, runId, title, origin }) {
+    cancelReason = '';
+    cancelLive = null;
+    openLayer({ type: 'cancel', projectId, runId, title, origin });
+  }
+
+  async function submitCancel(layer) {
+    const reason = cancelReason.trim();
+    if (!reason || cancelBusy) return;
+    cancelBusy = true;
+    try {
+      const result = await cancelRun(layer.projectId, layer.runId, { reason, forceLive: cancelLive != null });
+      closeLayer();
+      toast(result.dismissed ? `The Run was already finished; its open question is closed.` : `Run cancelled. Its data is kept in the run log.`);
+      loadProjects();
+      loadRuns();
+    } catch (error) {
+      if (error.code === 'RUN_LIVE' && cancelLive == null) cancelLive = error.message;
+      else toast(error.fix ? `${error.message}. ${error.fix}` : error.message, { tone: 'bad' });
+    } finally {
+      cancelBusy = false;
+    }
+  }
+
   function openNeeds() {
     const first = waits(studio.projects)[0];
     if (first) openLayer({ type: 'run', projectId: first.run.targetId, runId: first.run.runId });
@@ -111,7 +142,7 @@
       studio.finder = true;
     } else if (key === 'g') gAt = performance.now();
     else if (performance.now() - gAt < 900) {
-      const target = { s: 'studio', i: 'inbox', r: 'runs', p: 'projects' }[key];
+      const target = { s: 'studio', i: 'inbox', r: 'runs', b: 'specbook', p: 'projects' }[key];
       if (target) go(target);
       gAt = 0;
     } else if (key === 'n') openNeeds();
@@ -147,7 +178,7 @@
   <TopBar onsearch={() => (studio.finder = true)} ontheme={toggleTheme} onbell={() => go('inbox')} onneeds={openNeeds} />
   <main class="main" id="main">
     <div bind:this={view}>
-      {#key shown}<Current onfreeze={doFreeze} />{/key}
+      {#key shown}<Current onfreeze={doFreeze} oncancel={askCancel} />{/key}
     </div>
   </main>
   <nav class="tabbar" aria-label="Pages" bind:this={tabbar}>
@@ -159,9 +190,22 @@
 </div>
 
 {#if studio.layer && studio.layer.type === 'run'}
-  {#key studio.layer.runId}<RunDrawer projectId={studio.layer.projectId} runId={studio.layer.runId} onclose={closeLayer} onfreeze={doFreeze} />{/key}
+  {#key studio.layer.runId}<RunDrawer projectId={studio.layer.projectId} runId={studio.layer.runId} onclose={closeLayer} onfreeze={doFreeze} oncancel={askCancel} />{/key}
 {:else if studio.layer && studio.layer.type === 'card'}
   {#key studio.layer.key}<CardDrawer cardKey={studio.layer.key} onclose={closeLayer} />{/key}
+{:else if studio.layer && studio.layer.type === 'cancel'}
+  {@const layer = studio.layer}
+  <Modal title="Cancel this Run" sub={`${layer.title}. The Run stops and moves to Cancelled; nothing is deleted.`} origin={layer.origin} onclose={closeLayer}>
+    <form id="cancel-form" onsubmit={(event) => { event.preventDefault(); submitCancel(layer); }}>
+      <div class="field"><label for="cancel-reason">Why are you cancelling it?</label><input id="cancel-reason" class="input" bind:value={cancelReason} maxlength="500" required placeholder="e.g. card moved to next sprint" data-autofocus /></div>
+      <p class="muted">Recorded as {studio.me.actorValid ? studio.me.actor : 'you'} in the Run history and the audit log.</p>
+      {#if cancelLive}<p class="notice">{cancelLive} Cancel anyway only if no agent is still on it.</p>{/if}
+    </form>
+    {#snippet foot()}
+      <button type="button" class="btn" onclick={closeLayer}>Keep running</button>
+      <button type="submit" form="cancel-form" class="btn btn--danger" disabled={cancelBusy || !cancelReason.trim() || !studio.me.actorValid}><Icon name="stop" />{cancelLive ? 'Cancel anyway' : 'Cancel Run'}</button>
+    {/snippet}
+  </Modal>
 {:else if studio.layer && studio.layer.type === 'name'}
   {@const layer = studio.layer}
   <Modal title="Freeze the Goal" sub="Freeze records who approved the Goal. Type your name once; Studio remembers it." origin={layer.origin} onclose={closeLayer}>

@@ -110,3 +110,31 @@ export async function startInit(path) {
 export async function fetchInitJobs() {
   return (await request('/api/projects/init')).jobs;
 }
+
+export async function fetchSpecbooks() {
+  return (await request('/api/specbooks')).specbooks;
+}
+
+export async function fetchSpecCandidates() {
+  return (await request('/api/specbooks/candidates')).candidates;
+}
+
+export async function addSpecbook(path, name = null, candidate = null) {
+  return request('/api/specbooks', { method: 'POST', body: { ...(candidate ? { candidate } : { path }), ...(name ? { name } : {}) } });
+}
+
+export async function fetchSpecDoc(id, path) {
+  return (await request(`/api/specbooks/${segment(id)}/doc?path=${encodeURIComponent(path)}`)).doc;
+}
+
+export async function searchSpecbook(id, q) {
+  return (await request(`/api/specbooks/${segment(id)}/search?q=${encodeURIComponent(q)}`)).hits;
+}
+
+export async function cancelRun(projectId, runId, { reason, forceLive = false }) {
+  return (await request(`/api/projects/${segment(projectId)}/runs/${segment(runId)}/cancel`, { method: 'POST', body: { reason, forceLive } })).result;
+}
+
+export async function linkSpecbook(id, projectId, link = true) {
+  return request(`/api/specbooks/${segment(id)}/projects`, { method: 'POST', body: { projectId, link } });
+}

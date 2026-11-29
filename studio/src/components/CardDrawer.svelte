@@ -72,6 +72,19 @@
     </dl>
     {#if card.webUrl}<p class="mt-14"><a class="linkbtn" href={card.webUrl} target="_blank" rel="noopener noreferrer">Open in GitLab</a></p>{/if}
 
+    {#if card.specs && card.specs.length}
+      <span class="section-label">Specs for this card</span>
+      <div class="flist flush">
+        {#each card.specs as spec (spec.specbook + spec.path)}
+          <a class="frow" href="#/specbook?book={encodeURIComponent(spec.specbook)}&doc={encodeURIComponent(spec.path)}" onclick={() => drawer.close()}>
+            <span class="frow__ico is-quiet"><Icon name="book" /></span>
+            <span class="cell"><b>{spec.title}</b><small class="mono">{spec.path}</small></span>
+            <span class="frow__end">{spec.kind}</span>
+          </a>
+        {/each}
+      </div>
+    {/if}
+
     <span class="section-label">Runs on this card</span>
     {#if runs.length}
       <div class="flist flush">

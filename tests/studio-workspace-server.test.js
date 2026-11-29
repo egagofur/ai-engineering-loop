@@ -107,3 +107,111 @@ test('adding a project: candidates come from the scan roots and init runs as a b
     assert.deepEqual(started, [path.join(work, 'new-app')]);
   });
 });
+
+test('specbooks: add, list, read a document with its linked cards and backlinks, search; unknown paths refused', async () => {
+  const { home, work } = fixture();
+  const specs = path.join(work, 'backend', 'team-specs');
+  fs.mkdirSync(path.join(specs, 'specs', 'fsd'), { recursive: true });
+  fs.writeFileSync(path.join(specs, 'specs', 'fsd', 'invoice-export.md'), '# Invoice Export\n\n## 1. Overview\n\nText.\n');
+  fs.writeFileSync(path.join(specs, 'specs', 'fsd', 'gap-review.md'), '# Gap Review\n\nSee specs/fsd/invoice-export.md\n');
+  fs.writeFileSync(path.join(specs, 'specs', 'fsd', 'other.md'), '# Other\n');
+  const gitlab = fakeGitlab([{ iid: 197, title: '[BE] Invoice Export: import columns' }]);
+  await withStudio({ home, gitlab, remote: () => ({ host: 'gl.test', project: 'g/backend' }) }, async (base) => {
+    const candidates = await api(base, '/api/specbooks/candidates');
+    assert.deepEqual(candidates.body.candidates.map((item) => item.name), ['team-specs'], 'spec folders inside registered projects are offered');
+    assert.equal(JSON.stringify(candidates.body).includes(specs), false, 'suggestions carry a key, not the folder path');
+    const added = await api(base, '/api/specbooks', { candidate: candidates.body.candidates[0].key });
+    assert.equal(JSON.stringify(added.body).includes(work), false, 'the reply carries no absolute path');
+    assert.equal(added.body.specbook.id, 'team-specs');
+    const list = await api(base, '/api/specbooks');
+    assert.equal(list.body.specbooks[0].docs.length, 3);
+    const inbox = await api(base, '/api/inbox/refresh', {});
+    assert.deepEqual(inbox.body.inbox.cards[0].specs.map((spec) => spec.path), ['specs/fsd/invoice-export.md'], 'a card links to its spec');
+    const doc = await api(base, `/api/specbooks/team-specs/doc?path=${encodeURIComponent('specs/fsd/invoice-export.md')}`);
+    assert.equal(doc.body.doc.title, 'Invoice Export');
+    assert.deepEqual(doc.body.doc.cards.map((card) => card.iid), [197]);
+    assert.deepEqual(doc.body.doc.backlinks.map((link) => link.path), ['specs/fsd/gap-review.md']);
+    assert.equal((await api(base, `/api/specbooks/team-specs/doc?path=${encodeURIComponent('../../../etc/passwd')}`)).status, 404);
+    assert.equal((await api(base, '/api/specbooks/nope/doc?path=x')).status, 404);
+    const hits = await api(base, '/api/specbooks/team-specs/search?q=invoice');
+    assert.equal(hits.body.hits[0].path, 'specs/fsd/invoice-export.md');
+  });
+});
+
+test('W-16: cancelling a Run from Studio uses the abandon rules, records the human and is audited', async () => {
+  const { projectId } = require('../lib/studio/instance.js');
+  const { loadRun } = require('../lib/run-state.js');
+  const { readAudit } = require('../lib/studio/workspace.js');
+  const { home, root } = fixture();
+  const old = new Date(Date.now() - 3 * 60 * 60_000);
+  createRun(root, { runId: 'run-old', task: 'Stuck task', now: old });
+  createRun(root, { runId: 'run-live', task: 'Busy task' });
+  createRun(root, { runId: 'run-auto', task: 'Night task', mode: 'UNATTENDED', now: old });
+  const id = projectId(root);
+  await withStudio({ home }, async (base) => {
+    const route = (runId) => `/api/projects/${id}/runs/${runId}/cancel`;
+    const noReason = await api(base, route('run-old'), { reason: ' ' });
+    assert.equal(noReason.status, 400);
+    assert.equal(noReason.body.code, 'INVALID_ABANDON_REASON');
+
+    const live = await api(base, route('run-live'), { reason: 'wrong task' });
+    assert.equal(live.status, 409, 'a Run an agent touched minutes ago needs an explicit "cancel anyway"');
+    assert.equal(live.body.code, 'RUN_LIVE');
+    assert.equal(loadRun(root, 'run-live').state === 'CANCELLED', false);
+    assert.equal((await api(base, route('run-live'), { reason: 'wrong task', forceLive: true })).status, 200);
+
+    const auto = await api(base, route('run-auto'), { reason: 'not needed' });
+    assert.equal(auto.status, 403);
+    assert.equal(auto.body.code, 'UNATTENDED_REQUIRES_HUMAN');
+
+    const done = await api(base, route('run-old'), { reason: 'card moved to next sprint' });
+    assert.equal(done.status, 200);
+    assert.equal(done.body.result.state, 'CANCELLED');
+    assert.equal(done.body.result.by, 'Ega');
+    assert.equal(loadRun(root, 'run-old').state, 'CANCELLED');
+    const again = await api(base, route('run-old'), { reason: 'again' });
+    assert.equal(again.body.code, 'RUN_ALREADY_FINISHED', 'a finished Run that waits for nothing has nothing to cancel');
+    const { appendRunQuestion, listRunInteractions } = require('../lib/run-interactions.js');
+    appendRunQuestion(root, 'run-old', { message: 'Rebase onto main?' });
+    const dismissed = await api(base, route('run-old'), { reason: 'already merged' });
+    assert.equal(dismissed.status, 200, 'a finished Run still waiting on a question: Cancel closes the wait');
+    assert.equal(dismissed.body.result.dismissed, 1);
+    assert.equal(listRunInteractions(root, 'run-old').pending.length, 0);
+    assert.equal(loadRun(root, 'run-old').state, 'CANCELLED', 'the finished state is not touched');
+  });
+  assert.equal(readAudit(home).filter((entry) => entry.action === 'dismiss-wait').length, 1);
+  const entries = readAudit(home).filter((entry) => entry.action === 'cancel-run');
+  assert.deepEqual(entries.map((entry) => [entry.runId, entry.actor, entry.reason]), [['run-old', 'Ega', 'card moved to next sprint'], ['run-live', 'Ega', 'wrong task']]);
+});
+
+test('W-18: a specbook lists the projects it belongs to; a project can be linked and unlinked; paths stay on the server', async () => {
+  const { projectId } = require('../lib/studio/instance.js');
+  const { home, work, root } = fixture();
+  const specs = path.join(work, 'shared-specs');
+  fs.mkdirSync(specs, { recursive: true });
+  fs.writeFileSync(path.join(specs, 'billing.md'), '# Billing\n');
+  const id = projectId(root);
+  await withStudio({ home }, async (base) => {
+    await api(base, '/api/specbooks', { path: specs });
+    const before = (await api(base, '/api/specbooks')).body.specbooks[0];
+    assert.deepEqual(before.projects, [], 'a folder outside every project belongs to none until linked');
+    const specbook = require('../lib/studio/specbook.js');
+    assert.deepEqual(specbook.specbookFor(home, work, [work, root]).map((entry) => entry.id), ['shared-specs'], 'inside a registered parent folder');
+    fs.mkdirSync(path.join(root, 'inner-specs'));
+    fs.writeFileSync(path.join(root, 'inner-specs', 'a.md'), '# A\n');
+    specbook.addSpecbook(home, path.join(root, 'inner-specs'));
+    assert.deepEqual(specbook.specbookFor(home, work, [work, root]).map((entry) => entry.id), ['shared-specs'], 'a spec folder inside a deeper project belongs to that project, not to the parent folder');
+    assert.equal(JSON.stringify(before).includes(specs), false, 'the specbook folder path is not sent to the browser');
+    assert.equal((await api(base, '/api/specbooks/shared-specs/projects', { projectId: id })).status, 200);
+    assert.deepEqual((await api(base, '/api/specbooks')).body.specbooks[0].projects, [id]);
+    await api(base, '/api/specbooks/shared-specs/projects', { projectId: id, link: false });
+    assert.deepEqual((await api(base, '/api/specbooks')).body.specbooks[0].projects, []);
+    const inner = specbook.registry(home).find((entry) => entry.path.startsWith(root));
+    specbook.linkProject(home, inner.id, root, false);
+    assert.deepEqual(specbook.specbookFor(home, root, [work, root]).map((entry) => entry.id), [], 'DA-01: unlinking wins over "the folder sits inside the project"');
+    specbook.addSpecbook(home, specs, { projects: [root] });
+    assert.deepEqual(specbook.specbookFor(home, path.join(work, 'old', 'backend'), [path.join(work, 'old', 'backend'), root]).map((entry) => entry.id), [], 'DA-02: a project with the same folder name is not linked');
+    assert.equal((await api(base, '/api/specbooks/shared-specs/projects', { projectId: 'ffffffffffff' })).status, 404);
+    assert.equal((await api(base, '/api/specbooks/nope/projects', { projectId: id })).status, 404);
+  });
+});
