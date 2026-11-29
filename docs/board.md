@@ -9,3 +9,4 @@
 | Studio workspace W-12 diagrams (phase 5) | Engineer Bot | To Do | — | Claude | — |
 
 Finished work (C-01..C-56, v2.14.0 and earlier): `docs/archive/board-2026-11.md`. New cards go in `docs/cards/`.
+| Studio workspace W-13..W-18 (bot mark, Tasks board, Planner, cancel Run, Runs views, specbook per project + privacy) | Engineer Bot | To Do | — | Claude | — |

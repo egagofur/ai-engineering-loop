@@ -37,3 +37,14 @@ Turn AEL Studio from a Run monitor into a local, host-agnostic workspace: GitLab
 | W-12 | Diagrams: impact map, DBML ERD, specbook overview (agent, cached) | 5 | deterministic parts tested |
 
 Progress lives in `docs/board.md`.
+
+## Owner requests, 2026-11-29 (second round)
+
+| ID | Card | Done when |
+|---|---|---|
+| W-13 | Brand mark: the AEL bot (round body, two capsule eyes) instead of the anchor glyph, in the top bar, favicon and tab bar | SVG mark in `icons.js`, used by TopBar; favicon served |
+| W-14 | Tasks page: GitLab cards as a board (columns = board labels per project), filters (project, label, worked / not worked, search), drag a card to another column = the existing previewed `move` action (preview on drop, confirm to send); keyboard alternative | board renders from the inbox; drop opens the preview; nothing is sent without confirm |
+| W-15 | Planner page: one day at a time, a row per project, Run bars on an hour axis (start → end, waits shown), "now" line, day picker; shows what ran in parallel | built from the run log; tests on overlapping fixtures |
+| W-16 | Cancel a Run from Needs you and the Run drawer: confirm modal with reason, human name required, runs the same rules as `ael run --abandon` (ASSISTED needs the human; UNATTENDED refused), audited | endpoint + modal; abandon semantics reused, not duplicated |
+| W-17 | Runs page views: List (today), Board (by outcome/stage), Timeline (by day) as tabs | three views over the same filtered data |
+| W-18 | Specbook per project: filter specbooks by project, show a project's specbook on its page; privacy: specbook paths, indexes and card data stay on this machine (`~/.ai-engineering-loop`), never in the package or repo; Studio stays localhost-only; a guard test keeps client names out of tracked files | filter + project link; leak guard green |
