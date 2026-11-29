@@ -48,7 +48,7 @@ test('a specbook is indexed from file text: kinds, titles, headings, ids, routes
   const rebuilt = specbook.buildIndex(home, entry);
   assert.notEqual(rebuilt.hash, index.hash);
   assert.equal(rebuilt.docs.length, 5);
-  assert.equal((fs.statSync(specbook.indexFile(home, entry.id)).mode & 0o777), 0o600);
+  if (process.platform !== 'win32') assert.equal((fs.statSync(specbook.indexFile(home, entry.id)).mode & 0o777), 0o600);
 });
 
 test('search and card linking are deterministic: ids win, then title and path words; real specs outrank loose notes', () => {
