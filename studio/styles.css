@@ -644,3 +644,21 @@ input,textarea,select{font:inherit;color:inherit}
 .drawing .erd__canvas img{display:block;max-width:none;user-select:none;-webkit-user-drag:none}
 .xdraw{display:block}
 @media (prefers-reduced-motion:reduce){.dcard{transition:none}}
+
+/* Tablet (761-1100px): the top bar keeps every page one tap away. */
+@media (761px<=width<=1100px){
+  .top__in{gap:10px}
+  .brand__text{display:none}
+  .search-pill{display:none}
+  .search-ibtn{display:grid}
+  .tnav{padding:4px}
+  .tnav__item{height:40px;padding:0 10px}
+  .tools{gap:6px}
+  .tools .avatar{display:none}
+  .top .btn--brand .btn__label{display:none}
+  .top .btn--brand{padding:0 14px}
+  .erd__help{display:none}
+  .gantt{grid-template-columns:minmax(200px,240px) minmax(0,1fr)}
+  .kanban{grid-auto-columns:260px}
+  .kanban__col{flex-basis:260px}
+}
