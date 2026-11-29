@@ -4,6 +4,12 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 ## Unreleased
 
+- **Added:** `ael run --issue <n|#n|issue url>` links a Run to its GitLab or GitHub card. Studio matches older Runs from `#n` in the task, the branch name or the delivery summary and marks them inferred.
+- **Added:** Studio run log: one readable record per Run (start and end, time per stage, time waiting for you, iterations, verdict, findings, merge request, host). `GET /api/runs`.
+- **Added:** Studio GitLab inbox: the cards assigned to you, polled every 2 minutes through `glab`, with an OS notification for new cards and cards moved into a watched column, and one catch-up summary after Studio was off.
+- **Added:** Studio card actions (comment, move column, assign me, link MR), each previewed and confirmed, and written to an audit log. Studio never edits or closes a card.
+- **Added:** add a project from Studio: scan your development folder for git repositories and run `ael init` in the background.
+
 ## 3.2.0 - 2026-11-24
 
 Studio rewritten in Svelte 5 with a smoother 3D kitchen (#182, #183).
