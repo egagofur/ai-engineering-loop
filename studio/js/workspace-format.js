@@ -71,15 +71,19 @@ export function outcome(record) {
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 // "Delivered in 29 min · waited 17 min for you · 1 iteration"
-export function runSentence(record) {
+// brief: for rows that already show the outcome chip, duration and blocking
+// tag, keep only what they do not ("waited 17 min for you · 1 iteration").
+export function runSentence(record, { brief = false } = {}) {
   if (!record) return '';
   const parts = [];
   const result = outcome(record);
-  if (record.outcome === 'in_progress') parts.push(`Running for ${duration(Date.now() - Date.parse(record.startedAt))}`);
+  if (brief) {
+    // outcome, duration and blocking findings are shown beside the row
+  } else if (record.outcome === 'in_progress') parts.push(`Running for ${duration(Date.now() - Date.parse(record.startedAt))}`);
   else parts.push(record.durationMs != null ? `${result.label} in ${duration(record.durationMs)}` : result.label);
   if (record.waits && record.waits.totalMs >= 60_000) parts.push(`waited ${duration(record.waits.totalMs)} for you`);
   parts.push(plural(record.iterations || 1, 'iteration'));
-  if (record.findings && record.findings.blocking) parts.push(`${plural(record.findings.blocking, 'blocking finding')}`);
+  if (!brief && record.findings && record.findings.blocking) parts.push(`${plural(record.findings.blocking, 'blocking finding')}`);
   return parts.join(' · ');
 }
 
@@ -138,16 +142,24 @@ export function dayLanes(records, day = Date.now(), now = Date.now()) {
     const open = record.outcome === 'in_progress' && !Number.isFinite(ended);
     const end = Number.isFinite(ended) ? ended : open ? (recent ? now : last) : start + (record.durationMs || 0);
     if (end < dayStart || start >= dayEnd) continue;
-    spans.push({ record, start: Math.max(start, dayStart), end: Math.min(Math.max(end, start + 60_000), dayEnd), live: open && recent });
+    spans.push({ record, start: Math.max(start, dayStart), end: Math.min(Math.max(end, start + 60_000), dayEnd), live: open && recent, carried: start < dayStart });
   }
   if (!spans.length) return { dayStart, from: dayStart + 8 * 3_600_000, to: dayStart + 18 * 3_600_000, hours: [], lanes: [], peak: 0, busyMs: 0, count: 0 };
   const hour = 3_600_000;
-  let from = Math.floor(Math.min(...spans.map((span) => span.start)) / hour) * hour;
+  // A Run carried over from an earlier day must not stretch the axis back to
+  // midnight: the axis starts at today's first start, and the carried bar is
+  // clipped at the left edge.
+  const today = spans.filter((span) => !span.carried);
+  let from = Math.floor(Math.min(...(today.length ? today : spans).map((span) => span.start)) / hour) * hour;
   let to = Math.ceil(Math.max(...spans.map((span) => span.end)) / hour) * hour;
   if (to - from < 8 * hour) {
     const pad = Math.ceil((8 * hour - (to - from)) / 2 / hour) * hour;
     from = Math.max(dayStart, from - pad);
     to = Math.min(dayEnd, from + Math.max(8 * hour, to - from));
+  }
+  for (const span of spans) {
+    if (span.start < from) span.start = from;
+    if (span.end < span.start + 60_000) span.end = Math.min(span.start + 60_000, to);
   }
   const width = to - from;
   const at = (ms) => (ms - from) / width;
@@ -167,7 +179,10 @@ export function dayLanes(records, day = Date.now(), now = Date.now()) {
       const b = Math.min(Date.parse(wait.to), span.end);
       return Number.isFinite(a) && Number.isFinite(b) && b > a ? { left: (a - span.start) / (span.end - span.start), width: (b - a) / (span.end - span.start), kind: wait.kind } : null;
     }).filter(Boolean);
-    lane.bars.push({ record: span.record, row, left: at(span.start), width: Math.max(at(span.end) - at(span.start), 0.004), live: span.live, waits, start: span.start, end: span.end });
+    // A finished Run (delivered, reported, cancelled, escalated) reads as ended:
+    // its bar stops at the terminal gate and never looks like it is running.
+    const ended = Boolean(span.record.outcome) && span.record.outcome !== 'in_progress';
+    lane.bars.push({ record: span.record, row, left: at(span.start), width: Math.max(at(span.end) - at(span.start), 0.004), live: span.live, ended, waits, start: span.start, end: span.end });
   }
   const edges = spans.flatMap((span) => [[span.start, 1], [span.end, -1]]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   let open = 0;
@@ -357,4 +372,32 @@ export function erdLayout(schema, { columnWidth = 240, gapX = 72, gapY = 28, hea
     return { id: `${index}`, d: `M${x1} ${y1} C${c1} ${y1} ${c2} ${y2} ${x2} ${y2}`, from: ref.from, to: ref.to, kind: ref.kind };
   }).filter(Boolean);
   return { width: columns * columnWidth + (columns - 1) * gapX, height: Math.max(...heights) - gapY, tables: [...placed.values()], edges };
+}
+
+const FINISHED_LABELS = { DELIVERED: 'Delivered', REPORTED: 'Reported', CANCELLED: 'Cancelled', ESCALATED: 'Escalated' };
+
+// The time line under a project's current Run. A finished Run says how it
+// ended and when ("Delivered 2 h ago · took 36 min"); only a moving Run counts
+// up ("1 h 4 min so far").
+export function runClock(run, now = Date.now()) {
+  if (!run) return '';
+  if (run.finished) {
+    const label = FINISHED_LABELS[run.state] || 'Finished';
+    const when = run.endedAt ? ` ${relative(run.endedAt, now)}` : '';
+    return `${label}${when} · took ${duration(run.elapsedMs)}`;
+  }
+  return `${duration(run.elapsedMs)} so far`;
+}
+
+// One sync problem often hits every project on a host ("glab is not signed in
+// to gitlab.example.com"). Show it once with the projects it hit, not once per
+// project.
+export function groupErrors(errors) {
+  const groups = new Map();
+  for (const error of errors || []) {
+    const key = `${error.message || ''}\u0000${error.fix || ''}`;
+    if (!groups.has(key)) groups.set(key, { message: error.message || '', fix: error.fix || '', sources: [] });
+    groups.get(key).sources.push(error.source);
+  }
+  return [...groups.values()];
 }

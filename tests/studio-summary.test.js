@@ -291,3 +291,20 @@ test('one summary walks each run directory once and still refuses a nested symli
   assert.equal(summarizeProject(project(root)).run, null);
   assert.throws(() => runDetail({ project: project(root), root, worktree: null }, 'r1'), { code: 'PATH_OUTSIDE_SCOPE' });
 });
+
+// current.json keeps pointing at a Run after it finishes. Studio must show it
+// as ended, with its real duration, not as a Run still counting "so far".
+test('a finished current Run is marked finished and its duration stops at the end', () => {
+  const { transitionRun } = require('../lib/run-state.js');
+  const root = tempRoot();
+  createRun(root, { runId: 'r-done', task: 'finished run' });
+  transitionRun(root, 'r-done', 'CANCELLED', { gate: 'test' });
+  const day = 24 * 3_600_000;
+  const soon = summarizeProject(project(root), { now: Date.now() + day });
+  const later = summarizeProject(project(root), { now: Date.now() + 30 * day });
+  assert.equal(soon.state, 'idle');
+  assert.equal(soon.run.finished, true);
+  assert.ok(soon.run.endedAt, 'endedAt is set');
+  assert.equal(later.run.elapsedMs, soon.run.elapsedMs, 'duration does not grow after the Run ended');
+  assert.ok(soon.run.elapsedMs < day, 'duration ends at the terminal transition');
+});

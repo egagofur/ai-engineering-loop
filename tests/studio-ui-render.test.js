@@ -174,6 +174,45 @@ test('W-15/W-17: day lanes put each project on a row, stack overlapping Runs, an
   assert.deepEqual(runColumns(runs).map((column) => [column.id, column.items.length]), [['in_progress', 0], ['delivered', 3], ['escalated', 1]]);
 });
 
+test('day lanes: a finished Run reads as ended, ends at its delivery time, and never as running', async () => {
+  const { dayLanes } = await load('workspace-format.js');
+  const day = new Date(2026, 10, 30, 12).getTime();
+  const at = (h, m = 0) => new Date(2026, 10, 30, h, m).toISOString();
+  const now = new Date(2026, 10, 30, 11).getTime();
+  const ended = ['delivered', 'reported', 'cancelled', 'escalated'].map((outcome, index) => ({
+    runId: outcome, projectId: 'p', projectName: 'Backend', title: `Fix ${outcome}`, outcome,
+    startedAt: at(9, index * 5), endedAt: at(10, 48), lastActivityAt: at(10, 59),
+    waits: { items: [{ kind: 'approval', from: at(10, 20), to: at(10, 40) }] }
+  }));
+  const running = { runId: 'live', projectId: 'p', projectName: 'Backend', title: 'Still going', outcome: 'in_progress', startedAt: at(10), endedAt: null, lastActivityAt: at(10, 59) };
+  const plan = dayLanes([...ended, running], day, now);
+  const bars = Object.fromEntries(plan.lanes[0].bars.map((bar) => [bar.record.runId, bar]));
+  for (const outcome of ['delivered', 'reported', 'cancelled', 'escalated']) {
+    assert.equal(bars[outcome].ended, true, `${outcome} is finished`);
+    assert.equal(bars[outcome].live, false);
+    assert.equal(bars[outcome].end, Date.parse(at(10, 48)), `${outcome} stops at its end, not at now`);
+    assert.ok(bars[outcome].waits.every((wait) => wait.left + wait.width < 1), 'the last stretch before the end is not striped as waiting');
+  }
+  assert.equal(bars.live.ended, false);
+  assert.equal(bars.live.live, true);
+
+  const html = await renderComponent('components/DayLanes.svelte', { plan, onopen: () => {} });
+  const button = (runId) => html.match(new RegExp(`<button[^>]*class="lanes__bar[^"]*"[^>]*aria-label="Fix ${runId}[^"]*"[^>]*>[\\s\\S]*?</button>`));
+  const delivered = button('delivered')[0];
+  assert.match(delivered, /class="lanes__bar is-good is-ended"/, 'a delivered Run gets the finished style');
+  assert.match(delivered, /aria-label="Fix delivered, [^"]* to [^"]*, Delivered"/);
+  assert.match(delivered, /data-tip="[^"]*· Delivered [0-9:]+"/, 'the tooltip says when it was delivered');
+  assert.match(delivered, /<svg class="ico ico--sm"/, 'a check mark leads the label');
+  for (const [runId, label] of [['reported', 'Reported'], ['cancelled', 'Cancelled'], ['escalated', 'Escalated']]) {
+    assert.match(button(runId)[0], /class="lanes__bar is-[a-z]+ is-ended"/, `${runId} reads as ended`);
+    assert.match(button(runId)[0], new RegExp(`data-tip="[^"]*· ${label} [0-9:]+"`));
+  }
+  assert.match(html, /aria-label="Still going[^"]*to now, In progress"/);
+  assert.doesNotMatch(html.match(/<button[^>]*aria-label="Still going[\s\S]*?<\/button>/)[0], /is-ended|<svg/);
+  const css = fs.readFileSync(path.join(STUDIO, 'styles.css'), 'utf8');
+  assert.match(css, /\.lanes__bar\.is-good\{[^}]*background:var\(--good\)/, 'delivered is green, not the default ink');
+});
+
 test('W-14: the tasks board filters cards and keeps configured columns as drop targets', async () => {
   const { taskBoard, taskFilter, canMove, moveTarget, NO_COLUMN } = await load('workspace-format.js');
   const cards = [
@@ -271,4 +310,33 @@ test('Excalidraw scenes become plain SVG shapes: boxes, arrows with heads, multi
   assert.equal(bad.stroke, '#1e1e1e', 'a colour that is not a colour falls back');
   assert.match(drawing.viewBox, /^-40 -40 /);
   assert.deepEqual(sceneToSvg({ elements: [] }).shapes, []);
+});
+
+test('Studio cleanup: finished Runs read as ended, rows drop repeated facts, sync errors group, carried Runs do not stretch the Planner', async () => {
+  const format = await load('workspace-format.js');
+  const now = new Date(2026, 10, 30, 12, 0).getTime();
+  // A project's current Run that already finished says how and when it ended.
+  const done = { state: 'DELIVERED', finished: true, endedAt: new Date(now - 2 * 3_600_000).toISOString(), elapsedMs: 36 * 60_000 };
+  assert.equal(format.runClock(done, now), 'Delivered 2 h ago · took 36 min');
+  assert.equal(format.runClock({ state: 'MAKER_COMPLETE', finished: false, elapsedMs: 64 * 60_000 }, now), '1 h 4 min so far');
+  // List rows already show the outcome chip, the duration and a blocking tag.
+  const record = { outcome: 'delivered', durationMs: 29 * 60_000, waits: { totalMs: 17 * 60_000 }, iterations: 1, findings: { blocking: 2 } };
+  assert.equal(format.runSentence(record, { brief: true }), 'waited 17 min for you · 1 iteration');
+  // One host-wide sync error shows once with the projects it hit.
+  const groups = format.groupErrors([
+    { source: 'h/a', message: 'glab is not signed in to h', fix: 'glab auth login --hostname h' },
+    { source: 'h/b', message: 'glab is not signed in to h', fix: 'glab auth login --hostname h' },
+    { source: 'g/c', message: 'glab is not signed in to g', fix: 'glab auth login --hostname g' }
+  ]);
+  assert.deepEqual(groups.map((group) => group.sources), [['h/a', 'h/b'], ['g/c']]);
+  // A Run carried over from three days ago must not pull the axis back to 00:00.
+  const day = new Date(2026, 10, 30, 0, 0).getTime();
+  const at = (h, m = 0) => new Date(2026, 10, 30, h, m).toISOString();
+  const plan = format.dayLanes([
+    { runId: 'old', projectId: 'p', outcome: 'cancelled', startedAt: new Date(day - 3 * 86_400_000).toISOString(), endedAt: at(9, 30) },
+    { runId: 'new', projectId: 'p', outcome: 'delivered', startedAt: at(9, 10), endedAt: at(9, 50) }
+  ], day, now);
+  assert.notEqual(plan.hours[0].label, '00:00', 'the axis starts near today\'s first Run');
+  const carried = plan.lanes[0].bars.find((bar) => bar.record.runId === 'old');
+  assert.equal(carried.left, 0, 'the carried Run is clipped at the left edge');
 });

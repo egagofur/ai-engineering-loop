@@ -5,7 +5,8 @@
   import Seg from '../components/Seg.svelte';
   import { studio, openLayer, loadInbox, readInbox, pinnedFirst } from '../store.svelte.js';
   import { page } from '../motion.js';
-  import { groupByDay, relative, worked } from '../../js/workspace-format.js';
+  import { groupByDay, groupErrors, relative, worked } from '../../js/workspace-format.js';
+  import { collapseActivity } from '../../js/charts.js';
 
   let root = $state();
   let tab = $state('cards');
@@ -43,8 +44,15 @@
     {/snippet}
   </PageHead>
 
-  {#each studio.inbox.errors as error (error.source)}
-    <p class="notice">{error.source}: {error.message}{#if error.fix} — run <code>{error.fix}</code>{/if}</p>
+  {#each groupErrors(studio.inbox.errors) as group (group.message + group.fix)}
+    <div class="notice">
+      <p>{group.message}{#if group.fix} — run <code>{group.fix}</code>{/if}</p>
+      {#if group.sources.length > 1}
+        <details class="notice__more"><summary>{group.sources.length} projects</summary><ul>{#each group.sources as source (source)}<li class="mono">{source}</li>{/each}</ul></details>
+      {:else}
+        <small class="mono">{group.sources[0]}</small>
+      {/if}
+    </div>
   {/each}
 
   <div class="toolbar">
@@ -72,11 +80,12 @@
   {:else}
     <section class="card card--flush list-card" aria-label="Activity">
       {#each days as day (day.label)}
-        <div class="day">{day.label}<small>{day.items.length}</small></div>
-        {#each day.items as event (event.id)}
-          <button type="button" class="lrow" class:is-unread={!event.read} onclick={() => { readInbox([event.id]); openLayer({ type: 'card', key: event.key }); }}>
+        {@const rows = collapseActivity(day.items)}
+        <div class="day">{day.label}<small>{rows.length} card{rows.length === 1 ? '' : 's'}</small></div>
+        {#each rows as event (event.id)}
+          <button type="button" class="lrow" class:is-unread={event.unread} onclick={() => { readInbox(event.ids); openLayer({ type: 'card', key: event.key }); }}>
             <span class="lrow__ico" class:is-ink={event.kind === 'new'}><Icon name={event.kind === 'new' ? 'plus' : 'arrowR'} /></span>
-            <span class="cell"><b>{event.title}</b><small>{EVENT[event.kind] || event.kind} · {event.project}{event.kind === 'moved' ? ` · ${event.from || 'no column'} → ${event.column || 'no column'}` : event.column ? ` · ${event.column}` : ''}</small></span>
+            <span class="cell"><b>{event.title}</b><small>{event.isNew ? 'New card' : EVENT[event.kind] || event.kind}{event.count > 1 ? ` ${event.count}×` : ''} · {event.project}{event.kind === 'moved' ? ` · ${event.from || 'no column'} → ${event.column || 'no column'}` : event.column ? ` · ${event.column}` : ''}</small></span>
             <span class="lrow__side"></span>
             <span class="lrow__time">{relative(event.at, studio.now)}</span>
           </button>
