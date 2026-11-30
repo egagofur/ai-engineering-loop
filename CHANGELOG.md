@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 ## Unreleased
 
+## 3.4.0 - 2026-11-30
+
+Studio reads finished Runs as finished, fits its top bar on any laptop, shows each fact once and gains Linear-style charts; PR/MR receipts accept a formatted AC id (#193, #194).
+
 - **Fixed:** Studio kept counting a delivered Run as the project's current Run ("1 h 39 min so far", "24 d 21 h so far"), because `current.json` still points at it. A finished Run now says how and when it ended ("Delivered 1 h ago · took 36 min") on Home and Projects, and its duration stops at the end.
 - **Fixed:** the Studio top bar spilled over the logo and the search pill on screens around 1280-1600 px, worst when "Needs you" appeared. The nav now measures whether its labels fit and switches to icons when they do not, and the active pill stays aligned. The unused avatar is gone.
 - **Changed:** Studio shows each fact once. Home drops the repeated "nothing waits for you" and lists only projects with a Run; Runs rows no longer repeat the outcome and duration their chips show; Tasks shows "Worked" only on worked cards; Projects hides a zero "Worktree Runs"; Reports drops the "in short" lines that repeated the tiles and hides metrics that are zero every week; Inbox shows a host-wide sync error once with the projects it hit; the Planner no longer stretches its axis back to midnight for a Run carried over from an earlier day.
