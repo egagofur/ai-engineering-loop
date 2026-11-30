@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 ## Unreleased
 
+## 3.5.1 - 2026-11-30
+
+Studio works on phones and tablets (every page reachable, 44 px touch targets), recovers from "offline" on the next good response, scans the project registry once per poll, and every Tasks card sits in a real column from its GitLab labels (#198).
+
 - **Fixed:** Studio's Tasks board no longer puts cards in "No column". A card shows in its GitLab board list (matched without caring about case, so "Ready to review" is the "Ready to Review" list), else its workflow scoped label (`workflow::`, `status::`, `stage::`, `state::`, or the scope most cards share), else a label that is a board list in another project or a common workflow step ("Ready to Test"), else "Open" or "Closed". Column headers show the GitLab label colour, read through `glab` with the board lists. "Open" and "Closed" are not drop targets. Moving a card removes its old label as the card spells it.
 - **Fixed:** Studio on phones and tablets. Specbook, Timeline, Reports and Projects were unreachable from the phone tab bar; it now shows four pages and a **More** menu for the rest. Run log rows keep the time beside the title instead of on a line of its own that pushed the title right, the Planner's project column is narrower and stays put while the hours scroll, and small icon buttons are 44 px on touch screens.
 - **Fixed:** Studio stayed "offline" after one failed request even when the server answered again; the next successful fetch or event-stream message now marks it live. Studio also scans the project registry once per poll tick (a registry write or a freeze, cancel or init starts a new scan) instead of up to six times per request, and reuses the inbox's Run list within the same window.
