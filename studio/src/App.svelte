@@ -23,12 +23,15 @@
   import { cancelRun } from '../js/api.js';
 
   const VIEWS = { studio: StudioPage, tasks: TasksPage, inbox: InboxPage, runs: RunsPage, planner: PlannerPage, specbook: SpecbookPage, timeline: TimelinePage, reports: ReportsPage, projects: ProjectsPage };
-  const TAB_PAGES = PAGES.slice(0, 5);
+  // Phones show four pages in the tab bar; the rest sit behind More.
+  const TAB_PAGES = PAGES.slice(0, 4);
+  const MORE_PAGES = PAGES.slice(4);
 
   let shown = $state(route.page);
   let view = $state();
   let tabbar = $state();
   let tabPill = $state();
+  let moreOpen = $state(false);
   let nameDraft = $state('');
   let cancelReason = $state('');
   let cancelLive = $state(null);
@@ -183,7 +186,7 @@
   });
 </script>
 
-<svelte:window onkeydown={keydown} />
+<svelte:window onkeydown={(event) => { if (moreOpen && event.key === 'Escape') moreOpen = false; keydown(event); }} onpointerdown={(event) => { if (moreOpen && tabbar && !tabbar.contains(event.target)) moreOpen = false; }} />
 
 <div class="app">
   <TopBar onsearch={() => (studio.finder = true)} ontheme={toggleTheme} onbell={() => go('inbox')} onneeds={openNeeds} />
@@ -197,6 +200,14 @@
     {#each TAB_PAGES as page (page.id)}
       <a href="#/{page.id}" aria-current={shown === page.id ? 'page' : undefined}><Icon name={page.icon} />{page.label}</a>
     {/each}
+    <button type="button" class="tabbar__more" aria-expanded={moreOpen} aria-controls="tabbar-more" aria-current={MORE_PAGES.some((page) => page.id === shown) ? 'page' : undefined} onclick={() => (moreOpen = !moreOpen)}><Icon name="more" />{(MORE_PAGES.find((page) => page.id === shown) || { label: 'More' }).label}</button>
+    {#if moreOpen}
+      <div class="tabbar__menu" id="tabbar-more">
+        {#each MORE_PAGES as page (page.id)}
+          <a href="#/{page.id}" aria-current={shown === page.id ? 'page' : undefined} onclick={() => (moreOpen = false)}><Icon name={page.icon} />{page.label}</a>
+        {/each}
+      </div>
+    {/if}
   </nav>
 </div>
 

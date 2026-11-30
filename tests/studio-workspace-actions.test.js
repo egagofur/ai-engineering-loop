@@ -140,6 +140,8 @@ test('DA-02: moving a card takes exactly one column, and only a configured colum
   });
   assert.throws(() => listed.preview({ key: 'g/r#7', action: 'move', to: 'Security' }), /not one of this project's columns/);
   assert.equal(listed.preview({ key: 'g/r#7', action: 'move', to: 'Doing' }).payload.to, 'Doing');
+  const cased = createCardActions({ home: dir, gitlab: {}, secret: 's', inbox: { card: () => ({ ...CARD, labels: ['Ready to review'], column: 'Ready to Review', columns: ['Ready to Review', 'In QA'] }) } });
+  assert.equal(cased.preview({ key: 'g/r#7', action: 'move', to: 'In QA' }).payload.from, 'Ready to review', 'the label is removed as the card spells it');
 });
 
 test('DA-03: the confirmation binds the GitLab host; a card that moved hosts must be previewed again', async () => {

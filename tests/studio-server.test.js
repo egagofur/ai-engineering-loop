@@ -584,3 +584,31 @@ test('close() stops the poll loop', async () => {
   await new Promise((done) => setTimeout(done, 120));
   assert.equal(calls.length, 0);
 });
+
+test('project discovery is scanned once for a burst of requests and again after the registry changes', async () => {
+  const { home, roots } = fixture({ projects: 2 });
+  const registry = path.join(home, '.ai-engineering-loop', 'projects.json');
+  const original = fs.readFileSync;
+  let reads = 0;
+  fs.readFileSync = function spied(file, ...rest) {
+    if (String(file) === registry) reads += 1;
+    return original.call(this, file, ...rest);
+  };
+  try {
+    await withStudio({ home, inboxPollMs: 0 }, async ({ base }) => {
+      reads = 0;
+      const first = await (await api(base, '/api/projects')).json();
+      for (const route of ['/api/projects', '/api/inbox', '/api/inbox', '/api/runs', '/api/pins', '/api/timeline', '/api/projects/candidates']) {
+        assert.equal((await api(base, route)).status, 200, route);
+      }
+      assert.equal(reads, 0, 'requests reuse the poll tick scan');
+      assert.equal(first.projects.length, 2);
+
+      writeRegistry(home, roots.slice(0, 1));
+      const after = await (await api(base, '/api/projects')).json();
+      assert.equal(after.projects.length, 1, 'a registry write is seen on the next request');
+    });
+  } finally {
+    fs.readFileSync = original;
+  }
+});

@@ -364,15 +364,19 @@ input,textarea,select{font:inherit;color:inherit}
   .prow{grid-template-columns:minmax(0,1fr) auto;gap:6px 12px}
   .prow .sdots{grid-row:2}
   .lrow{grid-template-columns:auto minmax(0,1fr) auto}
-  .lrow__side{grid-column:2/-1;justify-content:flex-start}
+  .lrow__side{grid-column:2/-1;grid-row:2;justify-content:flex-start}
+  .lrow__time{grid-column:3;grid-row:1;min-width:0}
   .drawer{inset:auto 0 0;width:100%;max-height:92dvh;border-radius:24px 24px 0 0}
   .modal-wrap{place-items:end stretch;padding:0}
   .modal{width:100%;max-height:92dvh;border-radius:20px 20px 0 0}
   .toasts{bottom:calc(92px + env(safe-area-inset-bottom))}
   .facts{grid-template-columns:1fr}
   .tabbar{position:fixed;z-index:40;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(5,1fr);padding:6px;border-radius:22px;background:var(--raised);box-shadow:inset 0 0 0 1px var(--line),var(--shadow-lg)}
-  .tabbar a{position:relative;z-index:1;height:54px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-radius:16px;font-size:var(--fs-2xs);font-weight:600;color:var(--muted)}
-  .tabbar a[aria-current="page"]{color:var(--accent-ink)}
+  .tabbar>a,.tabbar__more{position:relative;z-index:1;height:54px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-radius:16px;font-size:var(--fs-2xs);font-weight:600;color:var(--muted);border:0;background:none;font-family:inherit;cursor:pointer}
+  .tabbar>a[aria-current="page"],.tabbar__more[aria-current="page"]{color:var(--accent-ink)}
+  .tabbar__menu{position:absolute;right:0;bottom:calc(100% + 8px);display:grid;min-width:190px;padding:6px;border-radius:20px;background:var(--raised);box-shadow:inset 0 0 0 1px var(--line),var(--shadow-lg)}
+  .tabbar__menu a{display:flex;align-items:center;gap:10px;min-height:48px;padding:0 14px;border-radius:14px;font-weight:600;color:var(--ink)}
+  .tabbar__menu a[aria-current="page"]{background:var(--well);color:var(--ink)}
   .ibtn--sm{width:44px;height:44px}
   .btn--sm,.seg button{min-height:40px}
 }
@@ -476,6 +480,11 @@ input,textarea,select{font:inherit;color:inherit}
 .lanes__now{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--brand);border-radius:2px}
 .input--date{width:auto;font-variant-numeric:tabular-nums}
 @media (prefers-reduced-motion:reduce){.lanes__bar{transition:none}}
+/* Phones: a narrow project column that stays put while the hours scroll. */
+@media (width<=760px){
+  .lanes__axis,.lanes__row{grid-template-columns:104px minmax(560px,1fr);gap:8px}
+  .lanes__row .lanes__name{position:sticky;left:0;z-index:2;align-self:stretch;background:var(--card)}
+}
 
 /* Tasks board */
 .kanban{display:flex;gap:12px;overflow-x:auto;overscroll-behavior-x:contain;padding-bottom:10px;align-items:stretch;height:max(440px,calc(100dvh - 270px));scroll-snap-type:x proximity}
@@ -485,6 +494,7 @@ input,textarea,select{font:inherit;color:inherit}
 .kanban__head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px 4px;flex:none}
 .kanban__head b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .kanban__head b{font-size:var(--fs-sm);font-weight:700}
+.kanban__dot{display:inline-block;width:9px;height:9px;margin:0 7px 1px 0;border-radius:50%;box-shadow:inset 0 0 0 1px var(--line-2);vertical-align:middle}
 .kanban__count{min-width:24px;height:22px;padding:0 7px;display:grid;place-items:center;border-radius:var(--r-pill);background:var(--card);font-size:var(--fs-2xs);font-weight:700;font-variant-numeric:tabular-nums}
 .kanban__list{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px;overflow-y:auto;overscroll-behavior:contain;padding:2px 2px 6px;scrollbar-width:thin}
 .kanban__empty{padding:18px 8px;border-radius:var(--r-md);border:1px dashed var(--line-2);text-align:center;font-size:var(--fs-xs);color:var(--muted)}
@@ -706,3 +716,5 @@ g:hover>.chart__hit{fill:var(--well)}
 .weeks-table summary{cursor:pointer;list-style:none}
 .burn{margin-bottom:var(--gap)}.burn>summary{list-style:none;cursor:pointer;margin-bottom:0}.burn[open]>summary{margin-bottom:14px}
 .chart-box{width:100%;min-width:0}
+/* Touch screens wider than a phone (tablets) still get finger-sized icon buttons. */
+@media (pointer:coarse){.ibtn--sm{width:44px;height:44px}}
