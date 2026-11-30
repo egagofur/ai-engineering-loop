@@ -110,3 +110,47 @@ test('C-44 missing hosts are skipped, bad options are refused', () => {
   assert.throws(() => mineTranscripts(repo, { hosts: ['vim'] }), /--host/);
   assert.throws(() => mineTranscripts(repo, { since: 0 }), /--since/);
 });
+
+// Frustration and explicit rule requests (an upset human asking for rules.json).
+const { classifyTurn } = require('../lib/transcript-lessons.js');
+
+test('a turn asking for a rule is a correction and a rule request; intensity only counts signs of frustration', () => {
+  const ask = classifyTurn('jadiin rule aja biar gak kejadian lagi');
+  assert.strictEqual(ask.correction, true);
+  assert.strictEqual(ask.requested, true);
+  assert.strictEqual(classifyTurn('please make it a lint rule').requested, true);
+  assert.strictEqual(classifyTurn('kok masih pakai `console.log` lagi').requested, false);
+  assert.strictEqual(classifyTurn('kok masih pakai `console.log` lagi').intensity, 0);
+  const angry = classifyTurn('ASTAGA BERAPA KALI aku bilang jangan pakai `console.log`!!');
+  assert.strictEqual(angry.intensity, 3);
+  assert.strictEqual(classifyTurn('Add the CSV export to the API page').correction, false);
+});
+
+test('a long turn keeps only its correction sentences; a paste-sized turn is skipped', () => {
+  const filler = 'Here is some context about the release and the page layout that we discussed. '.repeat(10);
+  const long = classifyTurn(`${filler}\nKenapa malah pakai \`console.log\` lagi di service? ${filler}`);
+  assert.strictEqual(long.correction, true);
+  assert.match(long.text, /console\.log/);
+  assert.ok(long.text.length < 300);
+  assert.strictEqual(classifyTurn(`jangan pakai \`console.log\` ${'x'.repeat(5000)}`).correction, false);
+});
+
+test('a requested rule is a candidate after one session, ranked first, and a code-less request joins the correction before it', () => {
+  const { home, repo } = setup();
+  const claudeDir = path.join(home, '.claude', 'projects', repo.replace(/[\\/:.]/g, '-'));
+  fs.writeFileSync(path.join(claudeDir, 's5.jsonl'), [
+    { type: 'user', message: { role: 'user', content: 'Fix the invoice total' }, timestamp: at(1) },
+    { type: 'user', message: { role: 'user', content: 'ASTAGA kenapa malah pakai `parseFloat` buat uang lagi!!' }, timestamp: at(1) },
+    { type: 'user', message: { role: 'user', content: 'jadiin rule ya biar gak kejadian lagi' }, timestamp: at(1) }
+  ].map((line) => JSON.stringify(line)).join('\n'));
+  const result = withHome(home, () => mineTranscripts(repo, { since: 30, now: NOW }));
+  assert.strictEqual(result.entries.length, 2, 'one requested + the repeated console.log group');
+  const [first] = result.entries;
+  assert.strictEqual(first.requested, true);
+  assert.strictEqual(first.sessions, 1);
+  assert.ok(first.intensity >= 2);
+  assert.match(first.lesson, /parseFloat/);
+  assert.match(first.suggestedFix.command, /--forbid-api "parseFloat"/);
+  assert.ok(!result.entries.some((entry) => /jadiin rule/.test(entry.lesson)), 'the request is not a lesson of its own');
+  assert.strictEqual(result.entries[1].requested, false);
+});

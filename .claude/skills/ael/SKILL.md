@@ -6,7 +6,7 @@ description: Use for a feature or bugfix in a repo with AI Engineering Loop: "pl
 
 # AI Engineering Loop
 
-Stage details: `references/loop-*.md` beside this file (also via `docs`), read only on entering that stage. Specs and references: `npx ai-engineering-loop docs <name> [--section <h>]`; never read whole spec directories.
+Stage details: `references/loop-*.md` beside this file (also via `docs`), read only on entering that stage. Specs and references: `npx ai-engineering-loop docs <name> [--section <h>]`; never read whole spec dirs.
 
 ## Host rules
 
@@ -18,7 +18,7 @@ Same skill on every host. Before the first DA or Judge spawn, read your host's s
 
 ## Commands
 
-`init|status|refresh|sync-hosts|generate-*|stats|calibrate|debt|next`: run `npx ai-engineering-loop <command>` (`loop-commands`); do not commit unless asked. No task: offer `workflow interview` or a task; no Run. Otherwise: the loop.
+`init|status|refresh|sync-hosts|generate-*|stats|calibrate|debt|next`: run `npx ai-engineering-loop <command>` (`loop-commands`); do not commit unless asked. No task: offer `workflow interview` or a task; no Run. Otherwise: the loop. Upset at a repeat or wants a rule: `learn --transcripts`, offer its `try:`.
 
 ## Loop
 
@@ -38,9 +38,9 @@ Invariants (every tier):
 - Write claimed-vs-reality.md after `gate verification` passes. Do not spawn Devil's Advocate if the file is missing or any Claimed row lacks Reality.
 - ITERATE to iteration 3 (or the recipe cap), each with a **new** DA.
 - Never infer human approval; ask with host buttons (`loop-hosts`). A cancelled or unanswered question: stop and wait; never freeze yourself, and never set `AEL_GOAL_FREEZE_OK`.
-- After each child `budget record` real usage or `--unavailable`; never invent counts.
-- No secrets or hidden reasoning in activity messages.
+- After each child `budget record` real usage or `--unavailable`; never invent.
+- No secrets or hidden reasoning in activity text.
 
 ## Report header
 
-The final report starts with the execution-mode block in `loop-deliver` (TRUE_INDEPENDENT_AGENT or CONTEXT_ISOLATION_ONLY); never claim independent execution without a subagent result. Tool AVAILABLE but unused: add `(reason: <why>)`.
+The final report starts with `loop-deliver`'s execution-mode block; never claim independent execution without a subagent result. Unused AVAILABLE tool: add `(reason: <why>)`.

@@ -5368,11 +5368,12 @@ function learnFromTranscripts(json) {
     }
     log.info(`Transcripts scanned (last ${since} days): ${Object.entries(result.scanned).map(([host, n]) => `${host} ${n}`).join(', ')}; ${result.corrections} correction(s) found`);
     if (!result.entries.length) {
-      log.success(`✓ No correction repeated across ${minSessions}+ sessions`);
+      log.success(`✓ No correction repeated across ${minSessions}+ sessions, and none asked to become a rule`);
       return;
     }
     for (const entry of result.entries) {
-      console.log(`- ${entry.id} ×${entry.sessions} sessions (${entry.hosts.join(', ')}): ${entry.lesson}`);
+      const flags = [entry.requested ? 'rule requested' : null, entry.intensity ? `intensity ${entry.intensity}/3` : null].filter(Boolean);
+      console.log(`- ${entry.id} ×${entry.sessions} sessions (${entry.hosts.join(', ')})${flags.length ? ` [${flags.join(', ')}]` : ''}: ${entry.lesson}`);
       console.log(`  fix level: ${entry.suggestedFix.level} (${entry.suggestedFix.why})${entry.suggestedFix.command ? `\n  try: ${entry.suggestedFix.command}` : ''}`);
     }
     console.log(written ? `Saved to ${written} (redacted examples only). Promote one with \`learn promote <id> ...\`.` : 'Dry run: nothing saved.');
@@ -5517,7 +5518,8 @@ function handleLearn() {
     }
     for (const item of result.pruned) console.log(`  pruned ${item.id} (${item.reason})`);
     for (const item of candidates) {
-      console.log(`! Promote candidate ${item.id} (seen in ${item.runs} Runs): ${item.lesson}. Make it a check: learn promote ${item.id} --check "<command>" --fix "<instruction>" --by <name>`);
+      const command = item.suggestedFix.command || `ai-engineering-loop learn promote ${item.id} --check "<command>" --fix "<instruction>" --by <name>`;
+      console.log(`! Promote candidate ${item.id} (seen in ${item.runs} Runs): ${item.lesson}\n  fix level: ${item.suggestedFix.level} (${item.suggestedFix.why})\n  try: ${command}`);
     }
   } catch (err) {
     stageJsonError(err, json, 'LEARN_FAILED');
