@@ -49,7 +49,7 @@
     return { sum, wait, items: Object.entries(totals).map(([stage, ms]) => ({ stage, ms, share: sum ? ms / sum : 0 })) };
   });
   const recent = $derived(studio.runs.slice(0, 5));
-  const projects = $derived(pinnedFirst([...studio.projects].sort((a, b) => ({ waiting: 0, working: 1, idle: 2, missing: 3 }[a.state] - { waiting: 0, working: 1, idle: 2, missing: 3 }[b.state]) || a.name.localeCompare(b.name))).slice(0, 7));
+  const projects = $derived(pinnedFirst([...studio.projects].filter((project) => project.run || project.state === 'missing').sort((a, b) => ({ waiting: 0, working: 1, idle: 2, missing: 3 }[a.state] - { waiting: 0, working: 1, idle: 2, missing: 3 }[b.state]) || a.name.localeCompare(b.name))).slice(0, 7));
   const progress = (run) => {
     if (!run) return 0;
     const ring = run.ring || [];
@@ -62,8 +62,8 @@
 <div class="page" bind:this={root}>
   <PageHead title="Studio" mark={1}>
     {#snippet sub()}
-      {dayLabel(new Date(studio.now).toISOString(), studio.now)} · {live.length} Run{live.length === 1 ? '' : 's'} moving ·
-      {#if queue.length}<a class="linkbtn" href="#/studio" onclick={(event) => { event.preventDefault(); openLayer({ type: 'run', projectId: first.run.targetId, runId: first.run.runId }); }}>{queue.length} waiting for you</a>{:else}nothing waits for you{/if}
+      {dayLabel(new Date(studio.now).toISOString(), studio.now)} · {live.length} Run{live.length === 1 ? '' : 's'} moving
+      {#if queue.length}· <a class="linkbtn" href="#/studio" onclick={(event) => { event.preventDefault(); openLayer({ type: 'run', projectId: first.run.targetId, runId: first.run.runId }); }}>{queue.length} waiting for you</a>{/if}
     {/snippet}
     {#snippet actions()}
       <span class="statchip statchip--plain" data-tip="Studio reads your projects every 2 seconds">
@@ -146,16 +146,16 @@
 
     <section class="card card--flush s-7 xl-12" aria-labelledby="proj-h">
       <header class="chead">
-        <div class="chead__text"><h2 id="proj-h">Projects</h2><p>{studio.projects.length} watched · stage dots show where the current Run is</p></div>
+        <div class="chead__text"><h2 id="proj-h">Projects</h2><p>Latest Run per project · stage dots show where it is</p></div>
         <a class="btn btn--sm" href="#/projects">All projects</a>
       </header>
       <div class="plist">
         {#each projects as project (project.id)}
           <button type="button" class="prow" onclick={() => (project.run ? openLayer({ type: 'run', projectId: project.id, runId: project.run.runId }) : go('runs', { project: project.id }))}>
-            <span class="cell"><b>{project.name}</b><small>{project.run ? project.run.task || project.run.runId : project.state === 'missing' ? 'Folder missing' : 'No active Run'}</small></span>
+            <span class="cell"><b>{project.name}</b><small>{project.run ? project.run.task || 'Untitled Run' : project.state === 'missing' ? 'Folder missing' : 'No active Run'}</small></span>
             {#if project.run}<StageDots ring={project.run.ring} waiting={Boolean(project.run.waiting)} />{:else}<span></span>{/if}
-            <span class="prow__fig">{project.run ? `${Math.round(progress(project.run) * 100)}%` : '—'}</span>
-            <span class="prow__due" class:is-now={project.state === 'waiting'}>{project.state === 'waiting' ? 'Needs you' : project.run ? duration(project.run.elapsedMs) : ''}</span>
+            <span class="prow__fig">{!project.run ? '—' : project.run.finished ? outcome({ outcome: project.run.state.toLowerCase() }).label : `${Math.round(progress(project.run) * 100)}%`}</span>
+            <span class="prow__due" class:is-now={project.state === 'waiting'}>{project.state === 'waiting' ? 'Needs you' : !project.run ? '' : project.run.finished ? relative(project.run.endedAt, studio.now) : duration(project.run.elapsedMs)}</span>
           </button>
         {:else}
           <p class="empty"><b>No projects yet.</b>Add one from the Projects page, or run <span class="mono">ael init</span> in a repository.</p>
@@ -191,7 +191,7 @@
         <div class="strip" aria-hidden="true">{#each stageWeek.items as item (item.stage)}<i use:css={{ flex: `${item.share} 0 0` }} data-tip={`${STAGE_NAMES[item.stage]} · ${duration(item.ms)} · ${Math.round(item.share * 100)}%`}></i>{/each}</div>
         <dl class="kv mt-14">
           {#each stageWeek.items as item (item.stage)}<dt>{STAGE_NAMES[item.stage]}</dt><dd>{duration(item.ms)} · {Math.round(item.share * 100)}%</dd>{/each}
-          <dt>Waiting for you</dt><dd>{duration(stageWeek.wait)}</dd>
+          <dt>Runs waited for you</dt><dd>{duration(stageWeek.wait)}</dd>
         </dl>
       {:else}
         <p class="empty">No Run started this week yet.</p>

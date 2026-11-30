@@ -8,7 +8,9 @@
   import Seg from '../components/Seg.svelte';
   import Modal from '../components/Modal.svelte';
   import Select from '../components/Select.svelte';
-  import { studio, openLayer, loadInbox, toast, pinnedFirst } from '../store.svelte.js';
+  import BurnUp from '../components/BurnUp.svelte';
+  import { studio, openLayer, loadInbox, loadRuns, toast, pinnedFirst } from '../store.svelte.js';
+  import { cardBurnup } from '../../js/charts.js';
   import { page } from '../motion.js';
   import { performCardAction, previewCardAction } from '../../js/api.js';
   import { columnKey, moveTarget, relative, taskBoard, taskFilter, worked } from '../../js/workspace-format.js';
@@ -51,6 +53,8 @@
   // One project: every column of its board, so a card can be dropped on an
   // empty one. All projects: only columns that hold a card.
   const board = $derived(taskBoard(shown, { keepEmpty: project !== 'all' && project !== 'pinned' }));
+  const burn = $derived(cardBurnup(shown, studio.runs, { weeks: 8, now: studio.now }));
+  let showBurn = $state(true);
 
   async function ask(card, column, origin = null) {
     const to = moveTarget(card, column);
@@ -101,7 +105,10 @@
     refreshing = false;
   }
 
-  onMount(() => page(root));
+  onMount(() => {
+    page(root);
+    if (!studio.runsLoaded) loadRuns();
+  });
 </script>
 
 <div class="page" bind:this={root}>
@@ -118,6 +125,13 @@
     <Seg value={state} label="Worked" onchange={(next) => (state = next)} options={[{ id: 'all', label: 'All' }, { id: 'todo', label: 'Not started' }, { id: 'worked', label: 'Worked' }]} />
     <input class="input grow" type="search" placeholder="Search title, #iid, label…" aria-label="Search cards" bind:value={query} />
   </div>
+
+  {#if burn.max}
+    <details class="card mt-14 burn" bind:open={showBurn}>
+      <summary class="chead"><div class="chead__text"><h2>Cards over 8 weeks</h2><p>Assigned, worked by a Run, delivered · the gap between the lines is work still open · follows the filters above</p></div></summary>
+      <BurnUp data={burn} />
+    </details>
+  {/if}
 
   {#if board.length}
     <div class="kanban" role="list" aria-label="Board" aria-describedby="kanban-help">
@@ -139,7 +153,7 @@
                 <b class="kcard__title">{card.title}</b>
                 <span class="kcard__foot">
                   {#each (card.labels || []).filter((item) => item !== card.column).slice(0, 2) as item (item)}<span class="tag">{item}</span>{/each}
-                  <span class="tag" class:is-brand={!card.runs.length} class:is-good={card.runs.some((run) => run.outcome === 'delivered')}>{worked(card.runs)}</span>
+                  {#if card.runs.length}<span class="tag" class:is-good={card.runs.some((run) => run.outcome === 'delivered')}>{worked(card.runs)}</span>{/if}
                   <small class="muted kcard__when">{relative(card.updatedAt, studio.now)}</small>
                 </span>
               </button>

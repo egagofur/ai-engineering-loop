@@ -85,7 +85,7 @@
         {@const result = outcome(run)}
         <button type="button" class="lrow" onclick={() => openLayer({ type: 'run', projectId: run.projectId, runId: run.runId })}>
           <span class="frow__ico is-{result.tone}"><Icon name={result.icon} /></span>
-          <span class="cell"><b>{run.title}</b><small>{run.projectName}{run.card ? ` · #${run.card.iid}` : ''} · {runSentence(run)}</small></span>
+          <span class="cell"><b>{run.title}</b><small>{run.projectName}{run.card ? ` · #${run.card.iid}` : ''} · {runSentence(run, { brief: true })}</small></span>
           <span class="lrow__side">
             {#if run.card && cardRuns.get(run.card.key) > 1}<span class="tag is-warn" title="This card has more than one Run">card worked {cardRuns.get(run.card.key)}×</span>{/if}
             {#if run.findings && run.findings.blocking}<span class="tag is-bad">{run.findings.blocking} blocking</span>{/if}

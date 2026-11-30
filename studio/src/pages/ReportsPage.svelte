@@ -5,7 +5,11 @@
   import Seg from '../components/Seg.svelte';
   import Select from '../components/Select.svelte';
   import Spark from '../components/Spark.svelte';
-  import { studio, pinnedFirst } from '../store.svelte.js';
+  import CycleScatter from '../components/CycleScatter.svelte';
+  import StageWeeks from '../components/StageWeeks.svelte';
+  import WaitHeatmap from '../components/WaitHeatmap.svelte';
+  import { studio, pinnedFirst, openLayer, loadRuns } from '../store.svelte.js';
+  import { cycleScatter, stageWeeks, waitHeatmap } from '../../js/charts.js';
   import { route, go } from '../router.svelte.js';
   import { page, tiles } from '../motion.js';
   import { fetchReport, reportExportUrl } from '../../js/api.js';
@@ -21,7 +25,12 @@
   const projectOptions = $derived([{ id: 'all', label: 'All projects' }, ...pinnedFirst(studio.projects).map((item) => ({ id: item.id, label: item.name, hint: studio.pinned.includes(item.id) ? 'pinned' : undefined }))]);
   const set = (params) => go('reports', Object.fromEntries(Object.entries({ project, weeks, ...params }).filter(([, value]) => value && value !== 'all' && value !== 8)));
   
-  const highlights = $derived(report ? report.metrics.filter((metric) => metric.good !== null && metric.samples >= 3).sort((a, b) => Number(b.good === false) - Number(a.good === false)).slice(0, 3) : []);
+  // A metric that is zero now, before and every week says nothing: hide it.
+  const shown = $derived(report ? report.metrics.filter((metric) => !(metric.value === 0 && (metric.baseline === 0 || metric.baseline === null) && metric.series.every((value) => value === 0 || value === null))) : []);
+  const runs = $derived(project ? studio.runs.filter((run) => run.projectId === project) : studio.runs);
+  const scatter = $derived(cycleScatter(runs, { weeks, now: studio.now }));
+  const stages = $derived(stageWeeks(runs, { weeks, now: studio.now }));
+  const heat = $derived(waitHeatmap(runs, { weeks, now: studio.now }));
 
   $effect(() => {
     const wanted = { project, weeks };
@@ -38,7 +47,10 @@
     return { values: shown.map((item) => item.value), tips: shown.map((item) => `7 days to ${new Date(item.week.end).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}: ${metricValue(metric, item.value)}`) };
   }
 
-  onMount(() => page(root));
+  onMount(() => {
+    page(root);
+    if (!studio.runsLoaded) loadRuns();
+  });
 </script>
 
 <div class="page" bind:this={root}>
@@ -58,14 +70,8 @@
   {#if problem}<p class="notice">{problem}</p>{/if}
 
   {#if report}
-    {#if highlights.length}
-      <section class="card card--ink report-lead" aria-label="The last 7 days in short">
-        <span class="eyebrow">The last 7 days in short</span>
-        <ul>{#each highlights as metric (metric.id)}<li class:is-bad={metric.good === false}>{metric.text}</li>{/each}</ul>
-      </section>
-    {/if}
     <section class="kpis kpis--report" aria-label="Metrics" bind:this={grid}>
-      {#each report.metrics as metric (metric.id)}
+      {#each shown as metric (metric.id)}
         {@const trend = trendLabel(metric)}
         <article class="kpi">
           <span class="kpi__label">{metric.label}</span>
@@ -79,8 +85,22 @@
         </article>
       {/each}
     </section>
-    <section class="card card--flush list-card mt-14" aria-label="Weeks">
-      <div class="day">By week<small>Runs that ended in each 7-day window</small></div>
+    <div class="grid mt-14">
+      <section class="card s-12" aria-labelledby="cycle-h">
+        <header class="chead"><div class="chead__text"><h2 id="cycle-h">Cycle time</h2><p>Each dot is a finished Run, by when it ended and how long it took · dashed lines are the median (P50) and P85 of delivered Runs · click a dot for its log</p></div></header>
+        {#if scatter.points.length}<CycleScatter plot={scatter} onopen={(point) => openLayer({ type: 'run', projectId: point.projectId, runId: point.runId })} />{:else}<p class="empty">{studio.runsLoaded ? 'No finished Run in this window.' : 'Reading the run log…'}</p>{/if}
+      </section>
+      <section class="card s-7 xl-12" aria-labelledby="stage-h">
+        <header class="chead"><div class="chead__text"><h2 id="stage-h">Time in stage</h2><p>Where each week's Runs spent their time · hover a week for the numbers</p></div></header>
+        {#if stages.max}<StageWeeks data={stages} />{:else}<p class="empty">No stage time recorded in this window.</p>{/if}
+      </section>
+      <section class="card s-5 xl-12" aria-labelledby="heat-h">
+        <header class="chead"><div class="chead__text"><h2 id="heat-h">When Runs wait for you</h2><p>When agents asked you something, by weekday and hour · darker = more often · hover for how fast you answered</p></div></header>
+        <WaitHeatmap data={heat} />
+      </section>
+    </div>
+    <details class="card card--flush list-card mt-14 weeks-table" aria-label="Weeks">
+      <summary class="day">By week<small>Every metric per 7-day window · the same numbers as the CSV</small></summary>
       <div class="rtable" role="table" aria-label="Metrics by week">
         <div class="rtable__row rtable__head" role="row"><span role="columnheader">7 days to</span><span role="columnheader">Runs</span>{#each report.metrics as metric (metric.id)}<span role="columnheader">{metric.label}</span>{/each}</div>
         {#each [...report.weeks].reverse() as week, index (week.start)}
@@ -88,7 +108,7 @@
           <div class="rtable__row" role="row"><span role="cell">{new Date(week.end).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span><span role="cell">{week.runs}</span>{#each report.metrics as metric (metric.id)}<span role="cell">{metricValue(metric, metric.series[at])}</span>{/each}</div>
         {/each}
       </div>
-    </section>
+    </details>
   {:else if !problem}
     <p class="empty">Reading the run log…</p>
   {/if}

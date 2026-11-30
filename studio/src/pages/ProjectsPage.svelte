@@ -9,7 +9,9 @@
   import { go } from '../router.svelte.js';
   import { page } from '../motion.js';
   import { fetchCandidates, fetchInitJobs, fetchSpecbooks, startInit } from '../../js/api.js';
-  import { duration } from '../../js/workspace-format.js';
+  import { relative, runClock } from '../../js/workspace-format.js';
+  import { projectHealth, HEALTH } from '../../js/charts.js';
+  import Spark from '../components/Spark.svelte';
 
   let root = $state();
   let candidates = $state(null);
@@ -23,6 +25,9 @@
   const booksFor = (id) => books.filter((book) => (book.projects || []).includes(id));
 
   const runsFor = (id) => studio.runs.filter((run) => run.projectId === id);
+  const ranked = $derived(pinnedFirst(studio.projects).map((project) => ({ project, status: projectHealth(project, studio.runs, { now: studio.now }).status })));
+  const active = $derived(ranked.filter((item) => item.status !== 'inactive' || studio.pinned.includes(item.project.id)).map((item) => item.project));
+  const inactive = $derived(ranked.filter((item) => item.status === 'inactive' && !studio.pinned.includes(item.project.id)).map((item) => item.project));
 
   async function scan() {
     problem = null;
@@ -100,17 +105,17 @@
     </section>
   {/if}
 
-  <div class="grid mt-14">
-    {#each pinnedFirst(studio.projects) as project (project.id)}
-      {@const runs = runsFor(project.id)}
+  {#snippet projectCard(project)}
+    {@const runs = runsFor(project.id)}
+    {@const health = projectHealth(project, studio.runs, { now: studio.now })}
       <section class="card s-4 xl-6 lg-12 card--col" aria-label={project.name}>
         <header class="chead">
-          <div class="chead__text"><h2>{project.name}</h2><p>{project.state === 'waiting' ? 'Needs you' : project.state === 'working' ? 'Working' : project.state === 'missing' ? 'Folder missing' : 'Idle'}</p></div>
+          <div class="chead__text"><h2>{project.name}</h2><p><span class="health is-{HEALTH[health.status].tone}"><i></i>{HEALTH[health.status].label}</span>{health.lastAt ? ` · last Run ${relative(new Date(health.lastAt).toISOString(), studio.now)}` : ''}</p></div>
           <button type="button" class="ibtn ibtn--sm pinbtn" class:is-on={isPinned(project.id)} aria-pressed={isPinned(project.id)} aria-label={isPinned(project.id) ? `Unpin ${project.name}` : `Pin ${project.name}`} data-tip={isPinned(project.id) ? 'Pinned: listed first everywhere' : 'Pin: list it first everywhere'} onclick={() => togglePin(project.id)}><Icon name="pin" size="sm" /></button>
         </header>
         {#if project.run}
           <button type="button" class="frow" onclick={() => openLayer({ type: 'run', projectId: project.id, runId: project.run.runId })}>
-            <span class="cell"><b>{project.run.task || project.run.runId}</b><small>{duration(project.run.elapsedMs)} so far</small></span>
+            <span class="cell"><b>{project.run.task || 'Untitled Run'}</b><small>{runClock(project.run)}</small></span>
             <StageDots ring={project.run.ring} waiting={Boolean(project.run.waiting)} />
           </button>
         {:else}
@@ -118,8 +123,9 @@
         {/if}
         <dl class="kv mt-14">
           <dt>Runs recorded</dt><dd>{runs.length}</dd>
-          <dt>Delivered</dt><dd>{runs.filter((run) => run.outcome === 'delivered').length}</dd>
-          <dt>Worktree Runs</dt><dd>{(project.worktreeRuns || []).length}</dd>
+          <dt>Delivered</dt><dd>{runs.filter((run) => run.outcome === 'delivered').length}{health.deliveredRate != null ? ` · ${Math.round(health.deliveredRate * 100)}% of the last 30 days` : ''}</dd>
+          {#if health.weekly.some(Boolean)}<dt>Runs per week</dt><dd><Spark values={health.weekly} tips={health.weekly.map((n, index) => `${8 - index === 1 ? 'This week' : `${8 - index - 1} weeks ago`}: ${n} Run${n === 1 ? '' : 's'}`)} /></dd>{/if}
+          {#if (project.worktreeRuns || []).length}<dt>Worktree Runs</dt><dd>{project.worktreeRuns.length}</dd>{/if}
         </dl>
         <div class="toolbar mt-14 toolbar--tight">
           <button type="button" class="btn btn--sm" onclick={() => go('runs', { project: project.id })}>Run log<Icon name="arrowR" size="sm" /></button>
@@ -130,8 +136,17 @@
           {/each}
         </div>
       </section>
-    {/each}
+  {/snippet}
+
+  <div class="grid mt-14">
+    {#each active as project (project.id)}{@render projectCard(project)}{/each}
   </div>
+  {#if inactive.length}
+    <details class="inactive-group">
+      <summary>Inactive · {inactive.length} project{inactive.length === 1 ? '' : 's'} with no Run in 14 days</summary>
+      <div class="grid">{#each inactive as project (project.id)}{@render projectCard(project)}{/each}</div>
+    </details>
+  {/if}
 </div>
 
 {#if erdFor}<ErdView projectId={erdFor.id} projectName={erdFor.name} onclose={() => (erdFor = null)} />{/if}

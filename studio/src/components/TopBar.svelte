@@ -1,10 +1,9 @@
 <script>
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import Icon from './Icon.svelte';
   import BotMark from './BotMark.svelte';
   import { PAGES, route } from '../router.svelte.js';
   import { studio, waits } from '../store.svelte.js';
-  import { initials } from '../../js/workspace-format.js';
   import { magnetic, pill } from '../motion.js';
 
   let { onsearch, ontheme, onbell, onneeds } = $props();
@@ -12,6 +11,8 @@
   let nav = $state();
   let pillEl = $state();
   let stuck = $state(false);
+  let compact = $state(false);
+  let fullWidth = 0;
   let first = true;
 
   const waiting = $derived(waits(studio.projects).length);
@@ -25,6 +26,25 @@
     pill(pillEl, nav.querySelector('[aria-current="page"]'), { animate });
   }
 
+  // Labels show only when the whole nav fits between the brand and the tools.
+  // Measured, not guessed from a breakpoint: the tools grow when "Needs you"
+  // appears, and an overflowing nav would spill over the brand and search.
+  async function fit() {
+    if (!nav) return;
+    const row = nav.parentElement;
+    if (!compact) fullWidth = nav.scrollWidth;
+    const others = [...row.children].filter((el) => el !== nav && el.offsetParent !== null);
+    const gap = parseFloat(getComputedStyle(row).columnGap) || 0;
+    const room = row.clientWidth - parseFloat(getComputedStyle(row).paddingLeft) - parseFloat(getComputedStyle(row).paddingRight)
+      - others.reduce((sum, el) => sum + el.offsetWidth, 0) - gap * others.length;
+    const next = fullWidth > room;
+    if (next !== compact) {
+      compact = next;
+      await tick();
+    }
+    place(false);
+  }
+
   $effect(() => {
     void route.page;
     queueMicrotask(() => {
@@ -34,9 +54,10 @@
   });
 
   onMount(() => {
-    const observer = new ResizeObserver(() => place(false));
-    observer.observe(nav);
-    document.fonts?.ready.then(() => place(false));
+    const observer = new ResizeObserver(() => fit());
+    observer.observe(nav.parentElement);
+    for (const el of nav.parentElement.children) if (el !== nav) observer.observe(el);
+    document.fonts?.ready.then(() => fit());
     const onScroll = () => { stuck = scrollY > 4; };
     addEventListener('scroll', onScroll, { passive: true });
     return () => {
@@ -52,7 +73,7 @@
       <span class="brand__mark brand__mark--bot"><BotMark /></span>
       <span class="brand__text"><b>AEL</b><small>Studio workspace</small></span>
     </a>
-    <nav class="tnav" aria-label="Pages" bind:this={nav}>
+    <nav class="tnav" class:is-compact={compact} aria-label="Pages" bind:this={nav}>
       <span class="tnav__pill" bind:this={pillEl}></span>
       {#each PAGES as page (page.id)}
         <a class="tnav__item" href="#/{page.id}" aria-current={route.page === page.id ? 'page' : undefined} data-tip={page.label}>
@@ -66,7 +87,6 @@
       <button type="button" class="search-pill" onclick={onsearch} aria-label="Search" data-tip="Search  ⌘K"><Icon name="search" size="sm" /><span>Search…</span><span class="kbd">⌘K</span></button>
       <button type="button" class="ibtn" onclick={(event) => ontheme(event.currentTarget)} aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'} data-tip={isDark ? 'Light mode' : 'Dark mode'}><Icon name={isDark ? 'sun' : 'moon'} /></button>
       <button type="button" class="ibtn" onclick={(event) => onbell(event.currentTarget)} aria-label={studio.inbox.unread ? `Inbox, ${studio.inbox.unread} unread` : 'Inbox'} data-tip="Inbox"><Icon name="bell" />{#if studio.inbox.unread}<span class="ibtn__badge">{studio.inbox.unread}</span>{/if}</button>
-      <span class="avatar" title={studio.me.actor || 'You'} aria-label={`Signed in as ${studio.me.actor || 'unknown'}`}>{initials(studio.me.actor)}</span>
       {#if waiting}
         <button type="button" class="btn btn--brand" use:mag onclick={onneeds} aria-label={`Needs you, ${waiting}`}><Icon name="bolt" /><span class="btn__label">Needs you · </span>{waiting}</button>
       {/if}
