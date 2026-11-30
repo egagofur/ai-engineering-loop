@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 ## Unreleased
 
+## 3.6.0 - 2026-11-30
+
+Worktree Runs keep their data: `deliver` copies `runs/<id>/` to the main checkout and keeps the worktree, offering removal; new `worktree remove` (#200).
+
 - **Changed:** Worktree Runs: `deliver` no longer removes the worktree. It copies `runs/<id>/` to the main checkout (per file, idempotent, never over a main-checkout Run with the same id and later activity), then keeps the worktree. A terminal gets a `[y/N]` prompt; `--json` and agents get `cleanup.removeCommand`. `deliver --remove-worktree` removes a clean worktree at once; `--keep-worktree` skips the prompt.
 - **Added:** `worktree remove [--run <id>] [--include-scratch]` removes one AEL worktree after copying its Run home; changed tracked files are never removed.
 
