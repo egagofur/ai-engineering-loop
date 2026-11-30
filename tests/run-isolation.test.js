@@ -76,23 +76,77 @@ test('C-38 run --worktree starts the task in a new worktree and leaves the main 
   assert.strictEqual(registry.worktrees[0].runId, out.runId);
 });
 
-test('C-39 Stage 9 copies evidence home and removes a clean worktree but keeps the branch; a dirty one is kept', () => {
+test('C-39 Stage 9 copies the Run home and keeps the worktree by default; --remove-worktree removes a clean one, never a dirty one', () => {
   const { main, cli, git } = repo();
-  const clean = json(cli(main, 'run', '--worktree', '--json', 'Task one'));
-  const result = isolation.cleanupAfterDeliver(clean.worktree.path, clean.runId);
-  assert.strictEqual(result.removed, true);
+  const kept = json(cli(main, 'run', '--worktree', '--json', 'Task one'));
+  const result = isolation.cleanupAfterDeliver(kept.worktree.path, kept.runId);
+  assert.strictEqual(result.removed, false);
   assert.strictEqual(result.evidenceCopied, true);
+  assert.ok(fs.existsSync(kept.worktree.path), 'worktree kept until the user opts in');
+  assert.strictEqual(result.removeCommand, `ai-engineering-loop worktree remove --run ${kept.runId}`);
+  assert.ok(fs.existsSync(path.join(main, '.ai-engineering-loop', 'runs', kept.runId, 'state.json')), 'Run copied to the main checkout');
+  assert.strictEqual(isolation.loadRegistry(main).worktrees.find((e) => e.runId === kept.runId).state, 'delivered');
+
+  const removedNow = isolation.removeRunWorktree(main, { runId: kept.runId });
+  assert.strictEqual(removedNow.removed, true);
+  assert.ok(!fs.existsSync(kept.worktree.path));
+  assert.ok(git(main, 'branch', '--list', kept.worktree.branch).includes(kept.worktree.branch), 'branch kept');
+
+  const clean = json(cli(main, 'run', '--worktree', '--json', 'Task three'));
+  const removed = isolation.cleanupAfterDeliver(clean.worktree.path, clean.runId, { remove: true });
+  assert.strictEqual(removed.removed, true);
   assert.ok(!fs.existsSync(clean.worktree.path));
   assert.ok(fs.existsSync(path.join(main, '.ai-engineering-loop', 'runs', clean.runId, 'state.json')));
-  assert.ok(git(main, 'branch', '--list', clean.worktree.branch).includes(clean.worktree.branch), 'branch kept');
 
   const dirty = json(cli(main, 'run', '--worktree', '--json', 'Task two'));
   fs.writeFileSync(path.join(dirty.worktree.path, 'new.js'), 'x\n');
-  const kept = isolation.cleanupAfterDeliver(dirty.worktree.path, dirty.runId);
-  assert.strictEqual(kept.removed, false);
-  assert.match(kept.keptReason, /uncommitted or untracked/);
+  const held = isolation.cleanupAfterDeliver(dirty.worktree.path, dirty.runId, { remove: true });
+  assert.strictEqual(held.removed, false);
+  assert.match(held.keptReason, /uncommitted or untracked/);
   assert.ok(fs.existsSync(dirty.worktree.path));
+  assert.throws(() => isolation.removeRunWorktree(main, { runId: dirty.runId }), (err) => err.code === 'WORKTREE_DIRTY' && /--include-scratch/.test(err.fix));
+  fs.writeFileSync(path.join(dirty.worktree.path, 'a.js'), 'module.exports = 5;\n');
+  assert.throws(() => isolation.removeRunWorktree(main, { runId: dirty.runId, includeScratch: true }), (err) => err.code === 'WORKTREE_DIRTY');
+  assert.ok(fs.existsSync(dirty.worktree.path), 'changed tracked files are never removed');
   assert.strictEqual(isolation.cleanupAfterDeliver(main, 'x'), null, 'main checkout is never cleaned up');
+});
+
+test('C-39 the copy home is idempotent and never overwrites a newer Run with the same id', () => {
+  const { main, cli } = repo();
+  const wt = json(cli(main, 'run', '--worktree', '--json', 'Copy task'));
+  const mainMain = isolation.mainCheckout(wt.worktree.path);
+  const first = isolation.syncRunToMain(wt.worktree.path, mainMain, wt.runId);
+  assert.strictEqual(first.copied, true);
+  assert.ok(first.filesCopied > 0);
+  const again = isolation.syncRunToMain(wt.worktree.path, mainMain, wt.runId);
+  assert.strictEqual(again.filesCopied, 0, 'second copy changes nothing');
+  assert.strictEqual(again.filesSame, first.filesCopied);
+  const before = fs.readdirSync(path.join(main, '.ai-engineering-loop', 'runs', wt.runId)).sort();
+
+  const statePath = path.join(main, '.ai-engineering-loop', 'runs', wt.runId, 'state.json');
+  const newer = { ...JSON.parse(fs.readFileSync(statePath, 'utf8')), updatedAt: '2099-01-01T00:00:00.000Z', note: 'main is newer' };
+  fs.writeFileSync(statePath, JSON.stringify(newer));
+  fs.appendFileSync(path.join(wt.worktree.path, '.ai-engineering-loop', 'runs', wt.runId, 'extra.json'), '{}');
+  const blocked = isolation.syncRunToMain(wt.worktree.path, mainMain, wt.runId);
+  assert.strictEqual(blocked.copied, false);
+  assert.strictEqual(blocked.skipped, 'main-newer');
+  assert.strictEqual(JSON.parse(fs.readFileSync(statePath, 'utf8')).note, 'main is newer');
+  assert.deepStrictEqual(fs.readdirSync(path.join(main, '.ai-engineering-loop', 'runs', wt.runId)).sort(), before);
+});
+
+test('C-39 worktree remove CLI removes one registered worktree and refuses unknown runs', () => {
+  const { main, cli } = repo();
+  const wt = json(cli(main, 'run', '--worktree', '--json', 'Cli remove task'));
+  isolation.cleanupAfterDeliver(wt.worktree.path, wt.runId);
+  assert.ok(fs.existsSync(wt.worktree.path));
+  const out = cli(main, 'worktree', 'remove', '--run', wt.runId, '--json');
+  assert.strictEqual(out.status, 0, out.stdout + out.stderr);
+  assert.strictEqual(json(out).removed, true);
+  assert.ok(!fs.existsSync(wt.worktree.path));
+  assert.ok(fs.existsSync(path.join(main, '.ai-engineering-loop', 'runs', wt.runId, 'state.json')));
+  const missing = cli(main, 'worktree', 'remove', '--run', 'nope', '--json');
+  assert.notStrictEqual(missing.status, 0);
+  assert.strictEqual(json(missing).code, 'WORKTREE_NOT_FOUND');
 });
 
 test('C-40 prune removes clean finished worktrees and merged branches, never dirty or unregistered ones', () => {
@@ -101,7 +155,7 @@ test('C-40 prune removes clean finished worktrees and merged branches, never dir
   fs.writeFileSync(path.join(merged.worktree.path, 'b.js'), 'module.exports = 3;\n');
   git(merged.worktree.path, 'add', 'b.js');
   git(merged.worktree.path, '-c', 'user.email=a@b.c', '-c', 'user.name=t', 'commit', '-qm', 'b');
-  isolation.cleanupAfterDeliver(merged.worktree.path, merged.runId);
+  isolation.cleanupAfterDeliver(merged.worktree.path, merged.runId, { remove: true });
   git(main, '-c', 'user.email=a@b.c', '-c', 'user.name=t', 'merge', '-q', '--no-ff', '-m', 'merge', merged.worktree.branch);
 
   const cancelled = json(cli(main, 'run', '--worktree', '--json', 'Dropped task'));
@@ -176,7 +230,7 @@ test('C-41 an open PR holds a clean finished worktree; --audit lists foreign wor
 test('C-42 prune deletes a squash-merged branch from merge.json without asking gh', () => {
   const { main, cli } = repo();
   const done = json(cli(main, 'run', '--worktree', '--json', 'Squashed task'));
-  isolation.cleanupAfterDeliver(done.worktree.path, done.runId);
+  isolation.cleanupAfterDeliver(done.worktree.path, done.runId, { remove: true });
   fs.writeFileSync(path.join(main, '.ai-engineering-loop', 'runs', done.runId, 'state.json'), JSON.stringify({ runId: done.runId, state: 'DELIVERED', history: [] }));
   fs.writeFileSync(path.join(main, '.ai-engineering-loop', 'runs', done.runId, 'merge.json'), JSON.stringify({ pr: 3, mergedAt: '2026-11-21T00:00:00Z' }));
   fs.writeFileSync(GH_FILE, JSON.stringify({ 'list-merged': { exit: 1, stderr: 'boom' } }));

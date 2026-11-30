@@ -49,7 +49,7 @@ Strict proxies (including Kiro) return HTTP 400 `REQUEST_BODY_INVALID` on unknow
 
 ## Asking the human
 
-Every decision that is the human's (freeze the Goal, a diagram view, RUN_CONFLICT worktree/resume/abandon, fix DA findings or deliver as-is, approve delivery, a tier change) goes through the host's structured question tool when it has one, so the human clicks instead of typing:
+Every decision that is the human's (freeze the Goal, a diagram view, RUN_CONFLICT worktree/resume/abandon, fix DA findings or deliver as-is, approve delivery, keep or remove a delivered worktree, a tier change) goes through the host's structured question tool when it has one, so the human clicks instead of typing:
 
 - Claude Code: `AskUserQuestion`. Antigravity, Cursor, Codex, Gemini and others: their native ask/options UI when the session offers one.
 - One question per decision; 2-4 options; your recommendation first with "(Recommended)"; each option a short label plus one line on what happens next.

@@ -31,16 +31,18 @@ Creates `<repo>.ael-worktrees/<slug>-<id>` next to the repository on branch `ael
 
 `--base <branch>` with `--worktree` starts that worktree from the named commit instead of `HEAD` (`docs coordinator`). `--base` on its own is refused.
 
-## Stage 9: cleanup after deliver (C-39)
+## Stage 9: after deliver (C-39)
 
 When `deliver` completes a Run inside a registered worktree:
 
-1. `runs/<id>/` is copied to the main checkout, so `stats`, `recap` and `calibrate` keep the history.
-2. If the worktree has no uncommitted or untracked changes (outside `.ai-engineering-loop/`), it is removed. Commits stay on the branch.
-3. The branch is kept until it is merged.
-4. The output's `cleanup.mainCheckout` is where the agent continues.
+1. `runs/<id>/` is copied to the main checkout, so Studio, `stats`, `recap`, `timeline` and `calibrate` keep the Run. The copy is per file and idempotent: equal files are skipped, so a second copy changes nothing. If the main checkout already holds a Run with that id and later activity (`state.json` `updatedAt` or the last `lifecycle.jsonl` entry), nothing is copied and `cleanup.sync.skipped` is `main-newer`. Pointers (`current.json`, `tasks/`) of the main checkout are never touched.
+2. The worktree is **kept** by default. In a terminal, `deliver` asks `Remove worktree …? [y/N]` (Enter keeps it). With `--json` or no terminal it prints and returns `cleanup.removeCommand`; agents ask the human and run that command only on "remove".
+3. `deliver --remove-worktree` removes it at once when it has no uncommitted or untracked changes (outside `.ai-engineering-loop/`); a dirty one is kept with `cleanup.keptReason`. `--keep-worktree` skips the prompt.
+4. The branch is kept until it is merged. The output's `cleanup.mainCheckout` is where the agent continues.
 
-A dirty worktree is kept, with the reason in `cleanup.keptReason`.
+## `worktree remove [--run <id>] [--include-scratch]`
+
+Removes one registered worktree: by Run id from anywhere in the repository, or the current one when `--run` is omitted. It copies the Run home first (same rules as above), keeps the branch, and refuses (`WORKTREE_DIRTY`) when tracked files changed; untracked files need `--include-scratch`. Worktrees not created by `run --worktree` are never removed (`WORKTREE_NOT_FOUND`).
 
 ## `worktree prune` (C-40)
 

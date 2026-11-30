@@ -4,6 +4,9 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 ## Unreleased
 
+- **Changed:** Worktree Runs: `deliver` no longer removes the worktree. It copies `runs/<id>/` to the main checkout (per file, idempotent, never over a main-checkout Run with the same id and later activity), then keeps the worktree. A terminal gets a `[y/N]` prompt; `--json` and agents get `cleanup.removeCommand`. `deliver --remove-worktree` removes a clean worktree at once; `--keep-worktree` skips the prompt.
+- **Added:** `worktree remove [--run <id>] [--include-scratch]` removes one AEL worktree after copying its Run home; changed tracked files are never removed.
+
 ## 3.5.1 - 2026-11-30
 
 Studio works on phones and tablets (every page reachable, 44 px touch targets), recovers from "offline" on the next good response, scans the project registry once per poll, and every Tasks card sits in a real column from its GitLab labels (#198).
