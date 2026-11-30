@@ -44,7 +44,7 @@ Full pre-publish gate: `npm run check:skills && npm run check:studio && npm test
 | `lib/cli-args.js` | flag allowlist for commands that write files |
 | `skill-src/ael/` | skill template and stage references (source of truth) |
 | `studio/src/` | Studio UI: Svelte components (`App.svelte`, `components/`), Vite entry |
-| `studio/js/` | Studio pure helpers and the three.js kitchen scene (imported by the components and by tests) |
+| `studio/js/` | Studio plain-JS helpers: API client, formatting, charts, lists, markdown, run detail, sheet and Excalidraw rendering (imported by the components and by tests) |
 | `studio/app/` | built Studio served by `lib/studio-server.js` (generated, shipped) |
 | `agents/` | DA, Judge, Maker specs; `agents/shared/` = runtime prompt bodies |
 | `core/`, `policies/` | specs served by `ael docs <name>` |

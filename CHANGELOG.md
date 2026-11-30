@@ -4,6 +4,8 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 ## Unreleased
 
+- **Fixed:** Studio stayed "offline" after one failed request even when the server answered again; the next successful fetch or event-stream message now marks it live. Studio also scans the project registry once per poll tick (a registry write or a freeze, cancel or init starts a new scan) instead of up to six times per request, and reuses the inbox's Run list within the same window.
+
 ## 3.5.0 - 2026-11-30
 
 Studio navigates smoothly (route changes and entrances on the Web Animations API, only what is on screen animates, no re-render for unchanged data) and its database diagram is tidy by default with tables you can drag (#196).

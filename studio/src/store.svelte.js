@@ -49,11 +49,18 @@ export function changed(key, value) {
   return true;
 }
 
+// A failed fetch marks Studio offline; the next answer from the server (a
+// fetch or the event stream) brings it back.
+function reachable({ stream = false } = {}) {
+  if (stream || studio.live === 'offline') studio.live = 'live';
+}
+
 export async function loadProjects() {
   try {
     const next = await fetchProjects();
     if (changed('projects', next)) studio.projects = next;
     studio.loaded = true;
+    reachable();
   } catch (error) {
     studio.live = 'offline';
   }
@@ -64,6 +71,7 @@ export async function loadInbox({ refresh = false } = {}) {
     const next = refresh ? await refreshInbox() : await fetchInbox();
     if (changed('inbox', next)) studio.inbox = next;
     studio.inboxLoaded = true;
+    reachable();
   } catch (error) {
     if (refresh) toast(error.message, { tone: 'bad' });
   }
@@ -89,6 +97,7 @@ export async function loadRuns() {
     const next = await fetchRunLog();
     if (changed('runs', next)) studio.runs = next;
     studio.runsLoaded = true;
+    reachable();
   } catch (error) {
     toast(error.message, { tone: 'bad' });
   }
@@ -145,9 +154,9 @@ export async function freeze(projectId, runId, goalHash) {
 
 export function connect() {
   const source = new EventSource('/api/events');
-  source.addEventListener('open', () => { studio.live = 'live'; });
+  source.addEventListener('open', () => reachable({ stream: true }));
   source.addEventListener('projects', (event) => {
-    studio.live = 'live';
+    reachable({ stream: true });
     try {
       const next = JSON.parse(event.data).projects || [];
       if (changed('projects', next)) studio.projects = next;
