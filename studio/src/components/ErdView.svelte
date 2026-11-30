@@ -18,18 +18,94 @@
   let only = $state(false);
   let pz = null;
   let zoom = $state(1);
-  // Fit the drawing whenever what is shown changes.
+  // Tables the user dragged, kept per project and schema file.
+  let positions = $state({});
+  let dragging = $state(null);
+  let swallowClick = false;
+  const storeKey = () => `ael:erd:${projectId}:${(data && data.file) || ''}`;
+  function readPositions() {
+    try {
+      positions = JSON.parse(localStorage.getItem(storeKey()) || '{}') || {};
+    } catch {
+      positions = {};
+    }
+  }
+  function savePositions() {
+    try {
+      if (Object.keys(positions).length) localStorage.setItem(storeKey(), JSON.stringify(positions));
+      else localStorage.removeItem(storeKey());
+    } catch {}
+  }
+  // Fit when what is shown changes (a file, a filter), never while dragging.
   $effect(() => {
-    const next = layout;
-    if (next && next.tables.length) tick().then(() => pz && pz.fit(next.width, next.height));
+    const next = shown;
+    void data;
+    if (!next || !next.tables.length) return;
+    tick().then(() => {
+      const box = layout;
+      if (pz && box) pz.fit(box.width, box.height);
+    });
   });
+
+  function tidy() {
+    positions = {};
+    savePositions();
+    tick().then(() => pz && layout && pz.fit(layout.width, layout.height));
+  }
+
+  // Drag a table: the panzoom canvas would pan on the same pointer, so the
+  // table keeps the pointer to itself. A move under 4 px is still a click.
+  function grab(event, table) {
+    if (event.button !== 0 && event.pointerType === 'mouse') return;
+    event.stopPropagation();
+    dragging = { name: table.name, x0: table.x, y0: table.y, px: event.clientX, py: event.clientY, moved: false, frame: 0 };
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  }
+  function move(event) {
+    const drag = dragging;
+    if (!drag) return;
+    const k = (pz && pz.view.k) || 1;
+    const dx = (event.clientX - drag.px) / k;
+    const dy = (event.clientY - drag.py) / k;
+    if (!drag.moved && Math.hypot(dx * k, dy * k) < 4) return;
+    drag.moved = true;
+    drag.at = { x: Math.max(0, Math.round(drag.x0 + dx)), y: Math.max(0, Math.round(drag.y0 + dy)) };
+    // At most one layout per frame, however fast the pointer reports.
+    if (drag.frame) return;
+    drag.frame = requestAnimationFrame(() => {
+      drag.frame = 0;
+      if (dragging === drag) positions = { ...positions, [drag.name]: drag.at };
+    });
+  }
+  function drop() {
+    const drag = dragging;
+    dragging = null;
+    if (!drag || !drag.moved) return;
+    cancelAnimationFrame(drag.frame);
+    positions = { ...positions, [drag.name]: drag.at };
+    savePositions();
+    // The click that ends a drag must not toggle the highlight; it fires in
+    // this same task, so the flag is cleared right after.
+    swallowClick = true;
+    setTimeout(() => { swallowClick = false; }, 0);
+  }
+  function nudge(event, table) {
+    if (!event.altKey) return;
+    const keys = { ArrowLeft: [-10, 0], ArrowRight: [10, 0], ArrowUp: [0, -10], ArrowDown: [0, 10] };
+    const step = keys[event.key];
+    if (!step) return;
+    event.preventDefault();
+    event.stopPropagation();
+    positions = { ...positions, [table.name]: { x: Math.max(0, table.x + step[0]), y: Math.max(0, table.y + step[1]) } };
+    savePositions();
+  }
   // With a table chosen, "Connected" draws only it and its neighbours.
   const shown = $derived.by(() => {
     if (!data || !data.schema) return null;
     if (!only || !focus || !near) return data.schema;
     return { tables: data.schema.tables.filter((table) => near.has(table.name)), refs: data.schema.refs.filter((ref) => near.has(ref.from.table) && near.has(ref.to.table)) };
   });
-  const layout = $derived(shown ? erdLayout(shown) : null);
+  const layout = $derived(shown ? erdLayout(shown, { positions }) : null);
   const tableOptions = $derived(data && data.schema ? [{ id: '', label: 'All tables' }, ...data.schema.tables.map((table) => ({ id: table.name, label: table.name, hint: `${table.columns.length}` }))] : []);
   const near = $derived.by(() => {
     if (!focus || !data || !data.schema) return null;
@@ -42,7 +118,7 @@
   });
 
   function load(file = null) {
-    fetchErd(projectId, file).then((next) => { data = next; focus = null; }).catch((error) => { problem = error.message; });
+    fetchErd(projectId, file).then((next) => { data = next; focus = null; readPositions(); }).catch((error) => { problem = error.message; });
   }
 
   onMount(() => load());
@@ -64,7 +140,8 @@
       <span class="erd__zoom">{Math.round(zoom * 100)}%</span>
       <button type="button" class="ibtn ibtn--sm" aria-label="Zoom in" onclick={() => pz && pz.zoomBy(1.25)}><Icon name="plus" size="sm" /></button>
       <button type="button" class="btn btn--sm" onclick={() => pz && pz.fit(layout.width, layout.height)}>Fit</button>
-      <span class="muted erd__help">Drag to move · pinch or ⌘/Ctrl + scroll to zoom</span>
+      <button type="button" class="btn btn--sm" onclick={tidy} disabled={!Object.keys(positions).length} data-tip="Put every table back in the tidy layout">Tidy</button>
+      <span class="muted erd__help">Drag a table to move it · drag the background to pan · pinch or ⌘/Ctrl + scroll to zoom</span>
     </div>
     <!-- The canvas takes focus so arrow keys, + / - and 0 work (panzoom.js). -->
     <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
@@ -74,9 +151,11 @@
           {#each layout.edges as edge (edge.id)}<path d={edge.d} class:is-on={near && near.has(edge.from.table) && near.has(edge.to.table) && (edge.from.table === focus || edge.to.table === focus)} class:is-dim={near && !(edge.from.table === focus || edge.to.table === focus)} />{/each}
         </svg>
         {#each layout.tables as table (table.name)}
-          <button type="button" class="erd__table" class:is-focus={focus === table.name} class:is-dim={near && !near.has(table.name)} aria-pressed={focus === table.name}
+          <button type="button" class="erd__table" class:is-focus={focus === table.name} class:is-dim={near && !near.has(table.name)} class:is-dragging={dragging && dragging.moved && dragging.name === table.name} aria-pressed={focus === table.name}
+            aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight" data-pan-ignore
+            onpointerdown={(event) => grab(event, table)} onpointermove={move} onpointerup={drop} onpointercancel={drop} onkeydown={(event) => nudge(event, table)}
             use:css={{ left: `${table.x}px`, top: `${table.y}px`, width: `${table.width}px`, height: `${table.height}px` }}
-            onclick={() => { focus = focus === table.name ? null : table.name; if (!focus) only = false; }}>
+            onclick={() => { if (swallowClick) { swallowClick = false; return; } focus = focus === table.name ? null : table.name; if (!focus) only = false; }}>
             <span class="erd__head"><Icon name="file" size="sm" />{table.name}</span>
             {#each table.columns as column (column.name)}
               <span class="erd__col" title={[column.pk && 'primary key', column.fk && 'foreign key', column.notNull && 'not null', column.unique && 'unique'].filter(Boolean).join(', ') || null}><span class="erd__key">{column.pk ? 'PK' : column.fk ? 'FK' : ''}</span><b>{column.name}{column.notNull ? '*' : ''}</b><small>{column.type}</small></span>

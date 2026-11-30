@@ -17,6 +17,40 @@ export const d = (seconds) => (still() ? 0 : seconds);
 
 const all = (root, selector) => (root ? [...root.querySelectorAll(selector)] : []);
 
+// Only what the eye can see on arrival is worth animating. A list of 120 Runs
+// used to start 120 tweens (and finish six seconds later); rows below the fold
+// now render in their final state and cost nothing.
+export function inView(targets, margin = 80) {
+  if (typeof innerHeight !== 'number') return targets;
+  return targets.filter((el) => {
+    const box = el.getBoundingClientRect();
+    return box.bottom > -margin && box.top < innerHeight + margin && box.width > 0;
+  });
+}
+
+// A stagger that never runs longer than `max` seconds in total, whatever
+// the count, so a long list still lands in one beat.
+const spread = (count, each, max) => d(count > 1 ? Math.min(each, max / (count - 1)) : 0);
+
+// Entrances and route changes run on the Web Animations API: transform and
+// opacity there can run on the compositor, so they keep their frames while
+// the main thread renders the new page and fetches its data. GSAP (a rAF
+// loop on the main thread) stays for what WAAPI cannot do: the split title,
+// counters, the stretchy pill, the magnetic button.
+export const EASE = {
+  out: 'cubic-bezier(.16,1,.3,1)', // expo.out
+  soft: 'cubic-bezier(.33,1,.68,1)', // power3.out
+  back: 'cubic-bezier(.34,1.45,.64,1)', // back.out
+  in: 'cubic-bezier(.55,0,1,.45)' // power2.in
+};
+function arrive(targets, from, { duration, delay = 0, each = 0, max = 0.4, easing = EASE.out }) {
+  if (!targets.length || still() || typeof Element === 'undefined' || !Element.prototype.animate) return;
+  const step = spread(targets.length, each, max);
+  targets.forEach((el, index) => {
+    el.animate([from(index), { opacity: 1, transform: 'none' }], { duration: d(duration) * 1000, delay: (d(delay) + index * step) * 1000, easing, fill: 'backwards' });
+  });
+}
+
 function letters(el) {
   const text = el.dataset.text ?? el.textContent ?? '';
   if (el.dataset.split === text) return all(el, '.ch');
@@ -47,30 +81,27 @@ export function title(el, mark) {
 }
 
 // KPI tiles tilt and drop in, alternating ±2.5°.
-export function tiles(targets, { delay = 0.1 } = {}) {
-  if (!targets.length) return;
-  gsap.fromTo(targets, { opacity: 0, y: 40, rotation: (i) => (i % 2 ? 2.5 : -2.5), scale: 0.95 }, { opacity: 1, y: 0, rotation: 0, scale: 1, duration: d(0.85), ease: 'back.out(1.4)', stagger: d(0.07), delay: d(delay), clearProps: 'transform,opacity' });
+export function tiles(targets, { delay = 0.06 } = {}) {
+  arrive(targets, (i) => ({ opacity: 0, transform: `translateY(32px) rotate(${i % 2 ? 2.5 : -2.5}deg) scale(.95)` }), { duration: 0.75, delay, each: 0.06, max: 0.25, easing: EASE.back });
 }
 
-export function cards(targets, { delay = 0.22, stagger = 0.06 } = {}) {
-  if (!targets.length) return;
-  gsap.fromTo(targets, { opacity: 0, y: 26, scale: 0.985 }, { opacity: 1, y: 0, scale: 1, duration: d(0.8), ease: 'expo.out', stagger: d(stagger), delay: d(delay), clearProps: 'transform,opacity' });
+export function cards(targets, { delay = 0.1, stagger = 0.05 } = {}) {
+  arrive(targets, () => ({ opacity: 0, transform: 'translateY(20px) scale(.985)' }), { duration: 0.6, delay, each: stagger, max: 0.3 });
 }
 
-export function rows(targets, { delay = 0.65, y = 10, x = 0, stagger = 0.04 } = {}) {
-  if (!targets.length) return;
-  gsap.fromTo(targets, { opacity: 0, x, y }, { opacity: 1, x: 0, y: 0, duration: d(0.55), ease: 'power3.out', stagger: d(stagger), delay: d(delay), clearProps: 'transform,opacity' });
+export function rows(targets, { delay = 0.18, y = 10, x = 0, stagger = 0.03 } = {}) {
+  arrive(targets, () => ({ opacity: 0, transform: `translate(${x}px, ${y}px)` }), { duration: 0.45, delay, each: stagger, max: 0.35, easing: EASE.soft });
 }
 
 // Meters grow from the left to their --f value.
-export function grow(targets, { delay = 0.6, stagger = 0.04 } = {}) {
+export function grow(targets, { delay = 0.4, stagger = 0.04 } = {}) {
   targets.forEach((el, index) => {
     const to = parseFloat(getComputedStyle(el).getPropertyValue('--f')) || 0;
     gsap.fromTo(el, { scaleX: 0 }, { scaleX: to, duration: d(0.95), delay: d(delay + index * stagger), ease: 'expo.out', clearProps: 'transform' });
   });
 }
 
-export function pop(targets, { delay = 0.9, stagger = 0.03, from = 0.6 } = {}) {
+export function pop(targets, { delay = 0.6, stagger = 0.03, from = 0.6 } = {}) {
   if (!targets.length || still()) return;
   gsap.fromTo(targets, { scale: from, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.6, ease: 'back.out(3)', delay, stagger, overwrite: 'auto', clearProps: 'transform,opacity' });
 }
@@ -91,7 +122,7 @@ export function bars(targets) {
   });
 }
 
-export function drop(el, { delay = 0.9 } = {}) {
+export function drop(el, { delay = 0.6 } = {}) {
   if (!el) return;
   gsap.fromTo(el, { opacity: 0, y: -14 }, { opacity: 1, y: 0, duration: d(0.55), ease: 'back.out(2)', delay: d(delay), clearProps: 'transform,opacity' });
 }
@@ -142,10 +173,13 @@ export function pill(pillEl, target, { radius = 99, animate = true } = {}) {
   gsap.killTweensOf(state);
   const right = next.l > state.l;
   const [lead, trail] = right ? ['r', 'l'] : ['l', 'r'];
-  const apply = () => gsap.set(pillEl, { clipPath: clip(state), opacity: 1 });
-  gsap.to(state, { [lead]: next[lead], duration: 0.36, ease: 'power3.out', onUpdate: apply });
-  gsap.to(state, { [trail]: next[trail], duration: 0.55, ease: 'power3.inOut', onUpdate: apply });
-  gsap.to(state, { t: next.t, b: next.b, duration: 0.45, ease: 'power3.inOut', onUpdate: apply });
+  // Three edges ease differently, but the clip is written once per frame: by
+  // the trailing tween, which is created last (GSAP updates tweens in order)
+  // and runs longest.
+  pillEl.style.opacity = '1';
+  gsap.to(state, { [lead]: next[lead], duration: 0.36, ease: 'power3.out' });
+  gsap.to(state, { t: next.t, b: next.b, duration: 0.45, ease: 'power3.inOut' });
+  gsap.to(state, { [trail]: next[trail], duration: 0.55, ease: 'power3.inOut', onUpdate: () => { pillEl.style.clipPath = clip(state); }, onComplete: () => { pillEl.style.clipPath = clip(next); } });
 }
 
 // Fine pointers only: the primary button leans toward the cursor.
@@ -208,36 +242,35 @@ export function tipIn(el) {
   if (el) gsap.fromTo(el, { opacity: 0, y: -4 }, { opacity: 1, y: 0, duration: d(0.25), ease: 'power3.out' });
 }
 
-// Route change: leaving cards fade and drop, the view slides away; the new
-// view slides in from the side we are travelling to.
+// Route change: the old view fades and slips toward where we came from, the
+// new one slides in from the side we are travelling to. One element, two
+// cheap WAAPI animations: no per-card work and no layout reads on the way out.
 export function leave(view, direction) {
-  if (!view || still()) return Promise.resolve();
-  const visible = all(view, '.card, .kpi').filter((el) => {
-    const box = el.getBoundingClientRect();
-    return box.bottom > 0 && box.top < innerHeight;
-  });
-  const spread = Math.min(0.06, 0.008 * Math.max(0, visible.length - 1));
-  gsap.to(visible, { opacity: 0, y: 8, scale: 0.985, duration: 0.18 - spread, ease: 'power2.in', stagger: { amount: spread }, overwrite: true });
-  gsap.to(all(view, '.phead, .toolbar'), { opacity: 0, y: -6, duration: 0.14, ease: 'power1.in' });
-  return gsap.to(view, { x: -direction * 16, duration: 0.18, ease: 'power2.in', overwrite: true }).then();
+  if (!view || still() || !view.animate) return Promise.resolve();
+  // One end keyframe: it fades from wherever the view is now, so leaving in
+  // the middle of an entrance does not flash back to full opacity first.
+  const out = view.animate([{ opacity: 0, transform: `translateX(${-direction * 10}px)` }], { duration: 110, easing: EASE.in, fill: 'forwards' });
+  return out.finished.then(() => out, () => out);
 }
 
-export function enter(view, direction) {
-  if (!view || still()) return;
-  gsap.fromTo(view, { x: direction * 26 }, { x: 0, duration: 0.7, ease: 'expo.out', overwrite: true, clearProps: 'transform' });
+export function enter(view, direction, leaving) {
+  if (leaving) leaving.cancel();
+  if (view && view.getAnimations) for (const running of view.getAnimations()) running.cancel();
+  if (!view || still() || !view.animate) return;
+  view.animate([{ opacity: 0, transform: `translateX(${direction * 14}px)` }, { opacity: 1, transform: 'none' }], { duration: 320, easing: EASE.out });
 }
 
 // The standard page choreography (DESIGN.md §6.2).
 export function page(root) {
   if (!root) return;
   const ctx = gsap.context(() => {
-    tiles(all(root, '.kpi'));
-    cards(all(root, '.card'));
-    grow(all(root, '.meter i, .strip i'));
-    rows(all(root, '.prow, .frow, .nrow, .lrow'));
-    pop(all(root, '.sdots i.is-now, .sdots i.is-wait'));
-    draw(all(root, '.spark path:not(.spark__area)'));
-    bars(all(root, '.loop__bar'));
+    tiles(inView(all(root, '.kpi')));
+    cards(inView(all(root, '.card')));
+    grow(inView(all(root, '.meter i, .strip i')));
+    rows(inView(all(root, '.prow, .frow, .nrow, .lrow')));
+    pop(inView(all(root, '.sdots i.is-now, .sdots i.is-wait')));
+    draw(inView(all(root, '.spark path:not(.spark__area)')));
+    bars(inView(all(root, '.loop__bar')));
     drop(root.querySelector('.loop__now'));
   }, root);
   return () => ctx.revert();

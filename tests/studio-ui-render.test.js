@@ -116,7 +116,8 @@ test('motion goes through one reduced-motion switch, animates only cheap propert
   assert.match(motion, /const still = \(\) => reduced\.matches \|\| hidden\(\);/);
   assert.match(motion, /export const d = \(seconds\) => \(still\(\) \? 0 : seconds\);/, 'reduced motion and background tabs render final states');
   for (const call of motion.match(/gsap\.(?:to|fromTo|set)\([^;]*/g)) assert.doesNotMatch(call, /\b(width|height|top|left|margin|padding)\s*:/, 'tweens move transform, opacity and clip-path only');
-  assert.match(motion, /clipPath: clip\(state\)/, 'the stretchy pill tweens a clip-path inset');
+  assert.match(motion, /pillEl\.style\.clipPath = clip\(state\)/, 'the stretchy pill tweens a clip-path inset, written once per frame');
+  assert.equal((motion.match(/onUpdate: \(\) => \{ pillEl\.style\.clipPath/g) || []).length, 1, 'only one of the three pill tweens writes the clip');
   assert.match(motion, /if \(!start \|\| reduced\.matches\)/, 'the theme circle is skipped under reduced motion');
   assert.match(source('components/Count.svelte'), /count\(el, next, format\)/);
 });
@@ -260,28 +261,45 @@ test('W-11: the Gantt layout puts plan and actual bars on one day axis and group
   assert.deepEqual(ganttLayout({ rows: [] }).rows, []);
 });
 
-test('W-12: the ERD layout places tables in columns and draws one edge per reference', async () => {
+test('W-12: the ERD layout is tidy by default (parents left of children, no overlap, lone tables below) and follows dragged tables', async () => {
   const { erdLayout } = await load('workspace-format.js');
   const schema = {
     tables: [
       { name: 'users', columns: [{ name: 'id' }, { name: 'email' }] },
       { name: 'orders', columns: [{ name: 'id' }, { name: 'user_id' }] },
-      { name: 'items', columns: [{ name: 'order_id' }] },
+      { name: 'items', columns: [{ name: 'order_id' }, { name: 'product_id' }] },
+      { name: 'products', columns: [{ name: 'id' }] },
       { name: 'tags', columns: [{ name: 'id' }] }
     ],
     refs: [
       { from: { table: 'orders', column: 'user_id' }, kind: '>', to: { table: 'users', column: 'id' } },
-      { from: { table: 'items', column: 'order_id' }, kind: '>', to: { table: 'orders', column: 'id' } }
+      { from: { table: 'items', column: 'order_id' }, kind: '>', to: { table: 'orders', column: 'id' } },
+      { from: { table: 'items', column: 'product_id' }, kind: '>', to: { table: 'products', column: 'id' } }
     ]
   };
   const layout = erdLayout(schema);
-  assert.equal(layout.tables[0].name, 'orders', 'the most connected table comes first');
-  assert.equal(new Set(layout.tables.map((table) => table.x)).size, 2, 'four tables in two columns');
-  for (const a of layout.tables) for (const b of layout.tables) {
-    if (a !== b && a.x === b.x) assert.ok(a.y + a.height <= b.y || b.y + b.height <= a.y, 'tables in one column do not overlap');
+  const at = Object.fromEntries(layout.tables.map((table) => [table.name, table]));
+  assert.ok(at.users.x < at.orders.x && at.orders.x < at.items.x, 'a referenced table sits left of the table that points at it');
+  assert.equal(at.products.x, at.users.x, 'tables that reference nothing share the first column');
+  const graphBottom = Math.max(...['users', 'orders', 'items', 'products'].map((name) => at[name].y + at[name].height));
+  assert.ok(at.tags.y > graphBottom, 'a table with no reference waits below the graph');
+  for (const p of layout.tables) for (const q of layout.tables) {
+    if (p === q) continue;
+    const apart = p.x + p.width <= q.x || q.x + q.width <= p.x || p.y + p.height <= q.y || q.y + q.height <= p.y;
+    assert.ok(apart, `${p.name} and ${q.name} do not overlap`);
   }
-  assert.equal(layout.edges.length, 2);
-  assert.match(layout.edges[0].d, /^M\d+ \d+ C/);
+  assert.equal(layout.edges.length, 3);
+  assert.match(layout.edges[0].d, /^M-?\d+ -?\d+ C/);
+  // Barycenter ordering: users (parent of orders) lines up with orders, so the
+  // two references do not cross.
+  assert.ok(Math.abs(at.users.y - at.orders.y) <= Math.abs(at.products.y - at.orders.y), 'a parent sits level with its child');
+
+  const moved = erdLayout(schema, { positions: { tags: { x: 900, y: 40 } } });
+  const tags = moved.tables.find((table) => table.name === 'tags');
+  assert.deepEqual([tags.x, tags.y, tags.moved], [900, 40, true]);
+  const dragged = erdLayout(schema, { positions: { users: { x: 1200, y: 600 } } });
+  const edge = dragged.edges.find((item) => item.to.table === 'users');
+  assert.match(edge.d, / 1200 \d+$/, 'the edge ends on the dragged table');
   assert.deepEqual(erdLayout({ tables: [] }).tables, []);
 });
 
@@ -339,4 +357,50 @@ test('Studio cleanup: finished Runs read as ended, rows drop repeated facts, syn
   assert.notEqual(plan.hours[0].label, '00:00', 'the axis starts near today\'s first Run');
   const carried = plan.lanes[0].bars.find((bar) => bar.record.runId === 'old');
   assert.equal(carried.left, 0, 'the carried Run is clipped at the left edge');
+});
+
+test('page motion animates only what is on screen and lands a long list in one beat', async () => {
+  const motion = source('motion.js');
+  const body = motion.slice(motion.indexOf('export function page('));
+  for (const call of ['tiles', 'cards', 'grow', 'rows', 'pop', 'draw', 'bars']) {
+    assert.match(body, new RegExp(`${call}\\(inView\\(all\\(root,`), `${call} only gets on-screen elements`);
+  }
+  for (const fn of ['tiles', 'cards', 'rows']) {
+    const at = motion.indexOf(`export function ${fn}(`);
+    const fnBody = motion.slice(at, motion.indexOf('\n}\n', at));
+    assert.match(fnBody, /arrive\(targets,[\s\S]*max: 0\.\d+/, `${fn} runs on WAAPI and caps its total stagger`);
+    assert.doesNotMatch(fnBody, /gsap\./, `${fn} does not use the main-thread GSAP loop`);
+  }
+  assert.match(motion, /el\.animate\(\[from\(index\), \{ opacity: 1, transform: 'none' \}\]/, 'entrances animate only opacity and transform');
+  assert.match(motion, /fill: 'backwards'/, 'an element waiting for its stagger is already in its start state');
+  const { inView } = await import(require('node:url').pathToFileURL(require('node:path').join(STUDIO, 'src', 'motion.js')).href);
+  globalThis.innerHeight = 900;
+  const el = (top, height = 40, width = 100) => ({ getBoundingClientRect: () => ({ top, bottom: top + height, width }) });
+  const list = [el(10), el(850), el(960), el(2000), el(-500), el(100, 40, 0)];
+  assert.deepEqual(inView(list).map((item) => list.indexOf(item)), [0, 1, 2], 'on screen plus an 80px margin; hidden or far rows are skipped');
+});
+
+test('route changes are one cheap WAAPI fade per view, never drop a click, and refetch after the entrance', () => {
+  const motion = source('motion.js');
+  const leaveBody = motion.slice(motion.indexOf('export function leave('), motion.indexOf('export function enter('));
+  assert.match(leaveBody, /view\.animate\(/);
+  assert.doesNotMatch(leaveBody, /getBoundingClientRect|gsap\./, 'leaving reads no layout and starts no per-card tweens');
+  assert.match(leaveBody, /duration: 110/, 'the old view is gone in about a tenth of a second');
+  const app = source('App.svelte');
+  assert.match(app, /if \(route\.page !== shown\) travel\(route\.page\);/, 'a tab clicked during a transition is not lost');
+  const bar = source('components/TopBar.svelte');
+  assert.match(bar, /for \(const item of nav\.querySelectorAll\('\.tnav__item'\)\) observer\.observe\(item\);/, 'the pill re-measures when a late web font narrows the labels');
+  assert.match(bar, /addEventListener\?\.\('loadingdone'/);
+  const store = source('store.svelte.js');
+  assert.match(store, /export function loadRunsSoon\(delay = 450\)/);
+  for (const page of ['pages/RunsPage.svelte', 'pages/PlannerPage.svelte']) assert.match(source(page), /loadRunsSoon\(\);/, `${page} refreshes after its entrance`);
+});
+
+test('a refresh that brings the same data does not re-render, and off-screen rows skip layout and paint', () => {
+  const store = source('store.svelte.js');
+  assert.match(store, /export function changed\(key, value\)/);
+  for (const key of ['projects', 'inbox', 'runs']) assert.match(store, new RegExp(`if \\(changed\\('${key}', next\\)\\) studio\\.${key} = next;`), `${key} is replaced only when it changed`);
+  assert.doesNotMatch(store, /studio\.(runs|inbox|projects) = await/, 'no loader assigns a fetch result unchecked');
+  const css = fs.readFileSync(path.join(STUDIO, 'styles.css'), 'utf8');
+  assert.match(css, /\.lrow\{content-visibility:auto;contain-intrinsic-size:auto 62px\}/, 'long Run and Inbox lists render only what is near the screen');
 });

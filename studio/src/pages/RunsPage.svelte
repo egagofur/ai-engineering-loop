@@ -5,7 +5,7 @@
   import Seg from '../components/Seg.svelte';
   import Select from '../components/Select.svelte';
   import DayLanes from '../components/DayLanes.svelte';
-  import { studio, openLayer, loadRuns, pinnedFirst } from '../store.svelte.js';
+  import { studio, openLayer, loadRuns, loadRunsSoon, pinnedFirst } from '../store.svelte.js';
   import { route, go } from '../router.svelte.js';
   import { page } from '../motion.js';
   import { clock, dayLanes, daySentence, duration, groupByDay, outcome, runColumns, runSentence } from '../../js/workspace-format.js';
@@ -29,7 +29,7 @@
   const openRun = (run) => openLayer({ type: 'run', projectId: run.projectId, runId: run.runId });
 
   onMount(() => {
-    loadRuns();
+    loadRunsSoon();
     return page(root);
   });
 </script>

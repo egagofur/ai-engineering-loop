@@ -331,47 +331,181 @@ export const TIMELINE_STATUS = {
   not_started: { label: 'Not started', tone: 'quiet' }
 };
 
-// ERD layout: tables as cards in columns, most-connected first, so related
-// tables sit near each other; edges run from the foreign-key row to the
-// referenced row. Pixel positions only; the view draws them.
-export function erdLayout(schema, { columnWidth = 240, gapX = 72, gapY = 28, head = 38, rowHeight = 26, maxColumns = 12 } = {}) {
+// ERD layout, tidy by default: tables are laid out left to right by their
+// foreign keys (a referenced table sits left of the tables that point at it),
+// each column is ordered to keep lines from crossing, tall columns wrap, and
+// tables with no reference wait in a grid underneath. `positions` holds the
+// tables the user dragged ({ name: { x, y } }); edges follow them.
+export function erdLayout(schema, { columnWidth = 240, gapX = 110, gapY = 28, head = 38, rowHeight = 26, aspect = 1.6, positions = {} } = {}) {
   const tables = (schema && schema.tables) || [];
   if (!tables.length) return { width: 0, height: 0, tables: [], edges: [] };
-  const degree = new Map(tables.map((table) => [table.name, 0]));
-  for (const ref of schema.refs || []) {
-    degree.set(ref.from.table, (degree.get(ref.from.table) || 0) + 1);
-    degree.set(ref.to.table, (degree.get(ref.to.table) || 0) + 1);
+  const refs = (schema && schema.refs) || [];
+  const names = new Set(tables.map((table) => table.name));
+  const heightOf = (table) => head + table.columns.length * rowHeight + 8;
+  const parents = new Map(tables.map((table) => [table.name, new Set()]));
+  const links = new Map(tables.map((table) => [table.name, new Set()]));
+  for (const ref of refs) {
+    if (!names.has(ref.from.table) || !names.has(ref.to.table) || ref.from.table === ref.to.table) continue;
+    parents.get(ref.from.table).add(ref.to.table);
+    links.get(ref.from.table).add(ref.to.table);
+    links.get(ref.to.table).add(ref.from.table);
   }
-  const order = [...tables].sort((a, b) => degree.get(b.name) - degree.get(a.name) || a.name.localeCompare(b.name));
-  // Wider than tall, like the screen it is shown on.
-  const columns = Math.min(maxColumns, Math.max(1, Math.ceil(Math.sqrt(order.length * (order.length > 6 ? 1.8 : 1)))));
-  const heights = Array(columns).fill(0);
+  // Rank: 0 for a table that references nothing, else one right of its
+  // furthest parent. A cycle is cut where it is found.
+  const rank = new Map();
+  const visiting = new Set();
+  const rankOf = (name) => {
+    if (rank.has(name)) return rank.get(name);
+    if (visiting.has(name)) return 0;
+    visiting.add(name);
+    let value = 0;
+    for (const parent of parents.get(name)) value = Math.max(value, rankOf(parent) + 1);
+    visiting.delete(name);
+    rank.set(name, value);
+    return value;
+  };
+  const linked = tables.filter((table) => links.get(table.name).size);
+  const alone = tables.filter((table) => !links.get(table.name).size).sort((a, b) => a.name.localeCompare(b.name));
+  for (const table of linked) rankOf(table.name);
+  const layers = [];
+  for (const table of [...linked].sort((a, b) => links.get(b.name).size - links.get(a.name).size || a.name.localeCompare(b.name))) {
+    const r = rank.get(table.name);
+    (layers[r] = layers[r] || []).push(table);
+  }
+  const ranks = layers.filter(Boolean);
+  // Barycenter sweeps: order each column by where its neighbours sit.
+  const indexIn = new Map();
+  const remember = () => ranks.forEach((layer) => layer.forEach((table, index) => indexIn.set(table.name, index)));
+  remember();
+  const sweep = (layer, against) => {
+    const near = new Set(against.map((table) => table.name));
+    const score = (table) => {
+      const hits = [...links.get(table.name)].filter((name) => near.has(name)).map((name) => indexIn.get(name));
+      return hits.length ? hits.reduce((a, b) => a + b, 0) / hits.length : indexIn.get(table.name);
+    };
+    layer.sort((a, b) => score(a) - score(b));
+    layer.forEach((table, index) => indexIn.set(table.name, index));
+  };
+  for (let pass = 0; pass < 4; pass += 1) {
+    for (let i = 1; i < ranks.length; i += 1) sweep(ranks[i], ranks[i - 1]);
+    for (let i = ranks.length - 2; i >= 0; i -= 1) sweep(ranks[i], ranks[i + 1]);
+  }
+  // Shape the drawing like the screen it is shown on: columns wrap at the
+  // height a 1.6:1 drawing of this much table would have.
+  const area = linked.reduce((sum, table) => sum + (columnWidth + gapX) * (heightOf(table) + gapY), 0);
+  const maxColumnHeight = Math.max(...linked.map(heightOf), 700, Math.sqrt(area / aspect));
+  const columns = [];
+  for (const layer of ranks) {
+    let current = [];
+    let height = 0;
+    for (const table of layer) {
+      const h = heightOf(table);
+      if (current.length && height + h > maxColumnHeight) {
+        columns.push(current);
+        current = [];
+        height = 0;
+      }
+      current.push(table);
+      height += h + gapY;
+    }
+    if (current.length) columns.push(current);
+  }
   const placed = new Map();
-  for (const table of order) {
-    const column = heights.indexOf(Math.min(...heights));
-    const height = head + table.columns.length * rowHeight + 8;
-    placed.set(table.name, { ...table, x: column * (columnWidth + gapX), y: heights[column], width: columnWidth, height });
-    heights[column] += height + gapY;
+  const columnHeight = (column) => column.reduce((sum, table) => sum + heightOf(table) + gapY, -gapY);
+  // Still far wider than tall (a long chain of references)? Fold the run of
+  // columns into bands, left to right, one under the other.
+  const fullWidth = columns.length * (columnWidth + gapX) - gapX;
+  const fullHeight = columns.reduce((max, column) => Math.max(max, columnHeight(column)), 0);
+  const wide = columns.length > 6 && fullWidth > aspect * fullHeight * 1.5;
+  const bandCount = wide ? Math.max(1, Math.round(Math.sqrt(fullWidth / Math.max(1, aspect * fullHeight)))) : 1;
+  const perBand = Math.max(wide ? 4 : columns.length, Math.ceil(columns.length / bandCount));
+  let top = 0;
+  let tallest = 0;
+  for (let start = 0; start < columns.length; start += perBand) {
+    const band = columns.slice(start, start + perBand);
+    const bandHeight = band.reduce((max, column) => Math.max(max, columnHeight(column)), 0);
+    band.forEach((column, c) => {
+      let y = top + (bandHeight - columnHeight(column)) / 2;
+      for (const table of column) {
+        placed.set(table.name, { ...table, x: c * (columnWidth + gapX), y: Math.round(y), width: columnWidth, height: heightOf(table) });
+        y += heightOf(table) + gapY;
+      }
+    });
+    top += bandHeight + gapY * 4;
+    tallest = top - gapY * 4;
   }
+  const graphColumns = Math.min(columns.length, perBand);
+  // Tables with no reference: a grid below, as wide as the graph above.
+  if (alone.length) {
+    const across = Math.max(1, graphColumns || Math.ceil(Math.sqrt(alone.length)));
+    const tops = Array(across).fill(tallest ? tallest + gapY * 3 : 0);
+    for (const table of alone) {
+      const c = tops.indexOf(Math.min(...tops));
+      placed.set(table.name, { ...table, x: c * (columnWidth + gapX), y: tops[c], width: columnWidth, height: heightOf(table) });
+      tops[c] += heightOf(table) + gapY;
+    }
+  }
+  for (const [name, at] of Object.entries(positions || {})) {
+    const table = placed.get(name);
+    if (table && Number.isFinite(at.x) && Number.isFinite(at.y)) placed.set(name, { ...table, x: at.x, y: at.y, moved: true });
+  }
+  const laid = [...placed.values()];
+  return {
+    width: Math.max(...laid.map((table) => table.x + table.width)),
+    height: Math.max(...laid.map((table) => table.y + table.height)),
+    tables: laid,
+    edges: erdEdges(laid, refs, { head, rowHeight })
+  };
+}
+
+// Edges from the foreign-key row to the referenced row, leaving each table on
+// the side that faces the other one.
+export function erdEdges(tables, refs, { head = 38, rowHeight = 26 } = {}) {
+  const byName = new Map(tables.map((table) => [table.name, table]));
   const rowY = (table, columnName) => {
     const index = table.columns.findIndex((column) => column.name === columnName);
     return table.y + head + (index < 0 ? 0 : index) * rowHeight + rowHeight / 2;
   };
-  const edges = (schema.refs || []).map((ref, index) => {
-    const from = placed.get(ref.from.table);
-    const to = placed.get(ref.to.table);
+  return (refs || []).map((ref, index) => {
+    const from = byName.get(ref.from.table);
+    const to = byName.get(ref.to.table);
     if (!from || !to) return null;
-    const leftToRight = from.x <= to.x;
-    const x1 = leftToRight ? from.x + from.width : from.x;
-    const x2 = from === to ? to.x + to.width : leftToRight ? to.x : to.x + to.width;
     const y1 = rowY(from, ref.from.column);
     const y2 = rowY(to, ref.to.column);
-    const bend = from === to || from.x === to.x ? 40 : Math.max(30, Math.abs(x2 - x1) / 2);
-    const c1 = x1 + (leftToRight || from.x === to.x ? bend : -bend);
-    const c2 = x2 + (from.x === to.x ? bend : leftToRight ? -bend : bend);
-    return { id: `${index}`, d: `M${x1} ${y1} C${c1} ${y1} ${c2} ${y2} ${x2} ${y2}`, from: ref.from, to: ref.to, kind: ref.kind };
+    if (from === to) {
+      const x = from.x + from.width;
+      return { id: `${index}`, d: `M${x} ${y1} C${x + 40} ${y1} ${x + 40} ${y2} ${x} ${y2}`, from: ref.from, to: ref.to, kind: ref.kind };
+    }
+    const fromCenter = from.x + from.width / 2;
+    const toCenter = to.x + to.width / 2;
+    const overlap = Math.abs(fromCenter - toCenter) < from.width / 2 + 20;
+    let x1;
+    let x2;
+    let c1;
+    let c2;
+    if (overlap) {
+      // Same column: loop out of the right side.
+      x1 = from.x + from.width;
+      x2 = to.x + to.width;
+      const out = Math.max(x1, x2) + 46;
+      c1 = out;
+      c2 = out;
+    } else if (toCenter < fromCenter) {
+      x1 = from.x;
+      x2 = to.x + to.width;
+      const bend = Math.max(36, (x1 - x2) / 2);
+      c1 = x1 - bend;
+      c2 = x2 + bend;
+    } else {
+      x1 = from.x + from.width;
+      x2 = to.x;
+      const bend = Math.max(36, (x2 - x1) / 2);
+      c1 = x1 + bend;
+      c2 = x2 - bend;
+    }
+    const r = (value) => Math.round(value);
+    return { id: `${index}`, d: `M${r(x1)} ${r(y1)} C${r(c1)} ${r(y1)} ${r(c2)} ${r(y2)} ${r(x2)} ${r(y2)}`, from: ref.from, to: ref.to, kind: ref.kind };
   }).filter(Boolean);
-  return { width: columns * columnWidth + (columns - 1) * gapX, height: Math.max(...heights) - gapY, tables: [...placed.values()], edges };
 }
 
 const FINISHED_LABELS = { DELIVERED: 'Delivered', REPORTED: 'Reported', CANCELLED: 'Cancelled', ESCALATED: 'Escalated' };
