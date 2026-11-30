@@ -1,5 +1,6 @@
 // Pan and zoom a canvas inside a fixed viewport, like a design tool:
-// - drag anywhere (after 4 px, so clicks still work) or scroll to pan,
+// - drag anywhere (after 4 px, so clicks still work) or scroll to pan;
+//   an element marked data-pan-ignore handles its own drag,
 // - pinch on a trackpad (the browser sends ctrl+wheel) or ctrl/⌘+scroll to
 //   zoom at the pointer, two-finger pinch on a touch screen,
 // - api.fit(), api.zoomBy(factor), api.reset() for buttons.
@@ -47,6 +48,10 @@ export function panzoom(viewport, options = {}) {
 
   const ondown = (event) => {
     if (event.button !== 0 && event.pointerType === 'mouse') return;
+    // An item that drags itself (an ERD table) keeps its pointer: Svelte
+    // delegates its handlers to the app root, so the viewport hears the
+    // pointerdown first and stopPropagation there would be too late.
+    if (event.target && event.target.closest && event.target.closest('[data-pan-ignore]')) return;
     pointers.set(event.pointerId, local(event));
     moved = false;
     if (pointers.size === 2) {

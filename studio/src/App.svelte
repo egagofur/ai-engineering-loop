@@ -40,16 +40,24 @@
   $effect(() => {
     const next = route.page;
     if (next === shown || busy) return;
+    travel(next);
+  });
+
+  // Fast clicks during a transition used to be dropped (the effect bailed out
+  // while busy and never ran again). Now the transition always lands on the
+  // latest route, however many tabs were clicked on the way.
+  async function travel(next) {
     busy = true;
     const direction = pageIndex(next) >= pageIndex(shown) ? 1 : -1;
-    leave(view, direction).then(async () => {
-      shown = route.page;
-      scrollTo({ top: 0 });
-      await tick();
-      enter(view, direction);
-      busy = false;
-    });
-  });
+    const leaving = await leave(view, direction);
+    shown = route.page;
+    scrollTo({ top: 0 });
+    await tick();
+    enter(view, direction, leaving);
+    busy = false;
+    if (route.page !== shown) travel(route.page);
+  }
+
 
   $effect(() => {
     void shown;

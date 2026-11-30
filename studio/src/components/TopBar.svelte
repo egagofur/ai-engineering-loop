@@ -54,14 +54,21 @@
   });
 
   onMount(() => {
+    // Watch the row, the brand and tools, and every nav item: a web font that
+    // lands after first paint narrows the labels without resizing the row,
+    // and the pill must follow the item, not the fallback font's width.
     const observer = new ResizeObserver(() => fit());
     observer.observe(nav.parentElement);
     for (const el of nav.parentElement.children) if (el !== nav) observer.observe(el);
+    for (const item of nav.querySelectorAll('.tnav__item')) observer.observe(item);
     document.fonts?.ready.then(() => fit());
+    const onFonts = () => fit();
+    document.fonts?.addEventListener?.('loadingdone', onFonts);
     const onScroll = () => { stuck = scrollY > 4; };
     addEventListener('scroll', onScroll, { passive: true });
     return () => {
       observer.disconnect();
+      document.fonts?.removeEventListener?.('loadingdone', onFonts);
       removeEventListener('scroll', onScroll);
     };
   });

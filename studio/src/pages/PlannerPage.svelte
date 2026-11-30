@@ -3,7 +3,7 @@
   import Icon from '../components/Icon.svelte';
   import PageHead from '../components/PageHead.svelte';
   import DayLanes from '../components/DayLanes.svelte';
-  import { studio, openLayer, loadRuns, pinnedFirst } from '../store.svelte.js';
+  import { studio, openLayer, loadRunsSoon, pinnedFirst } from '../store.svelte.js';
   import { route, go } from '../router.svelte.js';
   import { page } from '../motion.js';
   import { dayLanes, daySentence, dayLabel } from '../../js/workspace-format.js';
@@ -24,7 +24,7 @@
   const pick = (ms) => go('planner', ms === midnight(studio.now) ? {} : { day: iso(ms) });
 
   onMount(() => {
-    loadRuns();
+    loadRunsSoon();
     return page(root);
   });
 </script>

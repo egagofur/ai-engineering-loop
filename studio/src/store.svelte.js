@@ -38,9 +38,21 @@ export function closeLayer() {
   studio.layer = null;
 }
 
+// Replace a store value only when the server sent something different. A
+// fresh array of equal records still makes Svelte re-check every row of a
+// long list, which is a visible hitch in the middle of a page.
+const lastJson = new Map();
+export function changed(key, value) {
+  const json = JSON.stringify(value);
+  if (lastJson.get(key) === json) return false;
+  lastJson.set(key, json);
+  return true;
+}
+
 export async function loadProjects() {
   try {
-    studio.projects = await fetchProjects();
+    const next = await fetchProjects();
+    if (changed('projects', next)) studio.projects = next;
     studio.loaded = true;
   } catch (error) {
     studio.live = 'offline';
@@ -49,7 +61,8 @@ export async function loadProjects() {
 
 export async function loadInbox({ refresh = false } = {}) {
   try {
-    studio.inbox = refresh ? await refreshInbox() : await fetchInbox();
+    const next = refresh ? await refreshInbox() : await fetchInbox();
+    if (changed('inbox', next)) studio.inbox = next;
     studio.inboxLoaded = true;
   } catch (error) {
     if (refresh) toast(error.message, { tone: 'bad' });
@@ -57,12 +70,24 @@ export async function loadInbox({ refresh = false } = {}) {
 }
 
 export async function readInbox(ids = null) {
-  studio.inbox = await markInboxRead(ids);
+  const next = await markInboxRead(ids);
+  if (changed('inbox', next)) studio.inbox = next;
+}
+
+// Pages refresh the run log when they open. If it is already loaded, wait
+// until the entrance has played: replacing a few hundred records re-renders
+// the list, and doing that mid-animation is what made navigation stutter.
+let runsSoon = null;
+export function loadRunsSoon(delay = 450) {
+  if (!studio.runsLoaded) return loadRuns();
+  clearTimeout(runsSoon);
+  runsSoon = setTimeout(loadRuns, delay);
 }
 
 export async function loadRuns() {
   try {
-    studio.runs = await fetchRunLog();
+    const next = await fetchRunLog();
+    if (changed('runs', next)) studio.runs = next;
     studio.runsLoaded = true;
   } catch (error) {
     toast(error.message, { tone: 'bad' });
@@ -124,7 +149,8 @@ export function connect() {
   source.addEventListener('projects', (event) => {
     studio.live = 'live';
     try {
-      studio.projects = JSON.parse(event.data).projects || [];
+      const next = JSON.parse(event.data).projects || [];
+      if (changed('projects', next)) studio.projects = next;
       studio.loaded = true;
     } catch {}
   });
