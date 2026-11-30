@@ -31,6 +31,15 @@ test('the shell: brand, nav island with a single sliding pill, tools, main landm
   assert.doesNotMatch(html, /\sstyle="/, 'no style attributes: the CSP allows only CSSOM styles');
 });
 
+test('the phone tab bar shows four pages and keeps the rest behind More', async () => {
+  const html = await renderComponent('App.svelte');
+  const bar = html.slice(html.indexOf('<nav class="tabbar"'), html.indexOf('</nav>', html.indexOf('<nav class="tabbar"')));
+  assert.deepEqual([...bar.matchAll(/<a href="#\/([a-z]+)"/g)].map((match) => match[1]), ['studio', 'tasks', 'inbox', 'runs']);
+  assert.match(bar, /<button type="button" class="tabbar__more" aria-expanded="false" aria-controls="tabbar-more"/);
+  assert.match(source('App.svelte'), /MORE_PAGES = PAGES\.slice\(4\)/);
+  assert.match(fs.readFileSync(path.join(STUDIO, 'styles.css'), 'utf8'), /\.tabbar__menu\{position:absolute/);
+});
+
 test('page titles keep their accessible name while the letters animate', async () => {
   const html = await renderComponent('components/PageHead.svelte', { title: 'Inbox', mark: 2 });
   assert.match(html, /<span class="phead__mark mk-2" aria-hidden="true"><\/span>/);

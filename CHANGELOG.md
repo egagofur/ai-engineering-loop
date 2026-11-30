@@ -4,6 +4,7 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 ## Unreleased
 
+- **Fixed:** Studio on phones and tablets. Specbook, Timeline, Reports and Projects were unreachable from the phone tab bar; it now shows four pages and a **More** menu for the rest. Run log rows keep the time beside the title instead of on a line of its own that pushed the title right, the Planner's project column is narrower and stays put while the hours scroll, and small icon buttons are 44 px on touch screens.
 - **Fixed:** Studio stayed "offline" after one failed request even when the server answered again; the next successful fetch or event-stream message now marks it live. Studio also scans the project registry once per poll tick (a registry write or a freeze, cancel or init starts a new scan) instead of up to six times per request, and reuses the inbox's Run list within the same window.
 
 ## 3.5.0 - 2026-11-30
