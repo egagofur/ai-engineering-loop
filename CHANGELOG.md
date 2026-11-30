@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 ## Unreleased
 
+## 3.5.0 - 2026-11-30
+
+Studio navigates smoothly (route changes and entrances on the Web Animations API, only what is on screen animates, no re-render for unchanged data) and its database diagram is tidy by default with tables you can drag (#196).
+
 - **Changed:** Studio's database diagram is tidy by default and its tables can be dragged. Tables are laid out left to right by their foreign keys (a referenced table sits left of the tables that point at it), each column is ordered so lines cross less, the drawing takes the screen's shape instead of a long strip (102 tables went from 12140x2014 to 6190x3484 px), and tables with no reference wait below. Drag a table by its card (Alt+arrows from the keyboard); its lines follow, the position is kept per project and schema file, and **Tidy** puts every table back.
 - **Fixed:** Studio navigation and page motion stuttered. Every row and card animated on arrival, on screen or not (122 Runs meant 122 GSAP tweens for six seconds), the old page played a 180 ms per-card exit before the new one mounted, and all of it ran on the main thread while the new page rendered and refetched. Now the route change is one 110 ms fade out and one slide-in on the Web Animations API, entrances run on WAAPI too and only for what is on screen, a list lands within about 0.4 s, the run log refresh waits until the entrance has played, a tab clicked during a transition is no longer dropped, a refresh that brings the same projects, Runs or inbox no longer re-renders the page, long Run and Inbox lists skip layout and paint for rows far off screen, the nav pill fits its item after a late web font, writes its clip once per frame, and the "Needs you" button no longer has a CSS transform transition fighting its magnetic lean.
 
