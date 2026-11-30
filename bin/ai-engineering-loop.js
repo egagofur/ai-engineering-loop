@@ -1533,8 +1533,19 @@ function handleWorktree() {
   const json = process.argv.includes('--json');
   const isolation = require('../lib/run-isolation.js');
   try {
-    if (args[1] !== 'prune') throw Object.assign(new Error('Use: worktree prune [--audit] [--include-scratch] [--yes] [--json]'), { code: 'INVALID_USAGE' });
     const includeScratch = process.argv.includes('--include-scratch');
+    if (args[1] === 'remove') {
+      const result = isolation.removeRunWorktree(CWD, { runId: argValue('--run'), includeScratch });
+      if (json) console.log(JSON.stringify({ ok: true, ...result }, null, 2));
+      else {
+        log.success(`✓ Worktree removed: ${result.worktree}`);
+        if (result.sync?.skipped === 'main-newer') console.log(`! Run ${result.runId} not copied: ${result.mainCheckout} has a newer run with that id`);
+        else if (result.sync?.copied) console.log(`- Run ${result.runId} copied to ${result.mainCheckout}`);
+        console.log(`- Branch ${result.branch} kept until merged (worktree prune deletes it after the merge).`);
+      }
+      return;
+    }
+    if (args[1] !== 'prune') throw Object.assign(new Error('Use: worktree prune [--audit] [--include-scratch] [--yes] [--json] | worktree remove [--run <id>] [--include-scratch] [--json]'), { code: 'INVALID_USAGE' });
     if (!process.argv.includes('--yes')) {
       const audit = process.argv.includes('--audit');
       const { plan } = isolation.planPrune(CWD, { includeScratch, audit, sizes: true });
@@ -5057,8 +5068,22 @@ function handleDeliver() {
     };
     if (next.state === 'DELIVERED') {
       try {
-        const cleanup = require('../lib/run-isolation.js').cleanupAfterDeliver(CWD, runId);
+        const cleanup = require('../lib/run-isolation.js').cleanupAfterDeliver(CWD, runId, { remove: process.argv.includes('--remove-worktree') });
         if (cleanup) result.cleanup = cleanup;
+        if (cleanup?.removeCommand && !json && !process.argv.includes('--keep-worktree') && process.stdin.isTTY && process.stdout.isTTY) {
+          process.stdout.write(`Run ${runId} copied to ${cleanup.mainCheckout}. Remove worktree ${cleanup.worktree}? The branch is kept. [y/N] `);
+          let answer = '';
+          try {
+            const buffer = Buffer.alloc(16);
+            answer = buffer.toString('utf8', 0, fs.readSync(0, buffer, 0, buffer.length, null)).trim().toLowerCase();
+          } catch {
+            answer = '';
+          }
+          if (['y', 'yes'].includes(answer)) {
+            const removed = require('../lib/run-isolation.js').removeRunWorktree(cleanup.mainCheckout, { runId: cleanup.runId });
+            result.cleanup = { ...cleanup, removed: removed.removed, keptReason: undefined, removeCommand: undefined };
+          }
+        }
       } catch (cause) {
         result.cleanup = { error: cause.message };
       }
@@ -5070,8 +5095,12 @@ function handleDeliver() {
       if (approved.length) console.log(`- Approved: ${approved.join(', ')} by ${by}`);
       if (receipt) console.log(`- Receipt: ${receipt.path} (digest ${receipt.receipt.digest.slice(0, 12)}); paste ${receipt.markdownPath} into the PR/MR body`);
       if (receipt?.missing.length) console.log(`! Missing AC evidence (❌ in the receipt): ${receipt.missing.join(', ')}`);
-      if (result.cleanup?.removed) console.log(`- Stage 9: worktree removed, evidence copied to ${result.cleanup.mainCheckout}; branch ${result.cleanup.branch} kept until merged. Continue in ${result.cleanup.mainCheckout}.`);
-      else if (result.cleanup?.keptReason) console.log(`! Stage 9: worktree kept (${result.cleanup.keptReason}); evidence copied to ${result.cleanup.mainCheckout}.`);
+      const copied = result.cleanup?.sync?.skipped === 'main-newer'
+        ? `run ${runId} NOT copied: ${result.cleanup.mainCheckout} has a newer run with that id`
+        : `run ${runId} copied to ${result.cleanup?.mainCheckout}`;
+      if (result.cleanup?.removed) console.log(`- Stage 9: ${copied}; worktree removed; branch ${result.cleanup.branch} kept until merged. Continue in ${result.cleanup.mainCheckout}.`);
+      else if (result.cleanup?.removeCommand) console.log(`- Stage 9: ${copied}; worktree kept at ${result.cleanup.worktree}. Remove it when done: ${result.cleanup.removeCommand}`);
+      else if (result.cleanup?.keptReason) console.log(`! Stage 9: ${copied}; worktree kept (${result.cleanup.keptReason}).`);
       else if (result.cleanup?.error) console.log(`! Stage 9 cleanup failed: ${result.cleanup.error}`);
     }
   } catch (err) {
