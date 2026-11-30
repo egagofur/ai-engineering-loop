@@ -158,3 +158,29 @@ test('a Goal with designRef puts design drift counts in receipt.impact.design', 
   const { receipt } = deliveredRun({ design: true });
   assert.deepStrictEqual(receipt.impact.design, { path: 'docs/list.md', docChanged: false, unplanned: 0, untouched: 1 });
 });
+
+// The review gate reads the AC column with acIdOf (tolerant of markdown), so
+// the receipt must too: "**AC-1**" passed review but showed ❌ in the receipt.
+test('receipt finds claimed-vs-reality rows whose AC cell has markdown around the id', () => {
+  const { criterionEntry } = require('../lib/receipt.js');
+  const { parseClaimedVsReality } = require('../lib/claimed-vs-reality.js');
+  const md = [
+    '| AC | Claimed | Reality from command log | Layer |',
+    '|---|---|---|---|',
+    '| **AC-1** | a | node --test exit 0 | L2 |',
+    '| AC-2 | b | tsc exit 0 | L1 |',
+    '| `AC-3` | c | lint exit 0 | L1 |',
+    '| AC-4: batch delete | d | node --test exit 0 | L2 |',
+    '| AC-10 | e | node --test exit 0 | L2 |'
+  ].join('\n');
+  const claims = parseClaimedVsReality(md).rows;
+  const commands = [{ type: 'command', command: 'npm test', exitCode: 0, passed: true }];
+  for (const id of ['AC-1', 'AC-2', 'AC-3', 'AC-4', 'AC-10']) {
+    const entry = criterionEntry({ id, statement: 's', evidenceRequired: 'e' }, { commands, claims, links: {} });
+    assert.deepStrictEqual(entry.missing || [], [], `${id} should match its row`);
+  }
+  const absent = criterionEntry({ id: 'AC-5', statement: 's', evidenceRequired: 'e' }, { commands, claims, links: {} });
+  assert.ok((absent.missing || []).includes('no claimed-vs-reality row with a Reality cell'), 'AC-5 has no row');
+  const one = criterionEntry({ id: 'AC-1', statement: 's', evidenceRequired: 'e' }, { commands, claims: parseClaimedVsReality('| AC-10 | x | ok | L2 |').rows, links: {} });
+  assert.ok((one.missing || []).length, 'AC-10 row must not satisfy AC-1');
+});

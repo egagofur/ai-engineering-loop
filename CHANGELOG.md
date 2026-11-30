@@ -4,6 +4,8 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 ## Unreleased
 
+- **Fixed:** the PR/MR receipt marked an AC ❌ "no claimed-vs-reality row with a Reality cell" when the AC cell in `claimed-vs-reality.md` had markdown around the id (`**AC-1**`, `` `AC-1` ``, `AC-1: …`), although the review gate accepted the same row. The receipt now reads the AC id the same way the review gate does.
+
 ## 3.3.0 - 2026-11-30
 
 AEL Studio becomes a local workspace: GitLab tasks, run log, specbook, planner, reports, timeline and diagrams, in a new light design (#185-#191).
