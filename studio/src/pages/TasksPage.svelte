@@ -3,6 +3,7 @@
   // only asks for a preview of the move; nothing reaches GitLab until the
   // owner confirms what will be sent.
   import { onMount } from 'svelte';
+  import { css } from '../css.js';
   import Icon from '../components/Icon.svelte';
   import PageHead from '../components/PageHead.svelte';
   import Seg from '../components/Seg.svelte';
@@ -137,11 +138,11 @@
     <div class="kanban" role="list" aria-label="Board" aria-describedby="kanban-help">
       {#each board as column (column.key || column.name)}
         {@const target = dragging ? moveTarget(dragging, column) : null}
-        <section class="kanban__col" class:is-empty={!column.items.length} class:is-over={over === column.key && column.droppable} class:is-locked={dragging && !target && !column.items.includes(dragging)} role="listitem" aria-label={`${column.name}, ${column.items.length} cards`}
+        <section class="kanban__col" class:is-empty={!column.items.length} class:is-over={over === column.key && column.droppable} class:is-locked={dragging && !target && !column.items.includes(dragging)} role="listitem" aria-label={`${column.title || column.name}, ${column.items.length} cards`}
           ondragover={(event) => { if (column.droppable && target) { event.preventDefault(); over = column.key; } }}
           ondragleave={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) over = null; }}
           ondrop={(event) => drop(event, column)}>
-          <header class="kanban__head"><b>{column.name}</b><span class="kanban__count">{column.items.length}</span></header>
+          <header class="kanban__head"><b>{#if column.color}<i class="kanban__dot" aria-hidden="true" use:css={{ background: column.color }}></i>{/if}{column.title || column.name}</b><span class="kanban__count">{column.items.length}</span></header>
           <div class="kanban__list">
             {#each column.items as card (card.key)}
               <button type="button" class="kcard" class:is-dragging={dragging && dragging.key === card.key} draggable="true"

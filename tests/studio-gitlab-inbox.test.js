@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { createGitlab, parseRemote, columnOf } = require('../lib/studio/gitlab.js');
+const { createGitlab, parseRemote, columnOf, laneOf, workflowScope } = require('../lib/studio/gitlab.js');
 const { createInbox, inboxFile } = require('../lib/studio/inbox.js');
 
 function fakeGlab(routes) {
@@ -218,4 +218,41 @@ test('W-14: board columns come from the project boards, else from the nearest pa
   const fake = fakeGlab({ 'GET projects/team%2Fapp%2Fapi/boards': [], 'GET groups/team%2Fapp/boards': [], 'GET groups/team/boards': lists('Backlog', 'Ready to Test') });
   assert.deepEqual(await createGitlab({ exec: fake.exec }).boardColumns('gl.test', 'team/app/api'), ['Backlog', 'Ready to Test']);
   assert.deepEqual(fake.calls.map((call) => call.args[call.args.length - 1]), ['projects/team%2Fapp%2Fapi/boards', 'groups/team%2Fapp/boards', 'groups/team/boards']);
+});
+
+test('a card lands in a real column: board list, workflow label, known step, else its state', () => {
+  const columns = ['Todo', 'Doing', 'Ready to Review'];
+  assert.equal(columnOf({ labels: ['Ready to review'] }, columns), 'Ready to Review', 'labels match board lists without caring about case');
+  const colors = { 'Ready to review': '#428bca', 'Ready to Test': '#69d100', 'workflow::QA': '#ff0000' };
+  assert.deepEqual(laneOf({ labels: ['Bug', 'Ready to review'] }, { columns, colors }), { name: 'Ready to Review', source: 'board', color: '#428bca' });
+  assert.deepEqual(laneOf({ labels: ['Bug', 'workflow::QA'] }, { columns: [], scope: 'workflow', colors }), { name: 'workflow::QA', source: 'scoped', color: '#ff0000' });
+  assert.deepEqual(laneOf({ labels: ['bug', 'Ready to Test'] }, { columns: ['In Progress'], colors }), { name: 'Ready to Test', source: 'label', color: '#69d100' }, 'a common workflow step the board lacks');
+  assert.deepEqual(laneOf({ labels: ['Waiting on vendor'] }, { known: new Set(['waitingonvendor']) }).source, 'label', 'a list on another project board counts as a step');
+  assert.deepEqual(laneOf({ labels: ['Bug'] }, { columns }), { name: 'Open', source: 'state', color: null }, 'a type label is not a column');
+  assert.deepEqual(laneOf({ labels: [], state: 'closed' }, {}).name, 'Closed');
+  assert.equal(workflowScope([{ labels: ['priority::high', 'status::doing'] }, { labels: ['priority::low'] }]), 'status', 'a well-known workflow scope wins');
+  assert.equal(workflowScope([{ labels: ['team::a'] }, { labels: ['team::b'] }]), 'team', 'else the scope most cards share');
+  assert.equal(workflowScope([{ labels: ['team::a'] }, { labels: ['bug'] }]), null, 'one card is not a pattern');
+});
+
+test('the inbox snapshot gives each card a lane with its label colour, using every board it knows', async () => {
+  const issues = { list: [{ iid: 1, title: 'Case', labels: ['doing'] }, { iid: 2, title: 'Elsewhere', labels: ['Bug', 'Ready to Test'] }, { iid: 3, title: 'Plain', labels: ['Bug'] }] };
+  // Board lists and colours come from glab, read with the board cache.
+  const dir = home();
+  let colorCalls = 0;
+  const box = createInbox({
+    home: dir,
+    gitlab: {
+      assignedIssues: async (host, project) => issues.list.map((item) => ({ key: `${project}#${item.iid}`, project, iid: item.iid, title: item.title, labels: item.labels, state: 'opened' })),
+      boardColumns: async () => ['To Do', 'Doing'],
+      labelColors: async () => { colorCalls += 1; return { Doing: '#123456', 'Ready to Test': '#69d100' }; }
+    },
+    projects: () => [{ id: 'p1', name: 'backend', path: '/repo/backend' }],
+    remote: () => ({ host: 'gl.test', project: 'g/r' })
+  });
+  await box.poll();
+  await box.poll();
+  assert.equal(colorCalls, 1, 'label colours are cached with the board lists');
+  const lanes = box.snapshot().cards.sort((a, b) => a.iid - b.iid).map((card) => [card.iid, card.column, card.lane, card.laneSource, card.laneColor]);
+  assert.deepEqual(lanes, [[1, 'Doing', 'Doing', 'board', '#123456'], [2, null, 'Ready to Test', 'label', '#69d100'], [3, null, 'Open', 'state', null]]);
 });

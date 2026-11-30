@@ -207,10 +207,13 @@ export function daySentence(plan) {
   return `${parts.join(', ')}.`;
 }
 
-// Tasks board: GitLab cards as columns. A project's configured board columns
-// come first and stay even when empty, so a card can be dropped there; cards
-// without a column land in "No column", which is not a drop target.
+// Tasks board: GitLab cards as columns. A card shows in its lane (the server
+// picks it: board list, workflow label, else "Open"/"Closed"); its project's
+// board columns stay even when empty, so a card can be dropped there. A state
+// column ("Open") is not a label, so it is not a drop target. Cards from an
+// older server without a lane fall back to "No column".
 export const NO_COLUMN = 'No column';
+const laneName = (card) => card.lane || card.column || null;
 
 export function taskFilter(cards, { project = 'all', label = 'all', worked: state = 'all', query = '' } = {}) {
   const words = String(query).trim().toLowerCase().split(/\s+/).filter(Boolean);
@@ -229,20 +232,30 @@ export function taskFilter(cards, { project = 'all', label = 'all', worked: stat
 // Columns from different projects with the same meaning ("To Do", "Todo",
 // "todo") are one column; they are ordered the way work moves.
 export const columnKey = (name) => String(name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-const FLOW = ['backlog', 'todo', 'open', 'ready', 'doing', 'inprogress', 'wip', 'mergerequest', 'codereview', 'review', 'readytoreview', 'inreview', 'readytotest', 'testing', 'inqa', 'qa', 'qafailed', 'passedqa', 'donedevelopment', 'done', 'closed'];
+const FLOW = ['backlog', 'todo', 'open', 'ready', 'doing', 'inprogress', 'wip', 'mergerequest', 'codereview', 'review', 'readytoreview', 'inreview', 'readytotest', 'testing', 'ontest', 'inqa', 'qa', 'qafailed', 'passedqa', 'donedev', 'donedevelopment', 'readytoteststaging', 'stagingtest', 'passedstaging', 'readytodeploy', 'done', 'closed'];
+
+// "workflow::Doing" reads as "Doing" in a column header.
+const label = (name) => String(name).split('::').pop().trim() || String(name);
 
 export function taskBoard(cards, { keepEmpty = true } = {}) {
   const names = new Map();
   const add = (name) => { const key = columnKey(name); if (key && !names.has(key)) names.set(key, name); };
-  for (const card of cards) add(card.column);
+  const colors = new Map();
+  const stateKeys = new Set();
+  for (const card of cards) {
+    add(laneName(card));
+    const key = columnKey(laneName(card));
+    if (card.laneColor && !colors.has(key)) colors.set(key, card.laneColor);
+    if (card.laneSource === 'state') stateKeys.add(key);
+  }
   for (const card of cards) for (const name of card.columns || []) add(name);
   const rank = (key, index) => (FLOW.includes(key) ? FLOW.indexOf(key) : FLOW.length + index);
   const columns = [...names.entries()]
-    .map(([key, name], index) => ({ key, name, order: rank(key, index), droppable: true, items: cards.filter((card) => columnKey(card.column) === key) }))
+    .map(([key, name], index) => ({ key, name, title: label(name), order: rank(columnKey(label(name)), index), droppable: !stateKeys.has(key), color: colors.get(key) || null, items: cards.filter((card) => columnKey(laneName(card)) === key) }))
     .sort((a, b) => a.order - b.order)
     .filter((column) => keepEmpty || column.items.length)
     .map(({ order, ...column }) => column);
-  const loose = cards.filter((card) => !card.column);
+  const loose = cards.filter((card) => !laneName(card));
   if (loose.length) columns.push({ key: '', name: NO_COLUMN, droppable: false, items: loose });
   return columns;
 }
@@ -250,8 +263,9 @@ export function taskBoard(cards, { keepEmpty = true } = {}) {
 // The label to send when this card is dropped on a column, or null when the
 // card's own project has no such column.
 export function moveTarget(card, column) {
+  if (column && typeof column === 'object' && column.droppable === false) return null;
   const key = typeof column === 'string' ? columnKey(column) : column && column.key;
-  if (!card || !key || key === columnKey(card.column)) return null;
+  if (!card || !key || key === columnKey(card.lane || card.column)) return null;
   if (card.columns && card.columns.length) return card.columns.find((name) => columnKey(name) === key) || null;
   return typeof column === 'string' ? column : column.name;
 }

@@ -223,6 +223,21 @@ test('day lanes: a finished Run reads as ended, ends at its delivery time, and n
   assert.match(css, /\.lanes__bar\.is-good\{[^}]*background:var\(--good\)/, 'delivered is green, not the default ink');
 });
 
+test('the tasks board shows lanes the server picked: label columns with colours, state columns not droppable', async () => {
+  const { taskBoard, canMove, NO_COLUMN } = await load('workspace-format.js');
+  const cards = [
+    { key: 'g/a#1', iid: 1, project: 'g/a', labels: ['Doing'], column: 'Doing', columns: ['To Do', 'Doing'], lane: 'Doing', laneSource: 'board', laneColor: '#123456', runs: [] },
+    { key: 'g/b#2', iid: 2, project: 'g/b', labels: ['bug', 'Ready to Test'], column: null, columns: [], lane: 'Ready to Test', laneSource: 'label', laneColor: '#69d100', runs: [] },
+    { key: 'g/b#3', iid: 3, project: 'g/b', labels: ['bug'], column: null, columns: [], lane: 'Open', laneSource: 'state', laneColor: null, runs: [] },
+    { key: 'g/c#4', iid: 4, project: 'g/c', labels: ['workflow::QA'], column: null, columns: [], lane: 'workflow::QA', laneSource: 'scoped', runs: [] }
+  ];
+  const board = taskBoard(cards, { keepEmpty: false });
+  assert.deepEqual(board.map((column) => [column.title, column.items.map((card) => card.iid), column.droppable, column.color]), [['Open', [3], false, null], ['Doing', [1], true, '#123456'], ['Ready to Test', [2], true, '#69d100'], ['QA', [4], true, null]]);
+  assert.ok(!board.some((column) => column.name === NO_COLUMN), 'no card is left without a column');
+  assert.equal(canMove(cards[1], board[0]), false, '"Open" is a state, not a label to add');
+  assert.equal(canMove(cards[2], board.find((column) => column.title === 'QA')), true, 'a scoped column sends its full label');
+});
+
 test('W-14: the tasks board filters cards and keeps configured columns as drop targets', async () => {
   const { taskBoard, taskFilter, canMove, moveTarget, NO_COLUMN } = await load('workspace-format.js');
   const cards = [

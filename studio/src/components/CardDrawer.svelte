@@ -60,7 +60,7 @@
 <Drawer bind:this={drawer} title={card ? card.title : cardKey} sub={card ? `#${card.iid} · ${card.projectName || card.project}` : 'Card'} {onclose}>
   {#if card}
     <div class="hero-strip">
-      <span class="hero-strip__chip"><Icon name="card" size="sm" />{card.column || 'No column'}</span>
+      <span class="hero-strip__chip"><Icon name="card" size="sm" />{(card.lane || card.column || 'Open').split('::').pop()}</span>
       <small>{worked(runs)}</small>
       <span class="hero-strip__time">{runs.length}×</span>
     </div>
