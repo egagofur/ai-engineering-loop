@@ -39,7 +39,7 @@ function fixture() {
   ].join('\n'));
   fs.mkdirSync(path.join(repo, '.ai-engineering-loop'), { recursive: true });
   const run = createRun(repo, { runId: newRunId(new Date('2026-12-01T10:00:00Z')), task: 't', mode: 'ASSISTED', now: new Date('2026-12-01T10:00:00Z') });
-  return { home, repo, run, now: new Date('2026-12-01T11:00:00Z') };
+  return { home, repo, run, project, now: new Date('2026-12-01T11:00:00Z') };
 }
 
 test('sums per model and role inside the Run window, deduping repeated message lines', () => {
@@ -75,9 +75,8 @@ test('no transcripts for the repo means unavailable; unknown host is a usage err
 });
 
 test('DA-04: a later capture adds the tokens spent after the earlier one', () => {
-  const { home, repo, run } = fixture();
-  const slug = path.resolve(repo).replace(/[^a-zA-Z0-9]/g, '-');
-  const file = path.join(home, '.claude', 'projects', slug, 'S1.jsonl');
+  const { home, repo, run, project } = fixture();
+  const file = path.join(project, 'S1.jsonl');
   recordTranscriptUsage(repo, run, { home, now: new Date('2026-12-01T10:30:00Z') });
   const before = readAllUsage(repo).filter((line) => line.role === 'maker' && line.source.host === 'claude').reduce((sum, line) => sum + line.totalTokens, 0);
   fs.appendFileSync(file, `\n${JSON.stringify({ type: 'assistant', timestamp: '2026-12-01T10:40:00.000Z', message: { id: 'm9', model: 'claude-opus-5-5', usage: { input_tokens: 7, output_tokens: 3 } } })}`);

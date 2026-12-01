@@ -56,9 +56,11 @@ test('lean halves the probe rows; step carries the effort hint for its stage', (
 });
 
 test('goal-critic body is identical on Claude Code and Grok, and sync installs it with the reviewers', () => {
-  const body = fs.readFileSync(path.join(ROOT, 'agents/shared/goal-critic.body.md'), 'utf8').trim();
+  // Windows checkouts may turn LF into CRLF; compare normalized text.
+  const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8').replace(/\r\n?/g, '\n');
+  const body = read('agents/shared/goal-critic.body.md').trim();
   for (const rel of ['.claude/agents/goal-critic.md', '.grok/agents/goal-critic.md']) {
-    const text = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+    const text = read(rel);
     assert.match(text, /^---\nname: goal-critic\n/);
     assert.strictEqual(text.split(/\n---\n/).slice(1).join('\n---\n').trim(), body, rel);
   }
