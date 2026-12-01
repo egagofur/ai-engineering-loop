@@ -7,6 +7,7 @@
 | Studio workspace W-10 audit + reports (phase 3) | Engineer Bot | Done | egagofur/ai-engineering-loop#187 merged | Claude | 65e47bf |
 | Studio workspace W-11 timeline (phase 4) | Engineer Bot | Done | egagofur/ai-engineering-loop#188 merged | Claude | ff8d41b |
 | Studio workspace W-12 diagrams (phase 5) | Engineer Bot | Done | egagofur/ai-engineering-loop#189 (DA: 5 found, 5 fixed; Judge PASS) | Claude | fe237e5 |
+| Judge check with TypeSafe Jev J-01..J-08 | — | Todo | — | — | — |
 | Skill telemetry S-01..S-03 (auto token usage from transcripts) | — | Todo | — | — | — |
 | Skill ablation S-04..S-06 (bench `--without-section`, sweep) | — | Todo | — | — | — |
 
