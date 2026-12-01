@@ -6,6 +6,8 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 **Breaking (4.0):**
 
+- The skill loop is now driven by **`ael step`**: one next action per call (`artifact`, `command`, `do`, `ask_human` with buttons, or `done`), computed from Run state. `run --json` and `gate --json` carry the same step as `next`; a failed gate's fix becomes the step. See `ael docs step`.
+- Skill text no longer names frozen commands (`specbook`, `timeline`, `feature-map scaffold`, `debt`, `learn promote`, `measurement`, `driver`, `spike`). They keep working from the CLI and `ael docs`; new work on them is frozen.
 - `sync-hosts` installs only the loop skill, the Devil's Advocate and Judge agents, and `generate-adapter`/`generate-workflow` (52 KB per host, down from 147 KB across 7 skills). `ael-spec`, `task-impact-inquiry`, `project-onboarding`, `ael-code-simplifier`, the backend skill and the design/animation skills are served on demand: `ael skills list|find|show`. `skills find` matches the Run's files, task words and `adapter_type` from data in `adapters/skills-catalog.json`. Upgrading removes the former default skills when unedited; `sync-hosts --pack spec,quality` installs them again. See `ael docs skills-on-demand`.
 
 

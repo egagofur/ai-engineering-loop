@@ -243,6 +243,8 @@ By default, smart context skips high-volume review inputs such as CSS, generated
 
 ## For people who want the controls
 
+Frozen in 4.0 (still work, no longer in the agent skill, no new features): `specbook`, `timeline`, `feature-map`, `debt`, `next`, `driver`, `spike`, `measurement`, `learn promote`, recipe and node authoring, UNATTENDED/overnight.
+
 The friendly workflow sits on top of a complete local CLI. You can inspect recipes, budgets, evidence, nodes, gates, policies, and handoffs whenever you need to.
 
 ### Record evidence by hand

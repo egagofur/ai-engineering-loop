@@ -1,0 +1,124 @@
+'use strict';
+
+// R-02: `ael step` returns one next action per Run state.
+
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { spawnSync, execFileSync } = require('child_process');
+const { computeStep, KINDS } = require('../lib/step.js');
+
+const CLI = path.join(__dirname, '..', 'bin', 'ai-engineering-loop.js');
+const run = (state, extra = {}) => ({ runId: 'R1', state, mode: 'ASSISTED', tier: { current: 'T1' }, ...extra });
+
+test('every state maps to one step of a known kind', () => {
+  const table = [
+    ['STARTED', {}, 'artifact', 'goal'],
+    ['STARTED', { goalDrafted: true, goalRevision: 2 }, 'ask_human', 'goal'],
+    ['GOAL_FROZEN', { impactStatus: 'DRAFT' }, 'ask_human', 'impact'],
+    ['GOAL_FROZEN', { impactStatus: 'CONFIRMED' }, 'do', 'maker'],
+    ['MAKER_COMPLETE', {}, 'command', 'verification'],
+    ['VERIFIED', { claimedVsRealityReady: false }, 'artifact', 'review'],
+    ['VERIFIED', { claimedVsRealityReady: true }, 'do', 'review'],
+    ['REVIEWED', { judgeRequired: true }, 'do', 'judge'],
+    ['REVIEWED', { judgeRequired: false }, 'command', 'judge'],
+    ['JUDGED_PASS', { finalVerification: { required: true, satisfied: false } }, 'command', 'deliver'],
+    ['JUDGED_PASS', { finalVerification: { required: false, satisfied: true } }, 'ask_human', 'deliver'],
+    ['DELIVERED', {}, 'done', 'done'],
+    ['ESCALATED', {}, 'done', 'escalated'],
+    ['CANCELLED', {}, 'done', 'cancelled'],
+    ['REPORTED', {}, 'done', 'done']
+  ];
+  for (const [state, probes, kind, stage] of table) {
+    const result = computeStep(run(state), probes);
+    assert.ok(KINDS.includes(result.kind), state);
+    assert.strictEqual(result.kind, kind, `${state} ${JSON.stringify(probes)}`);
+    assert.strictEqual(result.stage, stage, state);
+    assert.ok(result.text, state);
+  }
+});
+
+test('ask_human appears only for freeze, impact confirm and delivery approval, always with --by and buttons', () => {
+  const asks = [
+    computeStep(run('STARTED'), { goalDrafted: true, goalRevision: 3 }),
+    computeStep(run('GOAL_FROZEN'), { impactStatus: 'DRAFT' }),
+    computeStep(run('JUDGED_PASS'), {})
+  ];
+  for (const ask of asks) {
+    assert.strictEqual(ask.kind, 'ask_human');
+    assert.ok(ask.buttons.length === 2 && ask.question);
+    assert.match(ask.onYes, /--by "<their name>"/);
+    assert.ok(ask.onNo);
+  }
+  assert.match(asks[0].onNo, /--revision 3/);
+  for (const state of ['MAKER_COMPLETE', 'VERIFIED', 'REVIEWED', 'DELIVERED']) {
+    assert.notStrictEqual(computeStep(run(state), { claimedVsRealityReady: true }).kind, 'ask_human', state);
+  }
+});
+
+test('UNATTENDED never asks: impact and delivery are commands, not questions', () => {
+  const unattended = (state) => run(state, { mode: 'UNATTENDED' });
+  assert.notStrictEqual(computeStep(unattended('GOAL_FROZEN'), { impactStatus: 'DRAFT' }).kind, 'ask_human');
+  assert.strictEqual(computeStep(unattended('JUDGED_PASS'), {}).kind, 'command');
+});
+
+test('an unresolved gate failure becomes the step, with the gate fix', () => {
+  const result = computeStep(run('GOAL_FROZEN'), { impactStatus: 'CONFIRMED', lastFailure: { gate: 'maker', rule: 'maker:is-empty', fix: 'Write diff.patch first' } });
+  assert.strictEqual(result.kind, 'do');
+  assert.strictEqual(result.stage, 'maker');
+  assert.strictEqual(result.fix, 'Write diff.patch first');
+  assert.match(result.command, /gate maker --run R1/);
+  assert.strictEqual(computeStep(run('DELIVERED'), { lastFailure: { gate: 'maker', fix: 'x' } }).kind, 'done');
+});
+
+test('T0 skips the Devil\'s Advocate and the related lane', () => {
+  const t0 = (state) => run(state, { tier: { current: 'T0' } });
+  assert.doesNotMatch(computeStep(t0('MAKER_COMPLETE'), {}).command, /--related/);
+  assert.match(computeStep(t0('VERIFIED'), { claimedVsRealityReady: true }).command, /gate review/);
+});
+
+test('CLI: step on a fresh Run asks for the Goal draft; a failed gate makes the fix the step', () => {
+  const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'ael-step-'));
+  execFileSync('git', ['init', '-q'], { cwd: repo });
+  fs.writeFileSync(path.join(repo, 'package.json'), '{"name":"p","scripts":{"test":"node -e 0"}}\n');
+  execFileSync('git', ['-c', 'user.email=a@b.c', '-c', 'user.name=t', 'add', '-A'], { cwd: repo });
+  execFileSync('git', ['-c', 'user.email=a@b.c', '-c', 'user.name=t', 'commit', '-qm', 'init'], { cwd: repo });
+  const home = path.join(repo, '.home');
+  fs.mkdirSync(home);
+  const env = { ...process.env, HOME: home, USERPROFILE: home, AEL_HOME: home, AEL_NO_AUTO_UPDATE: '1', AEL_NO_SETUP_HINT: '1' };
+  const cli = (...args) => spawnSync(process.execPath, [CLI, ...args], { cwd: repo, env, encoding: 'utf8' });
+  const none = cli('step', '--json');
+  assert.notStrictEqual(none.status, 0);
+  assert.strictEqual(JSON.parse(none.stdout).code, 'NO_RUN');
+  assert.strictEqual(cli('init').status, 0);
+  assert.strictEqual(cli('run', '--json', 'Add CSV export').status, 0);
+  const first = JSON.parse(cli('step', '--json').stdout);
+  assert.strictEqual(first.step.kind, 'artifact');
+  assert.match(first.step.command, /goal draft --json --run .* --revision 0/);
+  cli('gate', 'maker', '--run', first.runId, '--json');
+  const failed = JSON.parse(cli('step', '--json').stdout);
+  assert.strictEqual(failed.step.stage, 'maker');
+  assert.ok(failed.step.fix, JSON.stringify(failed.step));
+});
+
+test('run --json and gate --json carry the same next step as `ael step`', () => {
+  const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'ael-step-next-'));
+  execFileSync('git', ['init', '-q'], { cwd: repo });
+  fs.writeFileSync(path.join(repo, 'package.json'), '{"name":"p","scripts":{"test":"node -e 0"}}\n');
+  execFileSync('git', ['-c', 'user.email=a@b.c', '-c', 'user.name=t', 'add', '-A'], { cwd: repo });
+  execFileSync('git', ['-c', 'user.email=a@b.c', '-c', 'user.name=t', 'commit', '-qm', 'init'], { cwd: repo });
+  const home = path.join(repo, '.home');
+  fs.mkdirSync(home);
+  const env = { ...process.env, HOME: home, USERPROFILE: home, AEL_HOME: home, AEL_NO_AUTO_UPDATE: '1', AEL_NO_SETUP_HINT: '1' };
+  const cli = (...args) => spawnSync(process.execPath, [CLI, ...args], { cwd: repo, env, encoding: 'utf8' });
+  assert.strictEqual(cli('init').status, 0);
+  const started = cli('run', '--json', 'Add CSV export');
+  const body = JSON.parse(started.stdout.slice(started.stdout.search(/^\{/m)));
+  assert.strictEqual(body.next.kind, 'artifact');
+  const gate = JSON.parse(cli('gate', 'maker', '--run', body.runId, '--json').stdout);
+  assert.strictEqual(gate.ok, false);
+  assert.strictEqual(gate.next.stage, 'maker');
+  assert.deepStrictEqual(gate.next, JSON.parse(cli('step', '--json').stdout).step);
+});

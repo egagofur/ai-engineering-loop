@@ -288,7 +288,7 @@ test('generate-adapter skill is Claude-safe and shipped adapters stay generic', 
   assert.match(standard, /Judge `PASS`/);
 });
 
-test('Host compact map names four buckets and keeps 8-stage numbers', () => {
+test('README keeps the 8-stage map; the skill drives stages through step', () => {
   const readme = readRepo('README.md');
   assert.match(readme, /Specify \(stages 0-1\)/);
   assert.match(readme, /Make \(stages 2-4\)/);
@@ -302,12 +302,9 @@ test('Host compact map names four buckets and keeps 8-stage numbers', () => {
     '.agents/skills/ael/SKILL.md'
   ]) {
     const text = readRepo(rel);
-    assert.match(text, /Specify \(stages 0-1\)/, rel);
-    assert.match(text, /Make \(stages 2-4\)/, rel);
-    assert.match(text, /Review \(stages 5-7\)/, rel);
-    assert.match(text, /Deliver \(stage 8\)/, rel);
-    assert.match(text, /8-stage/, rel);
-    assert.match(text, /not a second OS/, rel);
+    // R-03 (4.0): the skill drives the stages through `step`; the 8-stage map stays in README.
+    assert.match(text, /then loop: `step --json`, do exactly that step, repeat/, rel);
+    assert.match(text, /`ask_human`: ask its `question` with its `buttons`/, rel);
     assert.match(text, /Do not skip Goal Contract, verification, Devil's Advocate, or Judge/, rel);
   }
 });
