@@ -72,11 +72,11 @@ test('no-subagent hosts fall back to disclosed CONTEXT_ISOLATION_ONLY instead of
   }
 });
 
-test('sync-hosts installs the ael-spec skill by default on every host folder and prunes the old ael-spec-* skills', () => {
+test('sync-hosts --pack spec installs the ael-spec skill on every host folder and prunes the old ael-spec-* skills', () => {
   const home = tmpHome();
   for (const dir of ['.claude', '.grok', '.cursor']) fs.mkdirSync(path.join(home, dir));
-  const results = applyHostSync({ packageRoot: ROOT, home });
-  assert.deepStrictEqual(results.packs, ['core', 'quality', 'spec']);
+  const results = applyHostSync({ packageRoot: ROOT, home, packs: 'spec' });
+  assert.deepStrictEqual(results.packs, ['core', 'spec']);
   assert.ok(!fs.existsSync(path.join(home, '.claude/skills/ael-spec-review')));
   for (const host of HOSTS.filter((item) => ['claude', 'grok', 'cursor'].includes(item.id))) {
     for (const [skill, files] of Object.entries(SPEC_SKILL_FILES)) {
@@ -93,7 +93,7 @@ test('an unedited old ael-spec-review skill from an earlier sync is pruned; an e
   const { userStatePath } = require('../lib/user-state.js');
   const home = tmpHome();
   fs.mkdirSync(path.join(home, '.claude'));
-  applyHostSync({ packageRoot: ROOT, home });
+  applyHostSync({ packageRoot: ROOT, home, packs: 'spec' });
   const old = path.join(home, '.claude/skills/ael-spec-review/SKILL.md');
   const edited = path.join(home, '.claude/skills/ael-spec-drift/SKILL.md');
   const digest = crypto.createHash('sha256').update('old skill\n').digest('hex');
@@ -105,7 +105,7 @@ test('an unedited old ael-spec-review skill from an earlier sync is pruned; an e
   }
   fs.writeFileSync(userStatePath('host-manifest.json', home), JSON.stringify(manifest));
   fs.writeFileSync(edited, 'my edits\n');
-  applyHostSync({ packageRoot: ROOT, home });
+  applyHostSync({ packageRoot: ROOT, home, packs: 'spec' });
   assert.ok(!fs.existsSync(old), 'unedited old skill pruned');
   assert.ok(fs.existsSync(edited), 'edited old skill kept');
   assert.ok(fs.existsSync(path.join(home, '.claude/skills/ael-spec/SKILL.md')));

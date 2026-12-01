@@ -148,16 +148,15 @@ There is no `postinstall` hook: npm 7+ hides its output, pnpm 10 and Bun block i
 
 Agents you install later are noticed by `status` and the background `update auto` (stat only, cheap). With `auto` (the answer `setup` suggests when it asks; just press Enter), a global install enables and syncs them on its own; with `manual` (the default for `setup --yes` and any non-interactive run) you get one short notice per new agent, at most once a day. Nothing is written or shown in CI, in `--json` output, or with `AEL_NO_AUTO_UPDATE=1`.
 
-`sync-hosts` installs the **core** pack by default: the `ael` skill, Devil's Advocate and Judge agents, and the small helper skills the loop itself uses. Optional packs stay out of every session's skill index until you ask for them:
+`sync-hosts` installs only the **core** pack: the `ael` skill, the Devil's Advocate and Judge agents, and the two generators (`generate-adapter`, `generate-workflow`). Every other skill AEL ships (design and animation, Swift, backend, `ael-spec`, `task-impact-inquiry`, onboarding, the code simplifier) stays out of every session's skill index. The agent loads one when the work needs it: AEL matches the files a Run touches, the task words and your adapter, and the agent runs `skills show <name>` ([Skills on demand](core/skills-on-demand.md)). You can still install packs as host skills:
 
 ```bash
-npx ai-engineering-loop sync-hosts --pack backend         # framework-agnostic backend best practices
-npx ai-engineering-loop sync-hosts --pack backend,design  # plus Emil Kowalski's MIT-licensed design/animation skills
-# ael-spec (design docs from the EGM fork, docs spec-pack) and ael-code-simplifier are installed by default
+npx ai-engineering-loop sync-hosts --pack design          # Emil Kowalski's MIT-licensed design/animation skills
+npx ai-engineering-loop sync-hosts --pack spec,quality    # ael-spec (keeps /ael-spec), task-impact-inquiry, onboarding, simplifier
 npx ai-engineering-loop sync-hosts --pack core --prune    # drop unmodified optional-pack files again
 ```
 
-The choice is saved in `~/.ai-engineering-loop/config.json` and reused by later syncs. Existing installs keep any optional pack that is already on disk. Host files you edited by hand are backed up to `<file>.ael-backup` before they are overwritten, and `--help` or an unknown flag never writes anything.
+The choice is saved in `~/.ai-engineering-loop/config.json` and reused by later syncs. Upgrading to 4.0 removes the former default skills (`quality`, `spec`) when AEL wrote them and you did not edit them; other packs already on disk are kept. Host files you edited by hand are backed up to `<file>.ael-backup` before they are overwritten, and `--help` or an unknown flag never writes anything.
 
 Runs do not touch your home directory: `run` no longer syncs hosts. `status` (and `status --json`) reports when host skills are behind the package so you can sync and start a new session.
 

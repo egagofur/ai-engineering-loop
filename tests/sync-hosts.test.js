@@ -30,7 +30,7 @@ test('planHostSync skips everything when no host roots exist', () => {
 test('sync upserts Claude AEL files but does not invent DOT skills', () => {
   const home = tmpHome();
   fs.mkdirSync(path.join(home, '.claude'));
-  const results = applyHostSync({ packageRoot: ROOT, home, packs: ['backend', 'design'] });
+  const results = applyHostSync({ packageRoot: ROOT, home, packs: ['backend', 'design', 'quality'] });
   const claude = results.filter((item) => item.id === 'claude');
   assert.ok(claude.every((item) => item.action === 'copy' || item.reason === 'pack-not-selected'));
   assert.ok(fs.existsSync(path.join(home, '.claude/skills/ael/SKILL.md')));
@@ -44,12 +44,12 @@ test('sync upserts Claude AEL files but does not invent DOT skills', () => {
   assert.ok(!fs.existsSync(path.join(home, '.claude/settings.local.json')));
 });
 
-test('sync upserts task-impact-inquiry onto Claude, Grok, and Gemini', () => {
+test('sync upserts task-impact-inquiry onto Claude, Grok, and Gemini with the quality pack', () => {
   const home = tmpHome();
   fs.mkdirSync(path.join(home, '.claude'));
   fs.mkdirSync(path.join(home, '.grok'));
   fs.mkdirSync(path.join(home, '.gemini/antigravity'), { recursive: true });
-  applyHostSync({ packageRoot: ROOT, home });
+  applyHostSync({ packageRoot: ROOT, home, packs: 'quality' });
   const claude = fs.readFileSync(path.join(home, '.claude/skills/task-impact-inquiry/SKILL.md'), 'utf8');
   const grok = fs.readFileSync(path.join(home, '.agents/skills/task-impact-inquiry/SKILL.md'), 'utf8');
   const gemini = fs.readFileSync(path.join(home, '.gemini/config/skills/task-impact-inquiry/SKILL.md'), 'utf8');
@@ -64,7 +64,7 @@ test('task-impact-inquiry is adapter-neutral: same copy for every host, EN + ID 
   const home = tmpHome();
   fs.mkdirSync(path.join(home, '.claude'));
   fs.mkdirSync(path.join(home, '.grok'));
-  applyHostSync({ packageRoot: ROOT, home });
+  applyHostSync({ packageRoot: ROOT, home, packs: 'quality' });
   const src = fs.readFileSync(path.join(ROOT, 'adapters/quality/skills/task-impact-inquiry/SKILL.md'), 'utf8').replace(/\r\n?/g, '\n');
   for (const rel of ['.claude/skills/task-impact-inquiry/SKILL.md', '.agents/skills/task-impact-inquiry/SKILL.md']) {
     assert.strictEqual(fs.readFileSync(path.join(home, rel), 'utf8').replace(/\r\n?/g, '\n'), src, rel);
@@ -435,28 +435,31 @@ test('sync backs up user-edited or untracked host files and not files it wrote i
   assert.match(fs.readFileSync(`${dest}.ael-backup`, 'utf8'), /local tweak/);
 });
 
-// Issue #31: optional packs.
-test('default sync installs core, quality and spec; backend and design are opt-in, saved, and prunable', () => {
+// Issue #31: optional packs. R-09 (4.0): only core installs by default; the
+// rest are served by `ael skills` and can still be installed with --pack.
+test('default sync installs only core; quality, spec, backend and design are opt-in, saved, and prunable', () => {
   const home = tmpHome();
   fs.mkdirSync(path.join(home, '.claude'));
   const results = applyHostSync({ packageRoot: ROOT, home });
-  assert.deepStrictEqual(results.packs, ['core', 'quality', 'spec']);
+  assert.deepStrictEqual(results.packs, ['core']);
   assert.ok(fs.existsSync(path.join(home, '.claude/skills/ael/SKILL.md')));
-  assert.ok(fs.existsSync(path.join(home, '.claude/skills/ael-spec/SKILL.md')));
-  assert.ok(fs.existsSync(path.join(home, '.claude/skills/ael-code-simplifier/SKILL.md')));
-  assert.ok(!fs.existsSync(path.join(home, '.claude/skills/emil-design-eng')));
-  assert.ok(!fs.existsSync(path.join(home, '.claude/skills/backend-development')));
+  assert.ok(fs.existsSync(path.join(home, '.claude/skills/generate-adapter/SKILL.md')));
+  assert.ok(fs.existsSync(path.join(home, '.claude/skills/generate-workflow/SKILL.md')));
+  for (const skill of ['ael-spec', 'ael-code-simplifier', 'task-impact-inquiry', 'project-onboarding', 'emil-design-eng', 'backend-development']) {
+    assert.ok(!fs.existsSync(path.join(home, '.claude/skills', skill)), skill);
+  }
   const skippedPacks = new Set(results.filter((item) => item.reason === 'pack-not-selected').map((item) => item.pack));
-  assert.deepStrictEqual([...skippedPacks].sort(), ['backend', 'design']);
+  assert.deepStrictEqual([...skippedPacks].sort(), ['backend', 'design', 'quality', 'spec']);
 
   applyHostSync({ packageRoot: ROOT, home, packs: 'design' });
   assert.ok(fs.existsSync(path.join(home, '.claude/skills/emil-design-eng/SKILL.md')));
   const config = JSON.parse(fs.readFileSync(path.join(home, '.ai-engineering-loop/config.json'), 'utf8'));
-  assert.deepStrictEqual(config.hostPacks, ['core', 'design', 'quality', 'spec']);
+  assert.deepStrictEqual(config.hostPacks, ['core', 'design']);
+  assert.strictEqual(config.hostPacksVersion, 4);
   // Saved selection is reused without arguments.
-  assert.deepStrictEqual(planHostSync({ packageRoot: ROOT, home }).packs, ['core', 'design', 'quality', 'spec']);
+  assert.deepStrictEqual(planHostSync({ packageRoot: ROOT, home }).packs, ['core', 'design']);
 
-  // Without --prune, deselecting never deletes.
+  // Without --prune, deselecting an opt-in pack never deletes.
   applyHostSync({ packageRoot: ROOT, home, packs: 'core' });
   assert.ok(fs.existsSync(path.join(home, '.claude/skills/emil-design-eng/SKILL.md')));
 
@@ -470,13 +473,39 @@ test('default sync installs core, quality and spec; backend and design are opt-i
   assert.ok(fs.existsSync(path.join(home, '.claude/skills/ael/SKILL.md')));
 });
 
-test('legacy installs keep updating an optional pack that is already on disk', () => {
+test('4.0 upgrade removes unedited former-default skills and keeps edited ones, even from a saved selection', () => {
+  const home = tmpHome();
+  fs.mkdirSync(path.join(home, '.claude'));
+  // A 3.x install: quality and spec were defaults and got saved with --pack design.
+  applyHostSync({ packageRoot: ROOT, home, packs: ['quality', 'spec', 'design'] });
+  assert.ok(fs.existsSync(path.join(home, '.claude/skills/ael-spec/SKILL.md')));
+  const configPath = path.join(home, '.ai-engineering-loop/config.json');
+  fs.writeFileSync(configPath, JSON.stringify({ hostPacks: ['core', 'design', 'quality', 'spec'] }));
+  const edited = path.join(home, '.claude/skills/ael-code-simplifier/SKILL.md');
+  fs.appendFileSync(edited, '\nmy rule\n');
+  const results = applyHostSync({ packageRoot: ROOT, home });
+  assert.deepStrictEqual(results.packs, ['core', 'design']);
+  assert.ok(!fs.existsSync(path.join(home, '.claude/skills/ael-spec')), 'unedited former-default skill removed');
+  assert.ok(!fs.existsSync(path.join(home, '.claude/skills/task-impact-inquiry')), 'unedited former-core skill removed');
+  assert.ok(fs.existsSync(edited), 'edited copy kept');
+  assert.strictEqual(results.find((item) => item.dest === edited).reason, 'modified');
+  assert.ok(fs.existsSync(path.join(home, '.claude/skills/emil-design-eng/SKILL.md')), 'opt-in pack kept');
+  // Asking for a former default by name still installs it, and a 4.0 save keeps it.
+  applyHostSync({ packageRoot: ROOT, home, packs: ['design', 'spec'] });
+  assert.ok(fs.existsSync(path.join(home, '.claude/skills/ael-spec/SKILL.md')));
+  assert.strictEqual(JSON.parse(fs.readFileSync(configPath, 'utf8')).hostPacksVersion, 4);
+  const again = applyHostSync({ packageRoot: ROOT, home });
+  assert.deepStrictEqual(again.packs, ['core', 'design', 'spec']);
+  assert.ok(fs.existsSync(path.join(home, '.claude/skills/ael-spec/SKILL.md')), 'chosen spec survives the next sync');
+});
+
+test('legacy installs keep updating an opt-in pack that is already on disk', () => {
   const home = tmpHome();
   const legacy = path.join(home, '.claude/skills/backend-development/SKILL.md');
   fs.mkdirSync(path.dirname(legacy), { recursive: true });
   fs.writeFileSync(legacy, 'old backend skill\n');
   const plan = planHostSync({ packageRoot: ROOT, home });
-  assert.deepStrictEqual(plan.packs, ['core', 'backend', 'quality', 'spec']);
+  assert.deepStrictEqual(plan.packs, ['core', 'backend']);
   assert.strictEqual(plan.packSource, 'detected');
   assert.strictEqual(plan.find((item) => item.dest === legacy).action, 'copy');
 });

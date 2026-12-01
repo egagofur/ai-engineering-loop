@@ -4,6 +4,16 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 ## Unreleased
 
+**Breaking (4.0):**
+
+- `sync-hosts` installs only the loop skill, the Devil's Advocate and Judge agents, and `generate-adapter`/`generate-workflow` (52 KB per host, down from 147 KB across 7 skills). `ael-spec`, `task-impact-inquiry`, `project-onboarding`, `ael-code-simplifier`, the backend skill and the design/animation skills are served on demand: `ael skills list|find|show`. `skills find` matches the Run's files, task words and `adapter_type` from data in `adapters/skills-catalog.json`. Upgrading removes the former default skills when unedited; `sync-hosts --pack spec,quality` installs them again. See `ael docs skills-on-demand`.
+
+
+- Every failed gate now appends one line to `RUN_DIR/gate-failures.jsonl` (gate, rule key, host, model, attempt; no message text). `ael stats` lists the top failure rules overall and per host+model, and bench reports them per scenario.
+- `ael bench` scores **goal depth**: `bench --suite depth` runs three new scenarios (`evals/depth/`) that seed edge cases (permission check, CSV escaping, sibling caller, over-refund, audit log) and report the share the frozen Goal names. Scenarios may declare `hiddenEdgeCases`.
+- `ael bench --host antigravity-cli` runs `agy --print` (experimental).
+- Tests no longer detect agent CLIs installed in node's global bin dir.
+
 ## 3.7.1 - 2026-12-01
 
 The no-comments check stops flagging `//` inside regexes and URLs, and a dismissal that lost its `source` no longer comes back as a duplicate (#204).

@@ -168,7 +168,7 @@ test('Core skill passes Judge a 4-call ledger-only prompt and keeps the loop qua
   assert.match(core, /TRUE_INDEPENDENT_AGENT/);
 });
 
-test('task-impact-inquiry is Claude-safe and ships to Claude, the shared folder, and Antigravity', () => {
+test('task-impact-inquiry is Claude-safe and is served on demand (host copies with --pack quality)', () => {
   const skill = readRepo('adapters/quality/skills/task-impact-inquiry/SKILL.md');
   const { fm } = parseFrontmatter(skill, 'task-impact-inquiry');
   assert.doesNotMatch(fm, /^description:\s*>-?/m);
@@ -185,9 +185,9 @@ test('task-impact-inquiry is Claude-safe and ships to Claude, the shared folder,
   assert.match(skill, /Do not generate an FSD/);
   const grill = readRepo('core/grill-policy.md');
   assert.match(grill, /Business blast radius/);
-  assert.match(grill, /~\/\.claude\/skills\/task-impact-inquiry/);
-  assert.match(grill, /~\/\.agents\/skills\/task-impact-inquiry/);
-  assert.match(grill, /~\/\.gemini\/config\/skills\/task-impact-inquiry/);
+  // 4.0: served on demand; host copies only with --pack quality.
+  assert.match(grill, /skills show task-impact-inquiry/);
+  assert.match(grill, /--pack quality/);
   const readme = readRepo('adapters/dot/README.md');
   assert.match(readme, /task-impact-inquiry/);
   assert.match(readme, /~\/\.claude\/skills\//);

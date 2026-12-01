@@ -1926,6 +1926,8 @@ function handleRun() {
         return { stale: h.stale, staleFiles: h.staleFiles, installedVersion: h.installedVersion, packageVersion: VERSION };
       })(),
       learnings: runLearnings(),
+      // R-09: on-demand skills that fit this task and adapter.
+      skills: require('../lib/skills-catalog.js').suggestSkills(CWD, { task: run.task || '' }),
       ...(() => {
         const hint = require('../lib/run-isolation.js').pruneHint(CWD);
         return hint ? { worktreeHint: hint } : {};
@@ -2359,9 +2361,19 @@ function executeGate(gate, runId) {
     }
   }
   if (gate === 'maker') ensureImpactMap(target.runId);
-  const run = target.workflow
-    ? applyWorkflowGate(CWD, gate, { runId: target.runId }).run
-    : applyGate(CWD, gate, { runId: target.runId });
+  let run;
+  try {
+    run = target.workflow
+      ? applyWorkflowGate(CWD, gate, { runId: target.runId }).run
+      : applyGate(CWD, gate, { runId: target.runId });
+  } catch (err) {
+    try {
+      require('../lib/gate-failures.js').recordGateFailure(CWD, target.runId, { gate, err });
+    } catch {
+      // Logging a failure must never hide the gate's own error.
+    }
+    throw err;
+  }
   if (gate === 'goal') ensureImpactMap(target.runId);
   if (gate === 'verification') recordImpactDrift(target.runId);
   autoLearn(run);
@@ -4885,8 +4897,10 @@ function handleReviewPack() {
     // C-14: open debt on the files this change touches goes into the pack.
     let openDebt = [];
     let touchedFeatures = [];
+    let skills = [];
     try {
       const changed = require('../lib/verification-lanes.js').relatedFiles(CWD, run);
+      skills = require('../lib/skills-catalog.js').suggestSkills(CWD, { paths: changed, task: run.task || '' });
       openDebt = require('../lib/debt.js').openDebtFor(CWD, changed);
       const featureMap = require('../lib/feature-map.js');
       touchedFeatures = featureMap.featuresForFiles(CWD, changed);
@@ -4928,7 +4942,9 @@ function handleReviewPack() {
       features: touchedFeatures.map((entry) => ({ id: entry.id, where: entry.where, driver: entry.driver })),
       reviewInputs: { inputs: reviewInputs.inputs, promptSha256: reviewInputs.promptSha256 },
       fastPath: { eligible: fastPath.eligible, reasons: fastPath.reasons },
-      escalation: { requiredTier: escalation.requiredTier, reasons: escalation.reasons.map((r) => r.code) }
+      escalation: { requiredTier: escalation.requiredTier, reasons: escalation.reasons.map((r) => r.code) },
+      // R-09: review against the skill that fits the changed files (e.g. design, Swift, backend).
+      skills
     };
     if (json) console.log(JSON.stringify(result));
     else {
@@ -5165,6 +5181,7 @@ function handleBench() {
       sandboxHome: process.argv.includes('--sandbox-home'),
       hostArgs: repeatedArg('--host-arg'),
       scenarioIds: repeatedArg('--scenario'),
+      suite: argValue('--suite') || 'compliance',
       without: repeatedArg('--without').flatMap((value) => value.split(',')).map((value) => value.trim()).filter(Boolean),
       repeat: repeatArg == null ? 1 : parsePositiveIntegerArg('--repeat', repeatArg),
       timeoutMs: timeoutArg == null ? undefined : parseBenchTimeoutSeconds(timeoutArg),
@@ -5527,6 +5544,46 @@ function handleLearn() {
 }
 
 // Command: docs (read-only packaged specs)
+// R-09: skills on demand (`skills list|find|show`). Read-only.
+function handleSkills() {
+  const json = process.argv.includes('--json');
+  const sub = process.argv[3] && !process.argv[3].startsWith('--') ? process.argv[3] : 'list';
+  const catalog = require('../lib/skills-catalog.js');
+  try {
+    if (sub === 'list') {
+      const skills = catalog.listSkills();
+      if (json) console.log(JSON.stringify({ ok: true, skills }, null, 2));
+      else for (const skill of skills) console.log(`${skill.name.padEnd(30)} ${skill.pack.padEnd(8)} ${String(skill.description || '').slice(0, 100)}`);
+      return;
+    }
+    if (sub === 'find') {
+      const paths = repeatedArg('--paths').flatMap((value) => String(value).split(',')).map((value) => value.trim()).filter(Boolean);
+      const task = argValue('--task') || '';
+      const adapter = argValue('--adapter') || catalog.projectAdapter(CWD);
+      const limitValue = argValue('--limit');
+      const matches = catalog.findSkills({ paths, task, adapter, limit: limitValue == null ? 3 : parsePositiveIntegerArg('--limit', limitValue) });
+      if (json) console.log(JSON.stringify({ ok: true, adapter, matches }, null, 2));
+      else if (!matches.length) console.log('No skill matches. Work without one, or `skills list` to browse.');
+      else for (const match of matches) console.log(`${match.name} (${match.reasons.join('; ')}): ${match.show}`);
+      return;
+    }
+    if (sub === 'show') {
+      const name = process.argv[4] && !process.argv[4].startsWith('--') ? process.argv[4] : null;
+      if (!name) throw Object.assign(new Error('skills show needs a skill name'), { code: 'INVALID_USAGE', why: 'show prints one skill.', fix: 'ai-engineering-loop skills list' });
+      const shown = catalog.showSkill(name, { file: argValue('--file') || 'SKILL.md', section: argValue('--section') });
+      if (json) console.log(JSON.stringify({ ok: true, ...shown }, null, 2));
+      else {
+        process.stdout.write(`${shown.text}\n`);
+        if (shown.more.length) console.log(`\n(More files: ${shown.more.map((file) => `skills show ${name} --file ${file}`).join(', ')})`);
+      }
+      return;
+    }
+    throw Object.assign(new Error(`Unknown skills subcommand "${sub}"`), { code: 'INVALID_USAGE', why: 'skills has list, find and show.', fix: 'ai-engineering-loop skills find --paths <files> --task "<task>"' });
+  } catch (err) {
+    stageJsonError(err, json, err.code || 'SKILLS_FAILED');
+  }
+}
+
 function handleDocs() {
   const json = process.argv.includes('--json');
   const target = process.argv[3] && !process.argv[3].startsWith('--') ? process.argv[3] : 'list';
@@ -5752,6 +5809,9 @@ Commands:
   docs         Print a packaged spec without needing the package source tree
                list [--json]
                <name> [--section <heading>] [--json]   e.g. docs grill-policy --section "When to grill"
+  skills       Skills AEL ships but does not install, loaded on demand (read-only)
+               list [--json] | find --paths <files> --task "<task>" [--adapter <type>] [--json]
+               show <name> [--file <ref>] [--section <heading>] [--json]
   doctor       Check this machine: Node, git, git identity, agent skill, adapter CLI and login (every problem names its FIX)
                --package   release checks instead: schemas, host assets, package contents, eval catalog (npm run doctor)
                --harness   audit harness debt instead: entry-file size/structure, stale learnings, rule provenance, skill budget
@@ -6059,6 +6119,9 @@ switch (command) {
     break;
   case 'docs':
     handleDocs();
+    break;
+  case 'skills':
+    handleSkills();
     break;
   case 'verify':
     handleVerify();
