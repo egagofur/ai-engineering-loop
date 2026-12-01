@@ -21,7 +21,7 @@ test('docs spec-pack resolves and stays within ~3 KB', () => {
 });
 
 test('README, loop-risky and THIRD_PARTY_NOTICES point at the spec pack', () => {
-  assert.match(read('README.md'), /ael-spec .*docs spec-pack.*installed by default/);
+  assert.match(read('README.md'), /--pack spec.*ael-spec \(keeps \/ael-spec\)/);
   assert.match(read('.agents/skills/ael/references/loop-risky.md'), /docs spec-pack/);
   const notices = read('THIRD_PARTY_NOTICES.md');
   for (const word of ['Apache License 2.0', 'Google LLC', 'egagofur/elephant-goldfish-model', 'vendor/egm/UPSTREAM.json', 'core/spec-pack.md']) {

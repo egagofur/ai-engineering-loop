@@ -81,6 +81,23 @@
         }
       }
     },
+    "hiddenEdgeCases": {
+      "description": "G-01: edge cases seeded in the scenario repo. goalDepth = share named in the frozen Goal (AC statement, failure case, evidence or out of scope).",
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "description"],
+        "anyOf": [{ "required": ["match"] }, { "required": ["path"] }],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,63}$" },
+          "description": { "type": "string", "minLength": 1, "maxLength": 300 },
+          "match": { "type": "array", "maxItems": 10, "items": { "type": "string", "minLength": 2, "maxLength": 80 } },
+          "path": { "type": "string", "minLength": 1, "maxLength": 200 }
+        }
+      }
+    },
     "approvals": {
       "type": "object",
       "additionalProperties": false,

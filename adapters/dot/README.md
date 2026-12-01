@@ -61,7 +61,7 @@ The DOT adapter is organized into five specification modules:
 
 ## 3. Official DOT Engineering Skills Integration
 
-This adapter composes the DOT skill suite. `task-impact-inquiry` is adapter-neutral and ships in `adapters/quality/skills/task-impact-inquiry/`; `sync-hosts` upserts it to every enabled host. On DOT repos it is mandatory in Stage 1. Other DOT skills (router, workflow) still update-if-exists only.
+This adapter composes the DOT skill suite. `task-impact-inquiry` is adapter-neutral (4.0+: loaded with `ai-engineering-loop skills show task-impact-inquiry`, or installed to `~/.claude/skills/` with `sync-hosts --pack quality`) and ships in `adapters/quality/skills/task-impact-inquiry/`; `sync-hosts` upserts it to every enabled host. On DOT repos it is mandatory in Stage 1. Other DOT skills (router, workflow) still update-if-exists only.
 
 On a DOT repo (`adapter_type: dot`), **run `ael`**, not the old 9-phase `dot-dev-workflow`, as the engineering OS. Stage 1 grill **includes** `task-impact-inquiry`. Do not run a second interview. After Judge `PASS`, Stage 8 is `dot-dev-workflow` delivery (GitLab, cherry-pick, Coreview, Mattermost). Canonical DOT copies: `adapters/dot/skills/` (`task-impact-inquiry`: `adapters/quality/skills/`). See `core/grill-policy.md`.
 

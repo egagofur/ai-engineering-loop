@@ -46,23 +46,28 @@ test('using-dot-skills is not adopted anywhere in the package', () => {
   assert.doesNotMatch(read('lib/sync-hosts.js'), /using-dot-skills/);
 });
 
-test('project-onboarding and the quality pack install by default on every host; core alone still works', () => {
+test('project-onboarding and the quality pack install with --pack quality on every host; core alone stays lean (4.0)', () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ael-adopt-'));
   for (const dir of ['.claude', '.grok', '.gemini/antigravity', '.agents']) fs.mkdirSync(path.join(home, dir), { recursive: true });
   applyHostSync({ packageRoot: ROOT, home });
-  // Grok reads ~/.agents/skills (and ~/.claude/skills), so it gets no copy of its own (#48).
   const roots = ['.claude/skills', '.gemini/config/skills', '.agents/skills'];
+  for (const root of roots) {
+    assert.ok(fs.existsSync(path.join(home, root, 'ael/SKILL.md')), root);
+    assert.ok(!fs.existsSync(path.join(home, root, 'project-onboarding')), `${root}: onboarding is on demand by default`);
+  }
+  applyHostSync({ packageRoot: ROOT, home, packs: 'quality' });
+  // Grok reads ~/.agents/skills (and ~/.claude/skills), so it gets no copy of its own (#48).
   assert.ok(!fs.existsSync(path.join(home, '.grok/skills')));
   for (const root of roots) {
     assert.ok(fs.existsSync(path.join(home, root, 'project-onboarding/SKILL.md')), root);
     assert.ok(fs.existsSync(path.join(home, root, 'project-onboarding/references/output.md')), root);
-    for (const skill of QUALITY_SKILLS) assert.ok(fs.existsSync(path.join(home, root, skill, 'SKILL.md')), `${root}/${skill} not installed by default`);
+    for (const skill of QUALITY_SKILLS) assert.ok(fs.existsSync(path.join(home, root, skill, 'SKILL.md')), `${root}/${skill} not installed with --pack quality`);
     assert.ok(!fs.existsSync(path.join(home, root, 'ael-receiving-code-review')), `${root}: merged into loop-judge`);
   }
   // Identical bytes in every folder: no per-host overlay (Grok defaults user-invocable to true).
   const copies = roots.map((root) => fs.readFileSync(path.join(home, root, 'ael-code-simplifier/SKILL.md'), 'utf8'));
   assert.ok(copies.every((c) => c === copies[0]));
-  assert.deepStrictEqual(planHostSync({ packageRoot: ROOT, home }).packs, ['core', 'quality', 'spec']);
+  assert.deepStrictEqual(planHostSync({ packageRoot: ROOT, home }).packs, ['core', 'quality']);
 });
 
 test('merged rules land in their target files without growing SKILL.md', () => {

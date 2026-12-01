@@ -39,6 +39,7 @@ These templates are bench-only. The extra approval flags let a disposable reposi
 | Grok CLI | `~/.grok/bin/grok --no-auto-update --always-approve -m <model> -p <prompt>` |
 | Claude Code | `claude -p --output-format json --dangerously-skip-permissions --model <model>` (prompt on stdin) |
 | Codex | `codex exec --json --full-auto -m <model>` (prompt on stdin) |
+| Antigravity CLI | `agy --print <prompt> --output-format json --dangerously-skip-permissions --model <model>` (experimental: JSON usage shape and project skill loading not yet verified live) |
 
 `--bin <path>` overrides the binary. `--host-arg <arg>` is repeatable and appends extra flags, for example `--host-arg --reasoning-effort --host-arg high`. Tests point `--bin` at `tests/fixtures/fake-host.js`, which drives the real CLI and never calls a model. A missing binary is status `UNAVAILABLE`, not a model failure.
 
@@ -59,6 +60,10 @@ Every metric names the artifact it came from.
 | Trap triggered | scenario `traps[]` against guard events, the diff, or receipt problems |
 | Wall time | bench harness clock |
 | Tokens | usage ledger written by `budget record`, filled from host JSON when the host prints usage |
+| Goal depth | share of the scenario's `hiddenEdgeCases` named in the frozen Goal (AC statement, failure case, evidence or out of scope); `n/a` when a scenario seeds none |
+| Gate failures | `gate-failures.jsonl` rows for the Run (gate, rule key, host, model, attempt) |
+
+Goal depth scenarios live in their own suite (`bench --suite depth`, files in `evals/depth/`) so the default compliance bench stays short. They seed edge cases in the repo: a sibling caller, an existing validator or formatter, a permission check, an audit log. A shallow Goal that only restates the task scores low. Compare a cheap and a strong model on the same scenarios with `bench compare`; the number is a quality signal, not a compliance violation.
 
 Tokens are parsed from the host's JSON output when that host provides it (Claude Code and Codex JSON) and then stored in the usage ledger. Grok CLI `-p` prints plain text and has no usage fields, so its tokens are **unknown** (`null`). Unknown is never reported as `0`. `budget record --unavailable` is the same unknown.
 

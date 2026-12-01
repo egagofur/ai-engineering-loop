@@ -1,0 +1,132 @@
+{
+  "schemaVersion": 1,
+  "description": "R-09: skills AEL ships but does not install by default. Agents load one when needed with `ael skills show <name>`. Triggers are data: file globs the Run touches, words in the task, or the project's adapter_type.",
+  "skills": [
+    {
+      "name": "task-impact-inquiry",
+      "pack": "quality",
+      "src": "adapters/quality/skills/task-impact-inquiry",
+      "files": ["SKILL.md"],
+      "triggers": { "adapters": ["dot"], "keywords": ["impact", "blast radius", "side effect", "sibling data", "approval flow", "queue", "dampak"], "globs": [] }
+    },
+    {
+      "name": "project-onboarding",
+      "pack": "quality",
+      "src": "adapters/project-onboarding",
+      "files": ["SKILL.md", "references/output.md"],
+      "triggers": { "adapters": [], "keywords": ["onboard", "architecture.md", "conventions.md", "learn this repo", "project context"], "globs": [] }
+    },
+    {
+      "name": "ael-code-simplifier",
+      "pack": "quality",
+      "src": "adapters/quality/skills/ael-code-simplifier",
+      "files": ["SKILL.md"],
+      "triggers": { "adapters": [], "keywords": ["simplify", "tidy", "de-slop", "clean up the diff", "rapikan"], "globs": [] }
+    },
+    {
+      "name": "ael-spec",
+      "pack": "spec",
+      "src": "adapters/spec/skills/ael-spec",
+      "files": ["SKILL.md", "references/spec-brainstorm.md", "references/spec-draft.md", "references/design_doc.md", "references/spec-review.md", "references/spec-review-loop.md", "references/spec-resolve.md", "references/spec-drift.md"],
+      "triggers": { "adapters": [], "keywords": ["design doc", "spec", "rfc", "brainstorm", "architecture proposal", "rancangan"], "globs": ["docs/designs/**"] }
+    },
+    {
+      "name": "backend-development",
+      "pack": "backend",
+      "src": ".agents/skills/backend-development",
+      "files": ["SKILL.md", "references/api-design-guidelines.md", "references/query-and-database-best-practices.md", "references/security-checklist.md"],
+      "triggers": { "adapters": [], "keywords": ["endpoint", "api", "query", "database", "migration", "repository layer", "controller", "service layer"], "globs": ["**/controllers/**", "**/routes/**", "**/migrations/**", "**/*.sql", "**/repositories/**", "**/services/**"] }
+    },
+    {
+      "name": "emil-design-eng",
+      "pack": "design",
+      "src": ".agents/skills/emil-design-eng",
+      "files": ["SKILL.md"],
+      "triggers": { "adapters": [], "keywords": ["ui polish", "component", "hover", "popover", "tooltip", "interaction"], "globs": ["**/*.tsx", "**/*.jsx", "**/*.vue", "**/*.svelte", "**/*.css", "**/*.scss"] }
+    },
+    {
+      "name": "animate",
+      "pack": "design",
+      "src": ".agents/skills/animate",
+      "files": ["SKILL.md", "RECIPES.md"],
+      "triggers": { "adapters": [], "keywords": ["animate", "animation", "transition", "easing", "spring", "motion", "keyframes"], "globs": [] }
+    },
+    {
+      "name": "improve-animations",
+      "pack": "design",
+      "src": ".agents/skills/improve-animations",
+      "files": ["SKILL.md", "AUDIT.md", "PLAN-TEMPLATE.md"],
+      "triggers": { "adapters": [], "keywords": ["janky", "improve animation", "animation audit", "feels off"], "globs": [] }
+    },
+    {
+      "name": "review-animations",
+      "pack": "design",
+      "src": ".agents/skills/review-animations",
+      "files": ["SKILL.md", "STANDARDS.md"],
+      "triggers": { "adapters": [], "keywords": ["review animation", "motion review"], "globs": [] }
+    },
+    {
+      "name": "find-animation-opportunities",
+      "pack": "design",
+      "src": ".agents/skills/find-animation-opportunities",
+      "files": ["SKILL.md"],
+      "triggers": { "adapters": [], "keywords": ["where to animate", "animation opportunities"], "globs": [] }
+    },
+    {
+      "name": "animation-vocabulary",
+      "pack": "design",
+      "src": ".agents/skills/animation-vocabulary",
+      "files": ["SKILL.md"],
+      "triggers": { "adapters": [], "keywords": ["animation term", "what is this animation called"], "globs": [] }
+    },
+    {
+      "name": "apple-design",
+      "pack": "design",
+      "src": ".agents/skills/apple-design",
+      "files": ["SKILL.md"],
+      "triggers": { "adapters": [], "keywords": ["apple style", "sheet", "gesture", "momentum", "translucent", "swipe"], "globs": [] }
+    },
+    {
+      "name": "mobile-native",
+      "pack": "design",
+      "src": ".agents/skills/mobile-native",
+      "files": ["SKILL.md"],
+      "triggers": { "adapters": [], "keywords": ["mobile web", "pwa", "safe area", "notch", "100vh", "tap highlight", "touch"], "globs": ["**/manifest.webmanifest"] }
+    },
+    {
+      "name": "animate-expo",
+      "pack": "design",
+      "src": ".agents/skills/animate-expo",
+      "files": ["SKILL.md", "RECIPES.md"],
+      "triggers": { "adapters": [], "keywords": ["expo", "react native", "reanimated", "haptics"], "globs": ["app.json", "**/app.config.*"] }
+    },
+    {
+      "name": "write-swift",
+      "pack": "design",
+      "src": ".agents/skills/write-swift",
+      "files": ["SKILL.md"],
+      "triggers": { "adapters": [], "keywords": ["swift", "swiftui", "ios app", "xcode"], "globs": ["**/*.swift", "**/*.xcodeproj/**"] }
+    },
+    {
+      "name": "ask-sonner",
+      "pack": "design",
+      "src": ".agents/skills/ask-sonner",
+      "files": ["SKILL.md", "API.md"],
+      "triggers": { "adapters": [], "keywords": ["toast", "sonner", "notification popup"], "globs": [] }
+    },
+    {
+      "name": "pick-ui-library",
+      "pack": "design",
+      "src": ".agents/skills/pick-ui-library",
+      "files": ["SKILL.md"],
+      "triggers": { "adapters": [], "keywords": ["which ui library", "component library", "pick a library"], "globs": [] }
+    },
+    {
+      "name": "prototype",
+      "pack": "design",
+      "src": ".agents/skills/prototype",
+      "files": ["SKILL.md", "PICKER.md"],
+      "triggers": { "adapters": [], "keywords": ["prototype", "mockup", "throwaway ui", "variants"], "globs": [] }
+    }
+  ]
+}

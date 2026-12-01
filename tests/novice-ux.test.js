@@ -117,7 +117,7 @@ test('C-53 stage-order errors name the next ready stage; gate judge after a pass
   const { dir, cli } = box();
   assert.strictEqual(cli('init').status, 0);
   lastJson(cli('run', '--json', 'Add export page'));
-  const early = lastJson(cli('deliver', '--json', '--destination', 'pr', '--summary', 'x', '--approve', '--by', 'e'));
+  const early = lastJson(cli('deliver', '--no-follow-ups', 'none in this test', '--json', '--destination', 'pr', '--summary', 'x', '--approve', '--by', 'e'));
   assert.strictEqual(early.code, 'NODE_NOT_READY');
   assert.ok(early.why);
   assert.match(early.fix, /Next ready stage is 'goal'/);

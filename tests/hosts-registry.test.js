@@ -11,6 +11,8 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 
 const ROOT = path.join(__dirname, '..');
+const { nodeOnlyBin } = require('./helpers/node-only-bin.js');
+
 const CLI = path.join(ROOT, 'bin', 'ai-engineering-loop.js');
 const { HOSTS, HOST_IDS, SHARED_SKILLS_DIR, usesSharedSkills } = require('../lib/hosts/registry.js');
 const { detectHosts, findOnPath } = require('../lib/hosts/detect.js');
@@ -47,7 +49,7 @@ function cli(home, args, { pathDirs = [], input } = {}) {
       USERPROFILE: home,
       AEL_HOME: home,
       AEL_NO_AUTO_UPDATE: '1',
-      PATH: [...pathDirs, path.dirname(process.execPath), '/usr/bin', '/bin'].join(path.delimiter)
+      PATH: [...pathDirs, nodeOnlyBin(), '/usr/bin', '/bin'].join(path.delimiter)
     }
   });
 }

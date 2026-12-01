@@ -126,7 +126,7 @@ test('deliver preflight: UNATTENDED fails fast before writing; ASSISTED warns an
   const env = stubEnv();
   const unattendedDir = project({ remote: 'git@github.com:a/b.git', type: 'github' });
   const run = createRun(unattendedDir, { task: 'Night job', mode: 'UNATTENDED' });
-  const failed = cliIn(unattendedDir, env, 'deliver', '--run', run.runId, '--destination', 'pr', '--summary', 'x', '--json');
+  const failed = cliIn(unattendedDir, env, 'deliver', '--no-follow-ups', 'none in this test', '--run', run.runId, '--destination', 'pr', '--summary', 'x', '--json');
   assert.strictEqual(failed.status, 1);
   const out = JSON.parse(failed.stdout);
   assert.strictEqual(out.code, 'ADAPTER_PREFLIGHT_FAILED');
@@ -135,14 +135,14 @@ test('deliver preflight: UNATTENDED fails fast before writing; ASSISTED warns an
 
   const assistedDir = project({ remote: 'git@github.com:a/b.git', type: 'github' });
   const assisted = createRun(assistedDir, { task: 'Day job', mode: 'ASSISTED' });
-  const warned = cliIn(assistedDir, env, 'deliver', '--run', assisted.runId, '--destination', 'pr', '--summary', 'x', '--approve', '--by', 'ega', '--json');
+  const warned = cliIn(assistedDir, env, 'deliver', '--no-follow-ups', 'none in this test', '--run', assisted.runId, '--destination', 'pr', '--summary', 'x', '--approve', '--by', 'ega', '--json');
   assert.match(warned.stderr, /! adapter-auth: gh not logged in/);
   assert.notStrictEqual(JSON.parse(warned.stdout).code, 'ADAPTER_PREFLIGHT_FAILED');
   assert.ok(fs.existsSync(path.join(runsDir(assistedDir), assisted.runId, 'delivery.json')), 'ASSISTED got past the preflight');
 
   const mismatchDir = project({ remote: 'git@github.com:a/b.git', type: 'standard' });
   const mismatch = createRun(mismatchDir, { task: 'Night job', mode: 'UNATTENDED' });
-  const passed = cliIn(mismatchDir, env, 'deliver', '--run', mismatch.runId, '--destination', 'pr', '--summary', 'x', '--json');
+  const passed = cliIn(mismatchDir, env, 'deliver', '--no-follow-ups', 'none in this test', '--run', mismatch.runId, '--destination', 'pr', '--summary', 'x', '--json');
   assert.notStrictEqual(JSON.parse(passed.stdout).code, 'ADAPTER_PREFLIGHT_FAILED', 'a mismatch alone never blocks');
   assert.match(passed.stderr, /! adapter-detected/);
 });

@@ -64,7 +64,7 @@ When the change can touch state, siblings, actors/approvals, or downstream work,
 
 On `adapter_type: dot`, this is mandatory. On other adapters, skip only when the change cannot touch those four (copy, CSS, comment).
 
-Canonical skill (adapter-neutral): `adapters/quality/skills/task-impact-inquiry/SKILL.md`. Host copies via `sync-hosts`: `~/.claude/skills/task-impact-inquiry/`, `~/.agents/skills/task-impact-inquiry/` (Codex, Gemini CLI, Grok, Cursor, Copilot, and other shared-folder hosts), `~/.gemini/config/skills/task-impact-inquiry/` (Antigravity). Load that skill if present. If it is missing, still run this section. Do not claim the skill ran.
+Canonical skill (adapter-neutral): `adapters/quality/skills/task-impact-inquiry/SKILL.md`. Load it with `npx ai-engineering-loop skills show task-impact-inquiry` (4.0+: served on demand; `sync-hosts --pack quality` installs host copies). If it is missing, still run this section. Do not claim the skill ran.
 
 If Stage 1 grill already produced the matrix and the user confirmed it, do not run a second interview.
 

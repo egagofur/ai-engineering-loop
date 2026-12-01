@@ -51,9 +51,9 @@ test('hosts doctor reports spec pack status and review mode without changing ok'
   const selection = { enabled: new Set(['claude', 'kiro']) };
   const before = hostsDoctor({ home, selection, plan: [] });
   for (const row of before.hosts) assert.strictEqual(row.spec.installed, false);
-  assert.match(formatHostsDoctor(before), /install the ael-spec design skill \(installed by default/);
+  assert.match(formatHostsDoctor(before), /served on demand.*sync-hosts --pack spec/);
 
-  applyHostSync({ packageRoot: ROOT, home });
+  applyHostSync({ packageRoot: ROOT, home, packs: 'spec' });
   const after = hostsDoctor({ home, selection, plan: [] });
   const claude = after.hosts.find((row) => row.id === 'claude');
   assert.deepStrictEqual(claude.spec, { installed: true, reviewMode: 'FRESH_SUBAGENT' });

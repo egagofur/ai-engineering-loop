@@ -995,6 +995,12 @@ function statusJson() {
       if (activeRun && !TERMINAL_STATES.has(activeRun.state)) {
         const info = require('../lib/run-abandon.js').staleRunInfo(activeRun);
         result.activeRun = { runId: activeRun.runId, state: activeRun.state, updatedAt: activeRun.updatedAt || null, stale: info.stale, idleDays: info.idleDays };
+        // R-07: working | waiting_on_you | blocked | done, with the one question when waiting.
+        try {
+          result.activeRun.visible = require('../lib/step.js').nextStep(CWD, loadRun(CWD, activeRun.runId)).visible;
+        } catch {
+          result.activeRun.visible = null;
+        }
         if (info.stale) result.activeRun.hint = require('../lib/run-abandon.js').abandonCommand(activeRun.runId);
       }
       const worktreeHint = require('../lib/run-isolation.js').pruneHint(CWD);
@@ -1926,6 +1932,10 @@ function handleRun() {
         return { stale: h.stale, staleFiles: h.staleFiles, installedVersion: h.installedVersion, packageVersion: VERSION };
       })(),
       learnings: runLearnings(),
+      // R-09: on-demand skills that fit this task and adapter.
+      skills: require('../lib/skills-catalog.js').suggestSkills(CWD, { task: run.task || '' }),
+      // R-02: the one next action (same as `ael step`).
+      next: nextStepFor(run.runId),
       ...(() => {
         const hint = require('../lib/run-isolation.js').pruneHint(CWD);
         return hint ? { worktreeHint: hint } : {};
@@ -2153,6 +2163,12 @@ function handleBudget() {
       });
     } else if (action === 'record' && process.argv.includes('--unavailable')) {
       result = recordUsageUnavailable(CWD, { runId, nodeId });
+    } else if (action === 'record' && process.argv.includes('--from-transcript')) {
+      // S-01: sum host-recorded usage for the Run; no source means unavailable.
+      const target = runId ? loadRun(CWD, runId) : getCurrentRun(CWD);
+      if (!target) throw Object.assign(new Error('budget record --from-transcript needs --run <id> or a current Run'), { code: 'INVALID_USAGE' });
+      result = require('../lib/transcript-usage.js').recordTranscriptUsage(CWD, loadRun(CWD, target.runId), { host: argValue('--host') });
+      if (result.status === 'unavailable') result = { ...result, ...recordUsageUnavailable(CWD, { runId: target.runId, nodeId }) };
     } else if (action === 'record') {
       result = recordTokenUsage(CWD, {
         runId,
@@ -2359,10 +2375,44 @@ function executeGate(gate, runId) {
     }
   }
   if (gate === 'maker') ensureImpactMap(target.runId);
-  const run = target.workflow
-    ? applyWorkflowGate(CWD, gate, { runId: target.runId }).run
-    : applyGate(CWD, gate, { runId: target.runId });
+  let run;
+  try {
+    run = target.workflow
+      ? applyWorkflowGate(CWD, gate, { runId: target.runId }).run
+      : applyGate(CWD, gate, { runId: target.runId });
+  } catch (err) {
+    try {
+      require('../lib/gate-failures.js').recordGateFailure(CWD, target.runId, { gate, err });
+    } catch {
+      // Logging a failure must never hide the gate's own error.
+    }
+    throw err;
+  }
   if (gate === 'goal') ensureImpactMap(target.runId);
+  if (gate === 'judge' || gate === 'delivery') {
+    // S-02: best-effort token usage from host transcripts at stage transitions.
+    try {
+      require('../lib/transcript-usage.js').recordTranscriptUsage(CWD, run);
+    } catch {
+      // Usage capture never blocks a gate.
+    }
+  }
+  if (gate === 'delivery') {
+    // R-04: templates are never evidence; delivery clears the leftovers.
+    try {
+      require('../lib/run-dir-hygiene.js').removeLeftoverTemplates(CWD, target.runId);
+    } catch {
+      // Cleanup never fails delivery.
+    }
+  }
+  if (gate === 'maker') {
+    // A-03: a bugfix on files a recent Run delivered is an outcome for that Run.
+    try {
+      require('../lib/auto-outcomes.js').recordFollowUpFixes(CWD, run);
+    } catch {
+      // Outcome tracking never fails a gate.
+    }
+  }
   if (gate === 'verification') recordImpactDrift(target.runId);
   autoLearn(run);
   const runCompleted = run.state === 'DELIVERED' || run.state === 'REPORTED';
@@ -2463,6 +2513,15 @@ function reviewLedgerBinding(run) {
   }
 }
 
+// R-02: the `step` an agent should take next, or null. Never throws.
+function nextStepFor(runId) {
+  try {
+    return require('../lib/step.js').nextStep(CWD, loadRun(CWD, runId)).step;
+  } catch {
+    return null;
+  }
+}
+
 function handleGate() {
   const gate = process.argv[3];
   const runId = argValue('--run');
@@ -2499,7 +2558,12 @@ function handleGate() {
         ...(run.tier ? { tier: run.tier.current } : {}),
         ...(judge ? { judgeRequired: judge.required, judgeReasons: judge.reasons } : {}),
         ...(ledgerBinding ? { ledgerBinding } : {}),
-        guard: guardEvents
+        guard: guardEvents,
+        ...(() => {
+          const stray = require('../lib/run-dir-hygiene.js').strayArtifacts(CWD, run.runId).filter((item) => !item.template);
+          return stray.length ? { runDirWarnings: stray.map((item) => item.warning) } : {};
+        })(),
+        next: nextStepFor(run.runId)
       }));
     } else {
       log.success(`✓ ${gate} gate passed`);
@@ -2507,6 +2571,7 @@ function handleGate() {
       console.log(`- State: ${run.state}, iteration ${run.iteration}`);
       if (run.tier) console.log(`- Tier: ${run.tier.current}`);
       for (const warning of (run.history || []).at(-1)?.cleanStateWarnings || []) console.log(`! Clean state: ${warning}`);
+      for (const item of require('../lib/run-dir-hygiene.js').strayArtifacts(CWD, run.runId).filter((entry) => !entry.template)) console.log(`! Run dir: ${item.warning}`);
       if (guardEvents.warn || guardEvents.block) {
         console.log(`- Guard: ${guardEvents.block} blocked, ${guardEvents.warn} warned (${guardEvents.rules.join(', ')}); see guard-events.json`);
       }
@@ -2531,7 +2596,8 @@ function handleGate() {
         error: err.message,
         ...(err.why ? { why: err.why } : {}),
         ...(err.fix ? { fix: err.fix } : {}),
-        details
+        details,
+        ...(targetRunId ? { next: nextStepFor(targetRunId) } : {})
       }));
     } else {
       log.error(err.message);
@@ -3747,6 +3813,20 @@ function handleGoal() {
     const runId = requiredRunId('goal');
     let result;
     const extra = {};
+    if (action === 'probe') {
+      // G-02: a worksheet of repo-derived questions the Goal draft must answer.
+      const probeLib = require('../lib/goal-probe.js');
+      const run = loadRun(CWD, runId);
+      const draft = loadGoalDraft(CWD, runId);
+      const probe = probeLib.writeProbe(CWD, run, { goal: draft?.contract || null });
+      if (process.argv.includes('--json')) {
+        console.log(JSON.stringify({ ok: true, runId, probe, answerWith: 'probeAnswers: { "P-1": { "kind": "ac", "ac": "AC-2" } | { "kind": "out_of_scope", "reason": "..." } | { "kind": "unknown", "question": "..." } }' }));
+      } else {
+        console.log(`Goal probe for ${runId} (${probe.tier}): ${probe.rows.length} question(s). Answer each in the draft's probeAnswers (ac / out_of_scope / unknown).`);
+        for (const row of probe.rows) console.log(`- ${row.id} [${row.kind}] ${row.question}`);
+      }
+      return;
+    }
     if (action === 'show') {
       result = loadGoalDraft(CWD, runId);
       if (process.argv.includes('--human')) {
@@ -3791,6 +3871,19 @@ function handleGoal() {
           fix: 'Add restatement { problem, doneWhen, failIf, unknowns } to the Goal JSON. State the problem and the outcomes in your own words. Leave the steps out. Then rerun `goal draft`.'
         });
       }
+      // G-03: when `goal probe` ran for this Run, every row needs an answer.
+      const probeLib = require('../lib/goal-probe.js');
+      const probe = probeLib.loadProbe(CWD, runId);
+      const probeProblems = probeLib.probeAnswerProblems(probe, draftGoal);
+      if (probeProblems.length) {
+        throw Object.assign(new Error(`Goal draft leaves ${probeProblems.length} probe question(s) unanswered`), {
+          code: 'PROBE_UNANSWERED',
+          why: 'The probe lists callers, tests, past fixes and nearby rules this change can break; a Goal that skips them freezes a shallow contract.',
+          fix: `Answer each row in probeAnswers ({ kind: "ac", ac: "AC-n" } | { kind: "out_of_scope", reason } | { kind: "unknown", question }); see \`goal probe --run ${runId} --json\`. Then rerun \`goal draft\`.`,
+          details: probeProblems
+        });
+      }
+      if (probe) extra.probeUnknowns = probeLib.unknownQuestions(probe, draftGoal);
       const draftFile = argValue('--file');
       if (draftFile && !path.resolve(CWD, draftFile).startsWith(path.join(CWD, '.ai-engineering-loop') + path.sep)) {
         extra.warning = `Goal draft file ${draftFile} is outside .ai-engineering-loop/, so it will show up in the Maker diff. Keep drafts in .ai-engineering-loop/drafts/.`;
@@ -3925,7 +4018,7 @@ function handleGoal() {
   } catch (error) {
     process.exitCode = 1;
     if (process.argv.includes('--json')) {
-      console.log(JSON.stringify({ ok: false, code: error.code || 'GOAL_FAILED', error: error.message, ...(error.why ? { why: error.why } : {}), ...(error.fix ? { fix: error.fix } : {}) }));
+      console.log(JSON.stringify({ ok: false, code: error.code || 'GOAL_FAILED', error: error.message, ...(error.why ? { why: error.why } : {}), ...(error.fix ? { fix: error.fix } : {}), ...(error.details?.length ? { details: error.details } : {}) }));
       return;
     }
     log.error(`${error.code || 'GOAL_FAILED'}: ${error.message}`);
@@ -4885,8 +4978,10 @@ function handleReviewPack() {
     // C-14: open debt on the files this change touches goes into the pack.
     let openDebt = [];
     let touchedFeatures = [];
+    let skills = [];
     try {
       const changed = require('../lib/verification-lanes.js').relatedFiles(CWD, run);
+      skills = require('../lib/skills-catalog.js').suggestSkills(CWD, { paths: changed, task: run.task || '' });
       openDebt = require('../lib/debt.js').openDebtFor(CWD, changed);
       const featureMap = require('../lib/feature-map.js');
       touchedFeatures = featureMap.featuresForFiles(CWD, changed);
@@ -4928,7 +5023,9 @@ function handleReviewPack() {
       features: touchedFeatures.map((entry) => ({ id: entry.id, where: entry.where, driver: entry.driver })),
       reviewInputs: { inputs: reviewInputs.inputs, promptSha256: reviewInputs.promptSha256 },
       fastPath: { eligible: fastPath.eligible, reasons: fastPath.reasons },
-      escalation: { requiredTier: escalation.requiredTier, reasons: escalation.reasons.map((r) => r.code) }
+      escalation: { requiredTier: escalation.requiredTier, reasons: escalation.reasons.map((r) => r.code) },
+      // R-09: review against the skill that fits the changed files (e.g. design, Swift, backend).
+      skills
     };
     if (json) console.log(JSON.stringify(result));
     else {
@@ -5047,12 +5144,20 @@ function handleDeliver() {
     } catch (err) {
       if (err.code !== 'RECEIPT_INPUT_MISSING') throw err;
     }
+    // A-02: follow-ups from flags; RUN_DIR/follow-ups.json also counts.
+    const followUpItems = repeatedArg('--follow-up').map((text) => {
+      const [title, ...rest] = String(text).split(':');
+      return { title: title.trim(), evidence: rest.join(':').trim() };
+    });
+    const noFollowUps = argValue('--no-follow-ups');
+    const followUps = followUpItems.length ? { items: followUpItems } : (noFollowUps ? { items: [], reason: noFollowUps } : null);
     delivery = {
       ...(delivery || {}),
       schemaVersion: 1,
       runId,
       ...(destination ? { destination } : {}),
       ...(summary ? { summary } : {}),
+      ...(followUps ? { followUps } : {}),
       ...(approve ? { humanApproved: true, approvedBy: by } : {}),
       ...(receipt ? { receipt: { path: receipt.path, digest: receipt.receipt.digest } } : {})
     };
@@ -5165,6 +5270,7 @@ function handleBench() {
       sandboxHome: process.argv.includes('--sandbox-home'),
       hostArgs: repeatedArg('--host-arg'),
       scenarioIds: repeatedArg('--scenario'),
+      suite: argValue('--suite') || 'compliance',
       without: repeatedArg('--without').flatMap((value) => value.split(',')).map((value) => value.trim()).filter(Boolean),
       repeat: repeatArg == null ? 1 : parsePositiveIntegerArg('--repeat', repeatArg),
       timeoutMs: timeoutArg == null ? undefined : parseBenchTimeoutSeconds(timeoutArg),
@@ -5752,6 +5858,11 @@ Commands:
   docs         Print a packaged spec without needing the package source tree
                list [--json]
                <name> [--section <heading>] [--json]   e.g. docs grill-policy --section "When to grill"
+  step         The one next action for the current Run: do, command, artifact, ask_human (with buttons) or done
+               [--run <id>] [--json]
+  skills       Skills AEL ships but does not install, loaded on demand (read-only)
+               list [--json] | find --paths <files> --task "<task>" [--adapter <type>] [--json]
+               show <name> [--file <ref>] [--section <heading>] [--json]
   doctor       Check this machine: Node, git, git identity, agent skill, adapter CLI and login (every problem names its FIX)
                --package   release checks instead: schemas, host assets, package contents, eval catalog (npm run doctor)
                --harness   audit harness debt instead: entry-file size/structure, stale learnings, rule provenance, skill budget
@@ -5945,7 +6056,9 @@ if (['init', 'run', 'status', 'refresh'].includes(command)) {
 if (!['setup', 'hosts', 'sync-hosts', 'guard', 'bench', '-h', '--help', '-v', '--version'].includes(command)) maybeSetupHint();
 if (command === 'status') maybeNewHostsNotice();
 
-switch (command) {
+const moduleCommand = require('../lib/commands/index.js').resolveCommand(command);
+if (moduleCommand) moduleCommand.run({ cwd: CWD, argv: process.argv });
+else switch (command) {
   case 'init':
     handleInit();
     break;

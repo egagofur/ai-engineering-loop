@@ -32,17 +32,21 @@ AI Engineering Loop puts every task on one gated path and keeps the receipts. Yo
 In any project:
 
 ```bash
-npm i -g ai-engineering-loop   # Node 18+ and git required
-ael setup                      # installs the ael skill into your coding agents
-                               # agents and scripts: ael setup --yes (no prompt)
-ael init                       # writes .ai-engineering-loop/ for this project
+npm i -g ai-engineering-loop && ael setup   # Node 18+ and git; installs the ael skill into your coding agents
 ```
 
-Then start a new agent session and tell it:
+That is the only command you type. Start a new agent session and talk to it:
 
-> Use AI Engineering Loop to build this feature: **your idea here**
+| You say | The agent |
+|---|---|
+| "Use AI Engineering Loop to build this feature: **your idea**" | sets the project up if needed (asks first), probes the repo, drafts a Goal and asks you to freeze it |
+| "Fix this bug: **what happens**" | writes a red repro first, then fixes it through the same gates |
+| "Run tadi bikin bug di halaman export" | records the outcome on the delivered Run, so the review learns from the miss |
+| "What should we improve in this workflow?" | shows one proposal from your own Run data, with the evidence; nothing changes until you say yes |
+| "Why did that take so many tokens?" | reads the token split per role from the host's own records |
+| "What are you waiting for?" | tells you the one state (working, waiting on you, blocked, done) and the question if any |
 
-That is the intended experience. You do not need to memorize the internal commands—the agent can operate the loop for you.
+The CLI is the agent's interface: it runs `ael step` for the one next action, and asks you only for the Goal freeze, the blast-radius confirm, out-of-map changes and the delivery approval, with buttons.
 
 Want to watch the bots?
 
@@ -148,16 +152,15 @@ There is no `postinstall` hook: npm 7+ hides its output, pnpm 10 and Bun block i
 
 Agents you install later are noticed by `status` and the background `update auto` (stat only, cheap). With `auto` (the answer `setup` suggests when it asks; just press Enter), a global install enables and syncs them on its own; with `manual` (the default for `setup --yes` and any non-interactive run) you get one short notice per new agent, at most once a day. Nothing is written or shown in CI, in `--json` output, or with `AEL_NO_AUTO_UPDATE=1`.
 
-`sync-hosts` installs the **core** pack by default: the `ael` skill, Devil's Advocate and Judge agents, and the small helper skills the loop itself uses. Optional packs stay out of every session's skill index until you ask for them:
+`sync-hosts` installs only the **core** pack: the `ael` skill, the Devil's Advocate and Judge agents, and the two generators (`generate-adapter`, `generate-workflow`). Every other skill AEL ships (design and animation, Swift, backend, `ael-spec`, `task-impact-inquiry`, onboarding, the code simplifier) stays out of every session's skill index. The agent loads one when the work needs it: AEL matches the files a Run touches, the task words and your adapter, and the agent runs `skills show <name>` ([Skills on demand](core/skills-on-demand.md)). You can still install packs as host skills:
 
 ```bash
-npx ai-engineering-loop sync-hosts --pack backend         # framework-agnostic backend best practices
-npx ai-engineering-loop sync-hosts --pack backend,design  # plus Emil Kowalski's MIT-licensed design/animation skills
-# ael-spec (design docs from the EGM fork, docs spec-pack) and ael-code-simplifier are installed by default
+npx ai-engineering-loop sync-hosts --pack design          # Emil Kowalski's MIT-licensed design/animation skills
+npx ai-engineering-loop sync-hosts --pack spec,quality    # ael-spec (keeps /ael-spec), task-impact-inquiry, onboarding, simplifier
 npx ai-engineering-loop sync-hosts --pack core --prune    # drop unmodified optional-pack files again
 ```
 
-The choice is saved in `~/.ai-engineering-loop/config.json` and reused by later syncs. Existing installs keep any optional pack that is already on disk. Host files you edited by hand are backed up to `<file>.ael-backup` before they are overwritten, and `--help` or an unknown flag never writes anything.
+The choice is saved in `~/.ai-engineering-loop/config.json` and reused by later syncs. Upgrading to 4.0 removes the former default skills (`quality`, `spec`) when AEL wrote them and you did not edit them; other packs already on disk are kept. Host files you edited by hand are backed up to `<file>.ael-backup` before they are overwritten, and `--help` or an unknown flag never writes anything.
 
 Runs do not touch your home directory: `run` no longer syncs hosts. `status` (and `status --json`) reports when host skills are behind the package so you can sync and start a new session.
 
@@ -243,6 +246,8 @@ npx ai-engineering-loop context compact --run <run-id>
 By default, smart context skips high-volume review inputs such as CSS, generated bundles, lockfiles, build output, and paths listed in `.aelcontextignore`. Use `--include-ignored` when the task is explicitly about those files.
 
 ## For people who want the controls
+
+Frozen in 4.0 (still work, no longer in the agent skill, no new features): `specbook`, `timeline`, `feature-map`, `debt`, `next`, `driver`, `spike`, `measurement`, `learn promote`, recipe and node authoring, UNATTENDED/overnight.
 
 The friendly workflow sits on top of a complete local CLI. You can inspect recipes, budgets, evidence, nodes, gates, policies, and handoffs whenever you need to.
 

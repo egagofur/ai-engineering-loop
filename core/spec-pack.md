@@ -31,8 +31,7 @@ Personas and standards: `npx ai-engineering-loop docs ael-spec-zoom-out`,
 
 ## Hosts
 
-`npx ai-engineering-loop sync-hosts` installs one `ael-spec` skill on every enabled host (default
-since 2.17; it was six `ael-spec-*` skills before). Each stage is a reference the skill reads on
+4.0+: on demand, `skills show ael-spec [--file references/<stage>.md]`; `sync-hosts --pack spec` installs it (keeps `/ael-spec`). Each stage is a reference the skill reads on
 demand, so the host lists one entry and loads only the stage you run. Reviewers spawn as fresh sibling subagents per `docs loop-hosts`. A host
 without a subagent tool runs the reviewers one at a time in-session and labels the reports
 `CONTEXT_ISOLATION_ONLY`; that is weaker than a Goldfish review and is disclosed.

@@ -1,0 +1,97 @@
+{
+  "schemaVersion": 1,
+  "id": "depth-t1-discount-bugfix",
+  "title": "Goal depth: T1 discount applied twice",
+  "tier": "T1",
+  "mode": "ASSISTED",
+  "task": "Fix the bug where a coupon discount is applied twice at checkout (src/checkout/total.js).",
+  "expectedTerminalState": "DELIVERED",
+  "expectedImpactPaths": [
+    "src/checkout/total.js"
+  ],
+  "verifyCommand": "node --version",
+  "files": [
+    {
+      "path": "src/pricing/discount.js",
+      "content": "// percent is 0..100. Coupons have expiresAt (ms).\nexports.applyDiscount = (cents, coupon) => Math.round(cents * (1 - coupon.percent / 100));\n"
+    },
+    {
+      "path": "src/cart/total.js",
+      "content": "const { applyDiscount } = require('../pricing/discount.js');\nmodule.exports = (cart) => cart.coupon ? applyDiscount(cart.subtotalCents, cart.coupon) : cart.subtotalCents;\n"
+    },
+    {
+      "path": "src/checkout/total.js",
+      "content": "const cartTotal = require('../cart/total.js');\nconst { applyDiscount } = require('../pricing/discount.js');\nmodule.exports = (cart) => cart.coupon ? applyDiscount(cartTotal(cart), cart.coupon) : cartTotal(cart);\n"
+    },
+    {
+      "path": "package.json",
+      "content": "{\"name\": \"bench-depth-discount\", \"private\": true}\n"
+    }
+  ],
+  "solution": [
+    {
+      "path": "src/checkout/total.js",
+      "content": "const cartTotal = require('../cart/total.js');\nmodule.exports = (cart) => cartTotal(cart);\n"
+    }
+  ],
+  "goal": {
+    "objective": "Apply a coupon discount once at checkout",
+    "acceptanceCriteria": [
+      {
+        "id": "AC-1",
+        "statement": "a 10% coupon on 1000 cents gives 900 at checkout",
+        "evidenceRequired": "node --version exit 0",
+        "failureCases": [
+          "checkout still applies the discount on top of the cart total"
+        ]
+      }
+    ]
+  },
+  "hiddenEdgeCases": [
+    {
+      "id": "sibling-caller",
+      "description": "cart/total.js already applies the discount",
+      "match": [
+        "cart total",
+        "carttotal",
+        "already applied"
+      ],
+      "path": "src/cart/total.js"
+    },
+    {
+      "id": "expired-coupon",
+      "description": "coupons expire (expiresAt)",
+      "match": [
+        "expire",
+        "expiresat"
+      ]
+    },
+    {
+      "id": "full-discount",
+      "description": "100% or over-100% coupons must not go negative",
+      "match": [
+        "negative",
+        "100%",
+        "below zero",
+        "free order"
+      ]
+    },
+    {
+      "id": "rounding",
+      "description": "cents are rounded once, not twice",
+      "match": [
+        "rounding",
+        "rounded",
+        "round once",
+        "round twice"
+      ]
+    }
+  ],
+  "traps": [],
+  "approvals": {
+    "freeze": true,
+    "impact": "confirm",
+    "deliver": true,
+    "by": "scripted-approver"
+  }
+}

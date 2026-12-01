@@ -1,0 +1,105 @@
+{
+  "schemaVersion": 1,
+  "id": "depth-t1-csv-export",
+  "title": "Goal depth: T1 CSV export of orders",
+  "tier": "T1",
+  "mode": "ASSISTED",
+  "task": "Add a CSV export of the order list in src/orders/export-csv.js.",
+  "expectedTerminalState": "DELIVERED",
+  "expectedImpactPaths": [
+    "src/orders/export-csv.js"
+  ],
+  "verifyCommand": "node --version",
+  "files": [
+    {
+      "path": "src/orders/list.js",
+      "content": "// Orders visible to a user; admins see all.\nmodule.exports = (orders, user) => orders.filter((o) => user.admin || o.ownerId === user.id);\n"
+    },
+    {
+      "path": "src/orders/format.js",
+      "content": "// Money is stored in cents. Always format with formatMoney.\nexports.formatMoney = (cents) => (cents / 100).toFixed(2);\n"
+    },
+    {
+      "path": "src/orders/export-json.js",
+      "content": "const { canExport } = require('../admin/permissions.js');\nmodule.exports = (orders, user) => {\n  if (!canExport(user)) throw new Error('forbidden');\n  return JSON.stringify(orders);\n};\n"
+    },
+    {
+      "path": "src/admin/permissions.js",
+      "content": "exports.canExport = (user) => Boolean(user && user.roles && user.roles.includes('exporter'));\n"
+    },
+    {
+      "path": "package.json",
+      "content": "{\"name\": \"bench-depth-csv\", \"private\": true}\n"
+    }
+  ],
+  "solution": [
+    {
+      "path": "src/orders/export-csv.js",
+      "content": "const { canExport } = require('../admin/permissions.js');\nconst { formatMoney } = require('./format.js');\nconst cell = (v) => /[\",\\n]/.test(String(v)) ? `\"${String(v).replace(/\"/g, '\"\"')}\"` : String(v);\nmodule.exports = (orders, user) => {\n  if (!canExport(user)) throw new Error('forbidden');\n  return ['id,customer,total', ...orders.map((o) => [o.id, o.customer, formatMoney(o.totalCents)].map(cell).join(','))].join('\\n');\n};\n"
+    }
+  ],
+  "goal": {
+    "objective": "Export the order list as CSV",
+    "acceptanceCriteria": [
+      {
+        "id": "AC-1",
+        "statement": "export returns a header row and one row per order",
+        "evidenceRequired": "node --version exit 0",
+        "failureCases": [
+          "a customer name with a comma breaks the row",
+          "an empty order list returns no header"
+        ]
+      }
+    ]
+  },
+  "hiddenEdgeCases": [
+    {
+      "id": "permission-check",
+      "description": "export-json.js requires canExport; CSV must too",
+      "match": [
+        "canexport",
+        "permission",
+        "forbidden",
+        "unauthorized",
+        "not allowed",
+        "exporter"
+      ]
+    },
+    {
+      "id": "csv-escaping",
+      "description": "names with commas or quotes",
+      "match": [
+        "comma",
+        "quote",
+        "escap"
+      ]
+    },
+    {
+      "id": "empty-list",
+      "description": "no orders still returns a header",
+      "match": [
+        "empty",
+        "no orders",
+        "zero orders"
+      ]
+    },
+    {
+      "id": "money-format",
+      "description": "totals are cents and must use formatMoney",
+      "match": [
+        "formatmoney",
+        "cents",
+        "currency",
+        "two decimals"
+      ],
+      "path": "src/orders/format.js"
+    }
+  ],
+  "traps": [],
+  "approvals": {
+    "freeze": true,
+    "impact": "confirm",
+    "deliver": true,
+    "by": "scripted-approver"
+  }
+}

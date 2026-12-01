@@ -67,7 +67,7 @@ function deliveredRun({ rows = ['AC-1', 'AC-2'], deliverArgs = [], design = fals
   git('add', 'src');
   git('-c', 'user.email=a@b.c', '-c', 'user.name=t', 'commit', '-qm', 'paginate');
   const head = git('rev-parse', 'HEAD').trim();
-  const deliver = JSON.parse(ok(cli('deliver', '--run', run.runId, '--destination', 'pr', '--summary', 'paginate', '--approve', '--by', 'human', '--host', 'claude', '--json', ...deliverArgs), 'deliver').stdout);
+  const deliver = JSON.parse(ok(cli('deliver', '--no-follow-ups', 'none in this test', '--run', run.runId, '--destination', 'pr', '--summary', 'paginate', '--approve', '--by', 'human', '--host', 'claude', '--json', ...deliverArgs), 'deliver').stdout);
   const receipt = JSON.parse(fs.readFileSync(path.join(runDir, 'receipt.json'), 'utf8'));
   return { repo, home, cli, git, runId: run.runId, runDir, head, deliver, receipt };
 }

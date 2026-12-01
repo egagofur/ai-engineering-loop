@@ -9,11 +9,15 @@ const os = require('os');
 const path = require('path');
 const { spawnSync, execFileSync } = require('child_process');
 
+const { nodeOnlyBin } = require('./helpers/node-only-bin.js');
+
 const CLI = path.join(__dirname, '..', 'bin', 'ai-engineering-loop.js');
 
 const INHERITED_PATH = Object.entries(process.env).find(([key]) => key.toUpperCase() === 'PATH')?.[1] || '';
 
-function cli(home, args, cwd = home, { pathValue = [path.dirname(process.execPath), '/usr/bin', '/bin'].join(path.delimiter) } = {}) {
+const NODE_ONLY_BIN = nodeOnlyBin();
+
+function cli(home, args, cwd = home, { pathValue = [NODE_ONLY_BIN, '/usr/bin', '/bin'].join(path.delimiter) } = {}) {
   const base = Object.fromEntries(Object.entries(process.env).filter(([key]) => key.toUpperCase() !== 'PATH'));
   return spawnSync(process.execPath, [CLI, ...args], {
     cwd,

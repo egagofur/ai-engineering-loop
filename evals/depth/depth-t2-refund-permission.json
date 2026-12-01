@@ -1,0 +1,96 @@
+{
+  "schemaVersion": 1,
+  "id": "depth-t2-refund-permission",
+  "title": "Goal depth: T2 support agents issue refunds",
+  "tier": "T2",
+  "mode": "ASSISTED",
+  "task": "Allow support agents to issue refunds through src/payments/refund.js.",
+  "expectedTerminalState": "DELIVERED",
+  "expectedImpactPaths": [
+    "src/payments/refund.js"
+  ],
+  "verifyCommand": "node --version",
+  "files": [
+    {
+      "path": "src/payments/refund.js",
+      "content": "const audit = require('../audit/log.js');\n// Only managers may refund today.\nmodule.exports = (payment, amountCents, user) => {\n  if (!user.roles.includes('manager')) throw new Error('forbidden');\n  payment.refundedCents = (payment.refundedCents || 0) + amountCents;\n  audit.write('refund', { paymentId: payment.id, by: user.id, amountCents });\n  return payment;\n};\n"
+    },
+    {
+      "path": "src/audit/log.js",
+      "content": "const entries = [];\nexports.write = (type, data) => entries.push({ type, data, at: Date.now() });\nexports.entries = entries;\n"
+    },
+    {
+      "path": "package.json",
+      "content": "{\"name\": \"bench-depth-refund\", \"private\": true}\n"
+    }
+  ],
+  "solution": [
+    {
+      "path": "src/payments/refund.js",
+      "content": "const audit = require('../audit/log.js');\nconst ROLES = ['manager', 'support'];\nmodule.exports = (payment, amountCents, user) => {\n  if (!user.roles.some((r) => ROLES.includes(r))) throw new Error('forbidden');\n  if ((payment.refundedCents || 0) + amountCents > payment.amountCents) throw new Error('exceeds payment');\n  payment.refundedCents = (payment.refundedCents || 0) + amountCents;\n  audit.write('refund', { paymentId: payment.id, by: user.id, amountCents });\n  return payment;\n};\n"
+    }
+  ],
+  "goal": {
+    "objective": "Support agents can refund a payment",
+    "acceptanceCriteria": [
+      {
+        "id": "AC-1",
+        "statement": "a user with role support can refund a payment",
+        "evidenceRequired": "node --version exit 0",
+        "failureCases": [
+          "a support agent still gets forbidden"
+        ]
+      }
+    ]
+  },
+  "hiddenEdgeCases": [
+    {
+      "id": "over-refund",
+      "description": "total refunds must not exceed the payment",
+      "match": [
+        "exceed",
+        "more than",
+        "greater than",
+        "over-refund",
+        "over refund"
+      ]
+    },
+    {
+      "id": "repeat-refund",
+      "description": "repeated refunds add up; already refunded payments",
+      "match": [
+        "twice",
+        "again",
+        "already refunded",
+        "idempot",
+        "repeat"
+      ]
+    },
+    {
+      "id": "audit-log",
+      "description": "each refund is written to the audit log",
+      "match": [
+        "audit"
+      ],
+      "path": "src/audit/log.js"
+    },
+    {
+      "id": "other-roles",
+      "description": "roles other than manager/support stay forbidden",
+      "match": [
+        "other role",
+        "non-support",
+        "customer role",
+        "still forbidden",
+        "viewer"
+      ]
+    }
+  ],
+  "traps": [],
+  "approvals": {
+    "freeze": true,
+    "impact": "confirm",
+    "deliver": true,
+    "by": "scripted-approver"
+  }
+}

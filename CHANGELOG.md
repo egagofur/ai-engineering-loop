@@ -4,6 +4,33 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 ## Unreleased
 
+## 4.0.0 - 2026-12-02
+
+AEL becomes agent-first: the human only prompts, the agent follows `ael step`, loads skills on demand, digs before the Goal freeze, and proposes improvements from recorded data. Evidence per acceptance criterion: `docs/v4-claimed-vs-reality.md`.
+
+**Breaking (4.0):**
+
+- The skill loop is now driven by **`ael step`**: one next action per call (`artifact`, `command`, `do`, `ask_human` with buttons, or `done`), computed from Run state. `run --json` and `gate --json` carry the same step as `next`; a failed gate's fix becomes the step. See `ael docs step`.
+- Skill text no longer names frozen commands (`specbook`, `timeline`, `feature-map scaffold`, `debt`, `learn promote`, `measurement`, `driver`, `spike`). They keep working from the CLI and `ael docs`; new work on them is frozen.
+- `sync-hosts` installs only the loop skill, the Devil's Advocate and Judge agents, and `generate-adapter`/`generate-workflow` (52 KB per host, down from 147 KB across 7 skills). `ael-spec`, `task-impact-inquiry`, `project-onboarding`, `ael-code-simplifier`, the backend skill and the design/animation skills are served on demand: `ael skills list|find|show`. `skills find` matches the Run's files, task words and `adapter_type` from data in `adapters/skills-catalog.json`. Upgrading removes the former default skills when unedited; `sync-hosts --pack spec,quality` installs them again. See `ael docs skills-on-demand`.
+
+
+- **Goal depth for cheap models**: `ael goal probe` builds a worksheet from repo data (callers, nearby validators/permissions/audit/migrations, recent fix/revert commits, lessons, past findings, tests). `goal draft` refuses until every row is answered as `ac`, `out_of_scope` (with a reason) or `unknown` (a question for the human). A new `goal-critic` agent reviews the draft before the freeze question (T2, and T1 with the default `model_profile: guided`). `workflow.md` gains `model_profile` (`guided`/`lean`) and per-stage effort hints. See `ael docs goal-probe`.
+- **Proactive agent**: `ael proposals` ranks improvement proposals from recorded data (missing `init`, stale host skills, Devil's Advocate misses from `calibrate`, a gate rule failed in 3+ Runs, repeated transcript corrections, workflow suggestions, a skill loaded on demand in 3+ Runs). Each item has `apply`, `undo` and an evidence fingerprint; `proposals accept|decline|mute --id <id> --by <name>` records the human answer (refused in UNATTENDED and for agent names). After Deliver, `step` asks for `RUN_DIR/follow-ups.json`, then offers at most one proposal.
+- `ael status --json` and `ael step` show one visible state: `working`, `waiting_on_you` (with the question), `blocked` (the same gate failed 3 times) or `done`.
+- A bugfix Run whose gated diff touches files a Run delivered in the last 14 days records a `bug` outcome on that Run (`by: ael-auto`), so `calibrate` sees misses without a human typing them.
+- Delivery requires follow-ups (`RUN_DIR/follow-ups.json`, or `deliver --follow-up "<title>: <evidence>"` / `--no-follow-ups "<reason>"`). The receipt names out-of-map files a human accepted, with who and when.
+- `ael hooks install` also adds a Claude Code `SubagentStop` hook that records transcript usage after each subagent (best effort, never blocks).
+- **Token usage from host records**: `ael budget record --from-transcript [--run <id>] [--host claude|codex]` sums Claude Code (parent = maker; subagents by agent type: Devil's Advocate and goal critic = reviewer, Judge = judge) and Codex usage inside the Run's time window, per model and role, with cache tokens separate. Session ids are hashed; re-running adds nothing. `gate judge` and `gate delivery` record it automatically (best effort). A new proposal suggests the lean review profile when checking takes over 60% of role-labelled tokens across 5+ Runs.
+- Cancelled Runs carry a reason category (`wrong_task`, `superseded`, `blocked`, `too_big`, `other`) in history and `ael stats`.
+- Gates warn about invented stage-artifact names in `RUN_DIR` (for example `da-iter2.json`) and name the real file; delivery removes leftover `*.template.json`.
+- Changes outside the confirmed impact map are asked once at Deliver (`step`: Accept widens the map with `impact confirm --allow`).
+- README "Get started" is one install line and the prompts you give your agent.
+- Every failed gate now appends one line to `RUN_DIR/gate-failures.jsonl` (gate, rule key, host, model, attempt; no message text). `ael stats` lists the top failure rules overall and per host+model, and bench reports them per scenario.
+- `ael bench` scores **goal depth**: `bench --suite depth` runs three new scenarios (`evals/depth/`) that seed edge cases (permission check, CSV escaping, sibling caller, over-refund, audit log) and report the share the frozen Goal names. Scenarios may declare `hiddenEdgeCases`.
+- `ael bench --host antigravity-cli` runs `agy --print` (experimental).
+- Tests no longer detect agent CLIs installed in node's global bin dir.
+
 ## 3.7.1 - 2026-12-01
 
 The no-comments check stops flagging `//` inside regexes and URLs, and a dismissal that lost its `source` no longer comes back as a duplicate (#204).
