@@ -77,6 +77,15 @@
             "source": { "$ref": "#/$defs/source" }
           }
         },
+        "goalDepth": {
+          "type": "object",
+          "properties": {
+            "average": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+            "scenarios": { "type": "integer", "minimum": 0 },
+            "source": {}
+          }
+        },
+        "gateFailures": { "type": "object", "properties": { "total": { "type": "integer", "minimum": 0 }, "source": {} } },
         "scopeDrift": {
           "type": "object",
           "required": ["scenarios", "files", "source"],
@@ -198,6 +207,18 @@
             "source": { "$ref": "#/$defs/source" }
           }
         },
+        "goalDepth": {
+          "type": "object",
+          "properties": {
+            "score": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+            "matched": { "type": "array", "items": { "type": "string" } },
+            "missed": { "type": "array", "items": { "type": "string" } },
+            "total": { "type": "integer", "minimum": 0 },
+            "frozen": { "type": "boolean" },
+            "source": {}
+          }
+        },
+        "gateFailures": { "type": "object", "properties": { "total": { "type": "integer", "minimum": 0 }, "rules": { "type": "array" }, "source": {} } },
         "scopeDrift": {
           "type": "object",
           "required": ["outOfMap", "ok", "source"],
