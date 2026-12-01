@@ -94,3 +94,21 @@ test('CLI: proposals --json lists items and accept records the answer', () => {
   assert.strictEqual(bad.ok, false);
   assert.ok(bad.fix);
 });
+
+test('A-05: heavy checking share over 5+ Runs with a non-lean profile proposes lean; below the sample it stays quiet', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ael-prop-home-'));
+  const repo = gitRepo();
+  const usage = path.join(repo, '.ai-engineering-loop', 'usage');
+  fs.mkdirSync(usage, { recursive: true });
+  fs.writeFileSync(path.join(repo, '.ai-engineering-loop', 'runtime-policy.json'), JSON.stringify({ schemaVersion: 1, reviewProfile: 'thorough' }));
+  const line = (runId, role, n) => JSON.stringify({ schemaVersion: 1, runId, inputTokens: n, outputTokens: 0, totalTokens: n, model: 'm', role, recordedAt: '2026-12-01T00:00:00Z' });
+  const rows = [];
+  for (let index = 0; index < 4; index += 1) rows.push(line(`2026120${index}T000000Z-a`, 'reviewer', 800), line(`2026120${index}T000000Z-a`, 'maker', 200));
+  fs.writeFileSync(path.join(usage, '2026-12-01.jsonl'), `${rows.join('\n')}\n`);
+  assert.ok(!collect(repo, home).some((entry) => /lean review profile/.test(entry.title)), 'under 5 Runs');
+  fs.appendFileSync(path.join(usage, '2026-12-01.jsonl'), `${line('20261205T000000Z-a', 'reviewer', 800)}\n`);
+  const lean = collect(repo, home).find((entry) => /lean review profile/.test(entry.title));
+  assert.ok(lean);
+  assert.match(lean.why[0], /89%|8\d%/);
+  assert.match(lean.undo, /thorough/);
+});

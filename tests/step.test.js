@@ -139,3 +139,13 @@ test('visible state: working, waiting_on_you, blocked after 3 failed attempts, d
   assert.deepStrictEqual(visibleState({ kind: 'do', stage: 'maker' }, { gate: 'maker', rule: 'maker:x', attempt: 3 }), { state: 'blocked', gate: 'maker', rule: 'maker:x', attempts: 3 });
   assert.strictEqual(visibleState({ kind: 'done', text: 'Delivered.' }, null).state, 'done');
 });
+
+test('R-06: unaccepted drift is one ask_human at Deliver, before the delivery approval', () => {
+  const drift = computeStep(run('JUDGED_PASS'), { unacceptedDrift: ['src/a.js', 'src/b.js'] });
+  assert.strictEqual(drift.kind, 'ask_human');
+  assert.strictEqual(drift.stage, 'impact');
+  assert.match(drift.question, /2 file\(s\) changed outside the confirmed map \(src\/a\.js, src\/b\.js\)/);
+  assert.match(drift.onYes, /impact confirm --run R1 --by "<their name>" --allow src\/a\.js --allow src\/b\.js/);
+  assert.strictEqual(computeStep(run('JUDGED_PASS'), { unacceptedDrift: [] }).stage, 'deliver');
+  assert.strictEqual(computeStep({ ...run('JUDGED_PASS'), mode: 'UNATTENDED' }, { unacceptedDrift: ['x'] }).kind, 'command');
+});

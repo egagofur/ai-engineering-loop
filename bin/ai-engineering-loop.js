@@ -2163,6 +2163,12 @@ function handleBudget() {
       });
     } else if (action === 'record' && process.argv.includes('--unavailable')) {
       result = recordUsageUnavailable(CWD, { runId, nodeId });
+    } else if (action === 'record' && process.argv.includes('--from-transcript')) {
+      // S-01: sum host-recorded usage for the Run; no source means unavailable.
+      const target = runId ? loadRun(CWD, runId) : getCurrentRun(CWD);
+      if (!target) throw Object.assign(new Error('budget record --from-transcript needs --run <id> or a current Run'), { code: 'INVALID_USAGE' });
+      result = require('../lib/transcript-usage.js').recordTranscriptUsage(CWD, loadRun(CWD, target.runId), { host: argValue('--host') });
+      if (result.status === 'unavailable') result = { ...result, ...recordUsageUnavailable(CWD, { runId: target.runId, nodeId }) };
     } else if (action === 'record') {
       result = recordTokenUsage(CWD, {
         runId,
@@ -2383,6 +2389,22 @@ function executeGate(gate, runId) {
     throw err;
   }
   if (gate === 'goal') ensureImpactMap(target.runId);
+  if (gate === 'judge' || gate === 'delivery') {
+    // S-02: best-effort token usage from host transcripts at stage transitions.
+    try {
+      require('../lib/transcript-usage.js').recordTranscriptUsage(CWD, run);
+    } catch {
+      // Usage capture never blocks a gate.
+    }
+  }
+  if (gate === 'delivery') {
+    // R-04: templates are never evidence; delivery clears the leftovers.
+    try {
+      require('../lib/run-dir-hygiene.js').removeLeftoverTemplates(CWD, target.runId);
+    } catch {
+      // Cleanup never fails delivery.
+    }
+  }
   if (gate === 'maker') {
     // A-03: a bugfix on files a recent Run delivered is an outcome for that Run.
     try {
@@ -2537,6 +2559,10 @@ function handleGate() {
         ...(judge ? { judgeRequired: judge.required, judgeReasons: judge.reasons } : {}),
         ...(ledgerBinding ? { ledgerBinding } : {}),
         guard: guardEvents,
+        ...(() => {
+          const stray = require('../lib/run-dir-hygiene.js').strayArtifacts(CWD, run.runId).filter((item) => !item.template);
+          return stray.length ? { runDirWarnings: stray.map((item) => item.warning) } : {};
+        })(),
         next: nextStepFor(run.runId)
       }));
     } else {
@@ -2545,6 +2571,7 @@ function handleGate() {
       console.log(`- State: ${run.state}, iteration ${run.iteration}`);
       if (run.tier) console.log(`- Tier: ${run.tier.current}`);
       for (const warning of (run.history || []).at(-1)?.cleanStateWarnings || []) console.log(`! Clean state: ${warning}`);
+      for (const item of require('../lib/run-dir-hygiene.js').strayArtifacts(CWD, run.runId).filter((entry) => !entry.template)) console.log(`! Run dir: ${item.warning}`);
       if (guardEvents.warn || guardEvents.block) {
         console.log(`- Guard: ${guardEvents.block} blocked, ${guardEvents.warn} warned (${guardEvents.rules.join(', ')}); see guard-events.json`);
       }

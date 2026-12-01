@@ -32,17 +32,21 @@ AI Engineering Loop puts every task on one gated path and keeps the receipts. Yo
 In any project:
 
 ```bash
-npm i -g ai-engineering-loop   # Node 18+ and git required
-ael setup                      # installs the ael skill into your coding agents
-                               # agents and scripts: ael setup --yes (no prompt)
-ael init                       # writes .ai-engineering-loop/ for this project
+npm i -g ai-engineering-loop && ael setup   # Node 18+ and git; installs the ael skill into your coding agents
 ```
 
-Then start a new agent session and tell it:
+That is the only command you type. Start a new agent session and talk to it:
 
-> Use AI Engineering Loop to build this feature: **your idea here**
+| You say | The agent |
+|---|---|
+| "Use AI Engineering Loop to build this feature: **your idea**" | sets the project up if needed (asks first), probes the repo, drafts a Goal and asks you to freeze it |
+| "Fix this bug: **what happens**" | writes a red repro first, then fixes it through the same gates |
+| "Run tadi bikin bug di halaman export" | records the outcome on the delivered Run, so the review learns from the miss |
+| "What should we improve in this workflow?" | shows one proposal from your own Run data, with the evidence; nothing changes until you say yes |
+| "Why did that take so many tokens?" | reads the token split per role from the host's own records |
+| "What are you waiting for?" | tells you the one state (working, waiting on you, blocked, done) and the question if any |
 
-That is the intended experience. You do not need to memorize the internal commands—the agent can operate the loop for you.
+The CLI is the agent's interface: it runs `ael step` for the one next action, and asks you only for the Goal freeze, the blast-radius confirm, out-of-map changes and the delivery approval, with buttons.
 
 Want to watch the bots?
 
