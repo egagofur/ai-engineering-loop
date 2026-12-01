@@ -103,10 +103,12 @@ test('CLI: step on a fresh Run asks for the Goal draft; a failed gate makes the 
   const second = JSON.parse(cli('step', '--json').stdout);
   assert.strictEqual(second.step.kind, 'artifact');
   assert.match(second.step.command, /goal draft --json --run .* --revision 0/);
+  // The maker gate fails with a fix that needs the human (freeze --by): the
+  // step stays the goal path instead of handing the agent that fix (DA-01).
   cli('gate', 'maker', '--run', first.runId, '--json');
   const failed = JSON.parse(cli('step', '--json').stdout);
-  assert.strictEqual(failed.step.stage, 'maker');
-  assert.ok(failed.step.fix, JSON.stringify(failed.step));
+  assert.strictEqual(failed.step.stage, 'goal');
+  assert.ok(!failed.step.fix, JSON.stringify(failed.step));
 });
 
 test('run --json and gate --json carry the same next step as `ael step`', () => {
@@ -126,7 +128,7 @@ test('run --json and gate --json carry the same next step as `ael step`', () => 
   assert.match(body.next.command, /goal probe/);
   const gate = JSON.parse(cli('gate', 'maker', '--run', body.runId, '--json').stdout);
   assert.strictEqual(gate.ok, false);
-  assert.strictEqual(gate.next.stage, 'maker');
+  assert.strictEqual(gate.next.stage, 'goal');
   assert.deepStrictEqual(gate.next, JSON.parse(cli('step', '--json').stdout).step);
 });
 
@@ -148,4 +150,16 @@ test('R-06: unaccepted drift is one ask_human at Deliver, before the delivery ap
   assert.match(drift.onYes, /impact confirm --run R1 --by "<their name>" --allow src\/a\.js --allow src\/b\.js/);
   assert.strictEqual(computeStep(run('JUDGED_PASS'), { unacceptedDrift: [] }).stage, 'deliver');
   assert.strictEqual(computeStep({ ...run('JUDGED_PASS'), mode: 'UNATTENDED' }, { unacceptedDrift: ['x'] }).kind, 'command');
+});
+
+test('DA-01..03: human-only fixes, UNATTENDED freeze and UNATTENDED proposals never reach the agent', () => {
+  const freezeFix = { gate: 'maker', rule: 'x', fix: 'Freeze the Goal first: goal freeze --latest --run R1 --by <name>' };
+  assert.strictEqual(computeStep(run('STARTED'), { probed: true, goalDrafted: true, lastFailure: freezeFix }).kind, 'ask_human');
+  assert.strictEqual(computeStep(run('JUDGED_PASS'), { lastFailure: { gate: 'delivery', rule: 'y', fix: 'deliver --approve --by <name>' } }).kind, 'ask_human');
+  const unattended = { ...run('STARTED'), mode: 'UNATTENDED' };
+  const stopped = computeStep(unattended, { probed: true, goalDrafted: true });
+  assert.strictEqual(stopped.kind, 'done');
+  assert.match(stopped.text, /do not freeze it yourself/);
+  const delivered = computeStep({ ...run('DELIVERED'), mode: 'UNATTENDED' }, { followUpsWritten: true, proposal: null });
+  assert.ok(!delivered.proposal);
 });

@@ -73,3 +73,28 @@ test('no transcripts for the repo means unavailable; unknown host is a usage err
   assert.strictEqual(recordTranscriptUsage(repo, run, { home }).status, 'unavailable');
   assert.throws(() => transcriptUsage(repo, run, { home, host: 'cursor' }), /--host must be one of/);
 });
+
+test('DA-04: a later capture adds the tokens spent after the earlier one', () => {
+  const { home, repo, run } = fixture();
+  const slug = path.resolve(repo).replace(/[^a-zA-Z0-9]/g, '-');
+  const file = path.join(home, '.claude', 'projects', slug, 'S1.jsonl');
+  recordTranscriptUsage(repo, run, { home, now: new Date('2026-12-01T10:30:00Z') });
+  const before = readAllUsage(repo).filter((line) => line.role === 'maker' && line.source.host === 'claude').reduce((sum, line) => sum + line.totalTokens, 0);
+  fs.appendFileSync(file, `\n${JSON.stringify({ type: 'assistant', timestamp: '2026-12-01T10:40:00.000Z', message: { id: 'm9', model: 'claude-opus-5-5', usage: { input_tokens: 7, output_tokens: 3 } } })}`);
+  recordTranscriptUsage(repo, run, { home, now: new Date('2026-12-01T11:00:00Z') });
+  const after = readAllUsage(repo).filter((line) => line.role === 'maker' && line.source.host === 'claude').reduce((sum, line) => sum + line.totalTokens, 0);
+  assert.strictEqual(after - before, 10);
+  recordTranscriptUsage(repo, run, { home, now: new Date('2026-12-01T11:05:00Z') });
+  assert.strictEqual(readAllUsage(repo).filter((line) => line.role === 'maker' && line.source.host === 'claude').reduce((sum, line) => sum + line.totalTokens, 0), after, 'nothing doubled');
+});
+
+test('DA-05: repo paths with underscores and spaces map to the Claude folder', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ael-tu-slug-'));
+  const repo = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ael tu ')), 'my_repo');
+  fs.mkdirSync(path.join(repo, '.ai-engineering-loop'), { recursive: true });
+  const run = createRun(repo, { runId: newRunId(new Date('2026-12-01T10:00:00Z')), task: 't', mode: 'ASSISTED', now: new Date('2026-12-01T10:00:00Z') });
+  const project = path.join(home, '.claude', 'projects', path.resolve(repo).replace(/[^a-zA-Z0-9]/g, '-'));
+  fs.mkdirSync(project, { recursive: true });
+  fs.writeFileSync(path.join(project, 'S.jsonl'), JSON.stringify({ type: 'assistant', timestamp: '2026-12-01T10:05:00Z', message: { id: 'a', model: 'm', usage: { input_tokens: 1, output_tokens: 1 } } }));
+  assert.strictEqual(transcriptUsage(repo, run, { home, now: new Date('2026-12-01T11:00:00Z') }).rows.length, 1);
+});

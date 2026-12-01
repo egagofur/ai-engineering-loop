@@ -62,7 +62,9 @@ test('accept needs a human --by and is refused in UNATTENDED', () => {
   const repo = gitRepo();
   seedFailures(repo, 3);
   const { id } = listProposals(repo, { home }).find((entry) => entry.kind === 'gate-failure-hotspot');
-  assert.throws(() => answerProposal(repo, { home, id, answer: 'accept', by: 'agent' }), /human/);
+  for (const name of ['agent', 'ael-auto', 'codex', 'gpt-6', 'claude-opus-5-5', 'review-bot']) {
+    assert.throws(() => answerProposal(repo, { home, id, answer: 'accept', by: name }), /human/, name);
+  }
   assert.throws(() => answerProposal(repo, { home, id, answer: 'accept', by: 'Ega', mode: 'UNATTENDED' }), (err) => err.code === 'UNATTENDED_REFUSED');
   assert.strictEqual(answerProposal(repo, { home, id, answer: 'accept', by: 'Ega' }).state, 'accepted');
   assert.throws(() => answerProposal(repo, { home, id: 'nope:1', answer: 'accept', by: 'Ega' }), (err) => err.code === 'UNKNOWN_PROPOSAL');

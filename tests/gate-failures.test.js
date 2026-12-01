@@ -108,3 +108,18 @@ test('bench has an Antigravity CLI command and passes the agent under test to ga
   assert.match(bench, /AEL_HOST: host\.id/);
   assert.match(bench, /AEL_MODEL: String\(model\)/);
 });
+
+test('DA-06: attempts count in a row and reset once the Run moves on', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ael-gatefail-reset-'));
+  const runId = '20260101T000000Z-a';
+  const dir = path.join(root, '.ai-engineering-loop', 'runs', runId);
+  fs.mkdirSync(dir, { recursive: true });
+  const err = Object.assign(new Error('x'), { code: 'GATE_FAILED' });
+  const at = (minutes) => new Date(Date.parse('2026-01-01T00:00:00Z') + minutes * 60000);
+  fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({ history: [{ to: 'STARTED', at: at(0).toISOString() }] }));
+  recordGateFailure(root, runId, { gate: 'maker', err, now: at(1) });
+  recordGateFailure(root, runId, { gate: 'maker', err, now: at(2) });
+  fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({ history: [{ to: 'STARTED', at: at(0).toISOString() }, { to: 'GOAL_FROZEN', at: at(3).toISOString() }] }));
+  const row = recordGateFailure(root, runId, { gate: 'maker', err, now: at(4) });
+  assert.strictEqual(row.attempt, 1);
+});
