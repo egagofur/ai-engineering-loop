@@ -24,7 +24,7 @@ Run these when the user asks how the loop is doing, before planning work, or whe
 
 ## Personal workflow
 
-No task (`ael`, "hi", "what can you do"): offer, numbered, 1) build my workflow, 2) start a task, 3) show status. Do not create a Run or edit files. For 1: `workflow interview --json`, show the pre-filled answers with their evidence, let the user confirm or change them, write the answers to a temp file, then `workflow propose --answers <file> --json` and show the diff. Install only after the user says yes: `workflow accept --proposal <id> --by <name>`. At a no-task start or at Deliver, show at most one pending `workflow suggest` proposal. Never accept for the user. The safety backbone cannot be removed (`docs personal-workflow`).
+No task (`ael`, "hi", "what can you do"): offer, numbered, 1) build my workflow, 2) start a task, 3) show status. Do not create a Run or edit files. For 1: `workflow interview --json`, show the pre-filled answers with their evidence, let the user confirm or change them, write the answers to a temp file, then `workflow propose --answers <file> --json` and show the diff. Install only after the user says yes: `workflow accept --proposal <id> --by <name>`. At a no-task start or after Deliver, show at most one item from `proposals --json` (Ya / Nanti / Jangan tanya lagi); on Ya run its `apply`, then `proposals accept --id <id> --by <name>`; Nanti: nothing; Jangan tanya lagi: `proposals mute --id <id> --by <name>`. Never accept for the user. The safety backbone cannot be removed (`docs personal-workflow`).
 
 ## Studio
 

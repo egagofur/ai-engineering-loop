@@ -995,6 +995,12 @@ function statusJson() {
       if (activeRun && !TERMINAL_STATES.has(activeRun.state)) {
         const info = require('../lib/run-abandon.js').staleRunInfo(activeRun);
         result.activeRun = { runId: activeRun.runId, state: activeRun.state, updatedAt: activeRun.updatedAt || null, stale: info.stale, idleDays: info.idleDays };
+        // R-07: working | waiting_on_you | blocked | done, with the one question when waiting.
+        try {
+          result.activeRun.visible = require('../lib/step.js').nextStep(CWD, loadRun(CWD, activeRun.runId)).visible;
+        } catch {
+          result.activeRun.visible = null;
+        }
         if (info.stale) result.activeRun.hint = require('../lib/run-abandon.js').abandonCommand(activeRun.runId);
       }
       const worktreeHint = require('../lib/run-isolation.js').pruneHint(CWD);
@@ -2377,6 +2383,14 @@ function executeGate(gate, runId) {
     throw err;
   }
   if (gate === 'goal') ensureImpactMap(target.runId);
+  if (gate === 'maker') {
+    // A-03: a bugfix on files a recent Run delivered is an outcome for that Run.
+    try {
+      require('../lib/auto-outcomes.js').recordFollowUpFixes(CWD, run);
+    } catch {
+      // Outcome tracking never fails a gate.
+    }
+  }
   if (gate === 'verification') recordImpactDrift(target.runId);
   autoLearn(run);
   const runCompleted = run.state === 'DELIVERED' || run.state === 'REPORTED';

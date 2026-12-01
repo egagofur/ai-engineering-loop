@@ -27,7 +27,8 @@ test('every state maps to one step of a known kind', () => {
     ['REVIEWED', { judgeRequired: false }, 'command', 'judge'],
     ['JUDGED_PASS', { finalVerification: { required: true, satisfied: false } }, 'command', 'deliver'],
     ['JUDGED_PASS', { finalVerification: { required: false, satisfied: true } }, 'ask_human', 'deliver'],
-    ['DELIVERED', {}, 'done', 'done'],
+    ['DELIVERED', {}, 'artifact', 'follow-ups'],
+    ['DELIVERED', { followUpsWritten: true }, 'done', 'done'],
     ['ESCALATED', {}, 'done', 'escalated'],
     ['CANCELLED', {}, 'done', 'cancelled'],
     ['REPORTED', {}, 'done', 'done']
@@ -71,7 +72,7 @@ test('an unresolved gate failure becomes the step, with the gate fix', () => {
   assert.strictEqual(result.stage, 'maker');
   assert.strictEqual(result.fix, 'Write diff.patch first');
   assert.match(result.command, /gate maker --run R1/);
-  assert.strictEqual(computeStep(run('DELIVERED'), { lastFailure: { gate: 'maker', fix: 'x' } }).kind, 'done');
+  assert.strictEqual(computeStep(run('DELIVERED'), { followUpsWritten: true, lastFailure: { gate: 'maker', fix: 'x' } }).kind, 'done');
 });
 
 test('T0 skips the Devil\'s Advocate and the related lane', () => {
@@ -127,4 +128,14 @@ test('run --json and gate --json carry the same next step as `ael step`', () => 
   assert.strictEqual(gate.ok, false);
   assert.strictEqual(gate.next.stage, 'maker');
   assert.deepStrictEqual(gate.next, JSON.parse(cli('step', '--json').stdout).step);
+});
+
+test('visible state: working, waiting_on_you, blocked after 3 failed attempts, done', () => {
+  const { visibleState } = require('../lib/step.js');
+  assert.strictEqual(visibleState({ kind: 'do', stage: 'maker' }, null).state, 'working');
+  const waiting = visibleState({ kind: 'ask_human', question: 'Freeze?', buttons: ['Freeze', 'Revise'] }, null);
+  assert.deepStrictEqual(waiting, { state: 'waiting_on_you', question: 'Freeze?', buttons: ['Freeze', 'Revise'] });
+  assert.strictEqual(visibleState({ kind: 'do', stage: 'maker' }, { gate: 'maker', rule: 'maker:x', attempt: 2 }).state, 'working');
+  assert.deepStrictEqual(visibleState({ kind: 'do', stage: 'maker' }, { gate: 'maker', rule: 'maker:x', attempt: 3 }), { state: 'blocked', gate: 'maker', rule: 'maker:x', attempts: 3 });
+  assert.strictEqual(visibleState({ kind: 'done', text: 'Delivered.' }, null).state, 'done');
 });
