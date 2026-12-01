@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 ## Unreleased
 
+## 4.0.0 - 2026-12-02
+
+AEL becomes agent-first: the human only prompts, the agent follows `ael step`, loads skills on demand, digs before the Goal freeze, and proposes improvements from recorded data. Evidence per acceptance criterion: `docs/v4-claimed-vs-reality.md`.
+
 **Breaking (4.0):**
 
 - The skill loop is now driven by **`ael step`**: one next action per call (`artifact`, `command`, `do`, `ask_human` with buttons, or `done`), computed from Run state. `run --json` and `gate --json` carry the same step as `next`; a failed gate's fix becomes the step. See `ael docs step`.
