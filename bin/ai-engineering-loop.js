@@ -3772,6 +3772,20 @@ function handleGoal() {
     const runId = requiredRunId('goal');
     let result;
     const extra = {};
+    if (action === 'probe') {
+      // G-02: a worksheet of repo-derived questions the Goal draft must answer.
+      const probeLib = require('../lib/goal-probe.js');
+      const run = loadRun(CWD, runId);
+      const draft = loadGoalDraft(CWD, runId);
+      const probe = probeLib.writeProbe(CWD, run, { goal: draft?.contract || null });
+      if (process.argv.includes('--json')) {
+        console.log(JSON.stringify({ ok: true, runId, probe, answerWith: 'probeAnswers: { "P-1": { "kind": "ac", "ac": "AC-2" } | { "kind": "out_of_scope", "reason": "..." } | { "kind": "unknown", "question": "..." } }' }));
+      } else {
+        console.log(`Goal probe for ${runId} (${probe.tier}): ${probe.rows.length} question(s). Answer each in the draft's probeAnswers (ac / out_of_scope / unknown).`);
+        for (const row of probe.rows) console.log(`- ${row.id} [${row.kind}] ${row.question}`);
+      }
+      return;
+    }
     if (action === 'show') {
       result = loadGoalDraft(CWD, runId);
       if (process.argv.includes('--human')) {
@@ -3816,6 +3830,19 @@ function handleGoal() {
           fix: 'Add restatement { problem, doneWhen, failIf, unknowns } to the Goal JSON. State the problem and the outcomes in your own words. Leave the steps out. Then rerun `goal draft`.'
         });
       }
+      // G-03: when `goal probe` ran for this Run, every row needs an answer.
+      const probeLib = require('../lib/goal-probe.js');
+      const probe = probeLib.loadProbe(CWD, runId);
+      const probeProblems = probeLib.probeAnswerProblems(probe, draftGoal);
+      if (probeProblems.length) {
+        throw Object.assign(new Error(`Goal draft leaves ${probeProblems.length} probe question(s) unanswered`), {
+          code: 'PROBE_UNANSWERED',
+          why: 'The probe lists callers, tests, past fixes and nearby rules this change can break; a Goal that skips them freezes a shallow contract.',
+          fix: `Answer each row in probeAnswers ({ kind: "ac", ac: "AC-n" } | { kind: "out_of_scope", reason } | { kind: "unknown", question }); see \`goal probe --run ${runId} --json\`. Then rerun \`goal draft\`.`,
+          details: probeProblems
+        });
+      }
+      if (probe) extra.probeUnknowns = probeLib.unknownQuestions(probe, draftGoal);
       const draftFile = argValue('--file');
       if (draftFile && !path.resolve(CWD, draftFile).startsWith(path.join(CWD, '.ai-engineering-loop') + path.sep)) {
         extra.warning = `Goal draft file ${draftFile} is outside .ai-engineering-loop/, so it will show up in the Maker diff. Keep drafts in .ai-engineering-loop/drafts/.`;
@@ -3950,7 +3977,7 @@ function handleGoal() {
   } catch (error) {
     process.exitCode = 1;
     if (process.argv.includes('--json')) {
-      console.log(JSON.stringify({ ok: false, code: error.code || 'GOAL_FAILED', error: error.message, ...(error.why ? { why: error.why } : {}), ...(error.fix ? { fix: error.fix } : {}) }));
+      console.log(JSON.stringify({ ok: false, code: error.code || 'GOAL_FAILED', error: error.message, ...(error.why ? { why: error.why } : {}), ...(error.fix ? { fix: error.fix } : {}), ...(error.details?.length ? { details: error.details } : {}) }));
       return;
     }
     log.error(`${error.code || 'GOAL_FAILED'}: ${error.message}`);

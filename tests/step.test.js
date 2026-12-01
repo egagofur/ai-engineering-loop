@@ -15,8 +15,9 @@ const run = (state, extra = {}) => ({ runId: 'R1', state, mode: 'ASSISTED', tier
 
 test('every state maps to one step of a known kind', () => {
   const table = [
-    ['STARTED', {}, 'artifact', 'goal'],
-    ['STARTED', { goalDrafted: true, goalRevision: 2 }, 'ask_human', 'goal'],
+    ['STARTED', {}, 'command', 'goal'],
+    ['STARTED', { probed: true }, 'artifact', 'goal'],
+    ['STARTED', { probed: true, goalDrafted: true, goalRevision: 2 }, 'ask_human', 'goal'],
     ['GOAL_FROZEN', { impactStatus: 'DRAFT' }, 'ask_human', 'impact'],
     ['GOAL_FROZEN', { impactStatus: 'CONFIRMED' }, 'do', 'maker'],
     ['MAKER_COMPLETE', {}, 'command', 'verification'],
@@ -42,7 +43,7 @@ test('every state maps to one step of a known kind', () => {
 
 test('ask_human appears only for freeze, impact confirm and delivery approval, always with --by and buttons', () => {
   const asks = [
-    computeStep(run('STARTED'), { goalDrafted: true, goalRevision: 3 }),
+    computeStep(run('STARTED'), { probed: true, goalDrafted: true, goalRevision: 3 }),
     computeStep(run('GOAL_FROZEN'), { impactStatus: 'DRAFT' }),
     computeStep(run('JUDGED_PASS'), {})
   ];
@@ -95,8 +96,12 @@ test('CLI: step on a fresh Run asks for the Goal draft; a failed gate makes the 
   assert.strictEqual(cli('init').status, 0);
   assert.strictEqual(cli('run', '--json', 'Add CSV export').status, 0);
   const first = JSON.parse(cli('step', '--json').stdout);
-  assert.strictEqual(first.step.kind, 'artifact');
-  assert.match(first.step.command, /goal draft --json --run .* --revision 0/);
+  assert.strictEqual(first.step.kind, 'command');
+  assert.match(first.step.command, /goal probe --run/);
+  assert.strictEqual(cli('goal', 'probe', '--run', first.runId, '--json').status, 0);
+  const second = JSON.parse(cli('step', '--json').stdout);
+  assert.strictEqual(second.step.kind, 'artifact');
+  assert.match(second.step.command, /goal draft --json --run .* --revision 0/);
   cli('gate', 'maker', '--run', first.runId, '--json');
   const failed = JSON.parse(cli('step', '--json').stdout);
   assert.strictEqual(failed.step.stage, 'maker');
@@ -116,7 +121,8 @@ test('run --json and gate --json carry the same next step as `ael step`', () => 
   assert.strictEqual(cli('init').status, 0);
   const started = cli('run', '--json', 'Add CSV export');
   const body = JSON.parse(started.stdout.slice(started.stdout.search(/^\{/m)));
-  assert.strictEqual(body.next.kind, 'artifact');
+  assert.strictEqual(body.next.kind, 'command');
+  assert.match(body.next.command, /goal probe/);
   const gate = JSON.parse(cli('gate', 'maker', '--run', body.runId, '--json').stdout);
   assert.strictEqual(gate.ok, false);
   assert.strictEqual(gate.next.stage, 'maker');
