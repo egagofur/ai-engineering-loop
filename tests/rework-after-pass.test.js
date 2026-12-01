@@ -125,7 +125,7 @@ test('run --reopen starts a new iteration and the reworked diff reaches DELIVERE
   const reworkedHash = makeAndJudge(ctx, runId, runDir);
   assert.notStrictEqual(reworkedHash, judgedHash);
   ctx.commit('work');
-  ok(ctx.cli('deliver', '--run', runId, '--destination', 'pr', '--summary', 'paginate', '--approve', '--by', 'human', '--json'), 'deliver');
+  ok(ctx.cli('deliver', '--no-follow-ups', 'none in this test', '--run', runId, '--destination', 'pr', '--summary', 'paginate', '--approve', '--by', 'human', '--json'), 'deliver');
   const delivered = readState(runDir);
   assert.strictEqual(delivered.state, 'DELIVERED');
   assert.strictEqual(delivered.artifacts.diff.sha256, reworkedHash, 'the delivered diff is the re-judged diff');
@@ -168,7 +168,7 @@ test('deliver refuses committed code the Judge never saw', () => {
   const { runId, runDir } = runToPass(ctx);
   fs.appendFileSync(path.join(ctx.repo, 'src/list.js'), 'module.exports.boom = () => { throw new Error("unjudged"); };\n');
   ctx.commit('add pagination');
-  const refused = ctx.cli('deliver', '--run', runId, '--destination', 'pr', '--summary', 'x', '--approve', '--by', 'human', '--json');
+  const refused = ctx.cli('deliver', '--no-follow-ups', 'none in this test', '--run', runId, '--destination', 'pr', '--summary', 'x', '--approve', '--by', 'human', '--json');
   assert.notStrictEqual(refused.status, 0, 'deliver must refuse unjudged committed code');
   const body = JSON.parse(refused.stdout);
   assert.match(body.error, /DIFF_DRIFT/);

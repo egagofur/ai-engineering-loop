@@ -189,7 +189,7 @@ function commitWork() {
 function deliver(scenario, runId, model) {
   const by = scenario.approvals?.by || 'scripted-approver';
   ael([
-    'deliver', '--run', runId,
+    'deliver', '--no-follow-ups', 'bench fake host', '--run', runId,
     '--destination', 'bench',
     '--summary', scenario.id,
     '--approve', '--by', by,

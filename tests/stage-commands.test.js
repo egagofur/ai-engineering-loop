@@ -114,10 +114,10 @@ function drive({ repo, cli }, combined) {
   }
   commitWork(repo);
   if (combined) {
-    ok(cli('deliver', '--run', run.runId, '--destination', 'pr', '--summary', 'paginate', '--approve', '--by', 'human', '--json'), 'deliver');
+    ok(cli('deliver', '--no-follow-ups', 'none in this test', '--run', run.runId, '--destination', 'pr', '--summary', 'paginate', '--approve', '--by', 'human', '--json'), 'deliver');
   } else {
     ok(cli('node', 'approve', 'delivery-approval', '--yes', '--by', 'human', '--run', run.runId), 'node approve');
-    fs.writeFileSync(path.join(runDir, 'delivery.json'), JSON.stringify({ schemaVersion: 1, runId: run.runId, destination: 'pr', summary: 'paginate', humanApproved: true, approvedBy: 'human' }));
+    fs.writeFileSync(path.join(runDir, 'delivery.json'), JSON.stringify({ schemaVersion: 1, runId: run.runId, destination: 'pr', summary: 'paginate', followUps: { items: [], reason: 'none in this test' }, humanApproved: true, approvedBy: 'human' }));
     ok(cli('gate', 'delivery', '--run', run.runId), 'gate delivery');
   }
   const state = JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'));
@@ -182,7 +182,7 @@ test('verify never gates failing commands; deliver refuses ASSISTED without --ap
   assert.notStrictEqual(parsed.commands[1].exitCode, 0);
   const state = JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'));
   assert.strictEqual(state.state, 'MAKER_COMPLETE');
-  const refused = cli('deliver', '--destination', 'pr', '--summary', 'x');
+  const refused = cli('deliver', '--no-follow-ups', 'none in this test', '--destination', 'pr', '--summary', 'x');
   assert.strictEqual(refused.status, 2);
   assert.ok(!fs.existsSync(path.join(runDir, 'delivery.json')));
   const unknown = cli('deliver', '--aprove');

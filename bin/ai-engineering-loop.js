@@ -5144,12 +5144,20 @@ function handleDeliver() {
     } catch (err) {
       if (err.code !== 'RECEIPT_INPUT_MISSING') throw err;
     }
+    // A-02: follow-ups from flags; RUN_DIR/follow-ups.json also counts.
+    const followUpItems = repeatedArg('--follow-up').map((text) => {
+      const [title, ...rest] = String(text).split(':');
+      return { title: title.trim(), evidence: rest.join(':').trim() };
+    });
+    const noFollowUps = argValue('--no-follow-ups');
+    const followUps = followUpItems.length ? { items: followUpItems } : (noFollowUps ? { items: [], reason: noFollowUps } : null);
     delivery = {
       ...(delivery || {}),
       schemaVersion: 1,
       runId,
       ...(destination ? { destination } : {}),
       ...(summary ? { summary } : {}),
+      ...(followUps ? { followUps } : {}),
       ...(approve ? { humanApproved: true, approvedBy: by } : {}),
       ...(receipt ? { receipt: { path: receipt.path, digest: receipt.receipt.digest } } : {})
     };

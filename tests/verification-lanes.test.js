@@ -86,7 +86,7 @@ test('related-only verification needs verify --final before delivery', () => {
   const target = toMaker(ctx);
   ok(ctx.cli('verify', '--related', '--run', target.runId), 'verify --related');
   toJudgePass(ctx, target);
-  const blocked = ctx.cli('deliver', '--run', target.runId, '--destination', 'pr', '--summary', 's', '--approve', '--by', 'human', '--json');
+  const blocked = ctx.cli('deliver', '--no-follow-ups', 'none in this test', '--run', target.runId, '--destination', 'pr', '--summary', 's', '--approve', '--by', 'human', '--json');
   assert.notStrictEqual(blocked.status, 0);
   assert.match(blocked.stdout + blocked.stderr, /Full verification required before delivery/);
   const final = JSON.parse(ok(ctx.cli('verify', '--final', '--run', target.runId, '--cmd', 'node --version', '--json'), 'verify --final').stdout);
@@ -95,7 +95,7 @@ test('related-only verification needs verify --final before delivery', () => {
   const again = JSON.parse(ok(ctx.cli('verify', '--final', '--run', target.runId, '--cmd', 'node --version', '--json'), 'verify --final again').stdout);
   assert.strictEqual(again.final.reused, true, 'a passing final run for the same diff is not repeated');
   commitWork(ctx.repo);
-  ok(ctx.cli('deliver', '--run', target.runId, '--destination', 'pr', '--summary', 's', '--approve', '--by', 'human', '--json'), 'deliver');
+  ok(ctx.cli('deliver', '--no-follow-ups', 'none in this test', '--run', target.runId, '--destination', 'pr', '--summary', 's', '--approve', '--by', 'human', '--json'), 'deliver');
 });
 
 test('full verification needs no final run', () => {
@@ -107,7 +107,7 @@ test('full verification needs no final run', () => {
   assert.strictEqual(final.final.reused, true);
   assert.ok(!fs.existsSync(path.join(target.runDir, 'final-verification.json')));
   commitWork(ctx.repo);
-  ok(ctx.cli('deliver', '--run', target.runId, '--destination', 'pr', '--summary', 's', '--approve', '--by', 'human', '--json'), 'deliver');
+  ok(ctx.cli('deliver', '--no-follow-ups', 'none in this test', '--run', target.runId, '--destination', 'pr', '--summary', 's', '--approve', '--by', 'human', '--json'), 'deliver');
 });
 
 test('re-running verify on the same diff reuses passes and supersedes the failure', () => {

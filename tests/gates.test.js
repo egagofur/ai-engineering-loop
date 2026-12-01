@@ -89,6 +89,7 @@ test('all valid gates advance a run to delivered', () => {
   assert.strictEqual(applyGate(root, 'judge').state, RUN_STATES.JUDGED_PASS);
   writeArtifact(root, 'delivery.json', {
     schemaVersion: 1,
+    followUps: { items: [], reason: 'none in this test' },
     runId: 'run-001',
     destination: 'https://example.test/pull/1',
     summary: 'Opened pull request',
@@ -127,6 +128,7 @@ test('assisted mode requires explicit human approval for delivery', () => {
   applyGate(root, 'judge');
   writeArtifact(root, 'delivery.json', {
     schemaVersion: 1,
+    followUps: { items: [], reason: 'none in this test' },
     runId: 'run-001',
     destination: 'https://example.test/pull/2',
     summary: 'Awaiting human approval'

@@ -145,6 +145,7 @@ function deliverClassicRun() {
   });
   writeArtifact(root, runId, 'delivery.json', {
     schemaVersion: 1,
+    followUps: { items: [], reason: 'none in this test' },
     runId,
     destination: 'https://example.test/pull/91',
     summary: 'Opened the pagination pull request',

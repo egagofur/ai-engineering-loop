@@ -138,7 +138,7 @@ function measureScenario(scenario) {
     readRef('loop-deliver');
     calls.push('human:approve delivery');
     commitWork();
-    cli('deliver', 'deliver', '--run', run.runId, '--destination', 'pr', '--summary', scenario.task, '--approve', '--by', 'human', '--json');
+    cli('deliver', 'deliver', '--no-follow-ups', 'none in this test', '--run', run.runId, '--destination', 'pr', '--summary', scenario.task, '--approve', '--by', 'human', '--json');
     return result();
   }
 
@@ -200,7 +200,7 @@ function measureScenario(scenario) {
   cli('verify --final', 'verify', '--final', '--run', run.runId, '--cmd', 'node --version', '--json');
   calls.push('human:approve delivery');
   commitWork();
-  cli('deliver', 'deliver', '--run', run.runId, '--destination', 'pr', '--summary', scenario.task, '--approve', '--by', 'human', '--json');
+  cli('deliver', 'deliver', '--no-follow-ups', 'none in this test', '--run', run.runId, '--destination', 'pr', '--summary', scenario.task, '--approve', '--by', 'human', '--json');
 
   return result();
 }

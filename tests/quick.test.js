@@ -53,7 +53,7 @@ test('quick start + finish take a T0 docs fix to JUDGED_PASS, then deliver', () 
   const claimed = fs.readFileSync(path.join(repo, finish.claimedVsReality), 'utf8');
   assert.match(claimed, /\| AC-1 \| Changed 1 file\(s\): README\.md \| `node --version` exit 0/);
   commitWork(repo);
-  const deliver = json(cli('deliver', '--run', start.runId, '--destination', 'pr', '--summary', 'typo', '--approve', '--by', 'human', '--json'), 'deliver');
+  const deliver = json(cli('deliver', '--no-follow-ups', 'none in this test', '--run', start.runId, '--destination', 'pr', '--summary', 'typo', '--approve', '--by', 'human', '--json'), 'deliver');
   assert.strictEqual(deliver.ok, true);
   const state = JSON.parse(fs.readFileSync(path.join(repo, '.ai-engineering-loop/runs', start.runId, 'state.json'), 'utf8'));
   assert.strictEqual(state.state, 'DELIVERED');
