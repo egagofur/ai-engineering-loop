@@ -4,6 +4,9 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 ## Unreleased
 
+- **Fixed:** the no-comments check no longer reads `//` inside a regex literal (`/^https?:\/\//`), a URL scheme such as `https:` or prose with an apostrophe in a multi-line template as a comment, so it stops raising false NOCOMMENT findings on those lines. Real comments after code, division or JSX still count.
+- **Fixed:** a comment or no-comments dismissal that lost its `source` field is no longer ignored. The review gate matches it by its `COMMENT-`/`NOCOMMENT-` id and location, writes the missing `source` back, and does not add a fresh VALID HIGH duplicate at the same line; a downgrade without `dismissal.evidence` still fails the gate.
+
 ## 3.7.0 - 2026-12-01
 
 An upset human who asks for a rule gets one offered at once: `learn --transcripts` makes a rule request a candidate after one session, ranks it by frustration, and Run lessons get the same ready `--forbid-api`/`--prove` command (#202).
