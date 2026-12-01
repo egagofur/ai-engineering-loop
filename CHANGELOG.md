@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 ## Unreleased
 
+## 3.7.1 - 2026-12-01
+
+The no-comments check stops flagging `//` inside regexes and URLs, and a dismissal that lost its `source` no longer comes back as a duplicate (#204).
+
 - **Fixed:** the no-comments check no longer reads `//` inside a regex literal (`/^https?:\/\//`), a URL scheme such as `https:` or prose with an apostrophe in a multi-line template as a comment, so it stops raising false NOCOMMENT findings on those lines. Real comments after code, division or JSX still count.
 - **Fixed:** a comment or no-comments dismissal that lost its `source` field is no longer ignored. The review gate matches it by its `COMMENT-`/`NOCOMMENT-` id and location, writes the missing `source` back, and does not add a fresh VALID HIGH duplicate at the same line; a downgrade without `dismissal.evidence` still fails the gate.
 
