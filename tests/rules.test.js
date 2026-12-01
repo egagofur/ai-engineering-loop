@@ -140,3 +140,20 @@ test('C-17 AC-3 doctor --harness reports the legacy backlog of a diff rule', () 
   assert.match(auditHarness(ctx.repo, { budget: false }).items.find((item) => item.id === 'rule-backlog').detail, /no legacy violations left/);
   assert.throws(() => promoteLearning(ctx.repo, 'L-fx1', { check: 'x', fix: 'y', by: 'h', scope: 'files' }), /--scope must be repo or diff/);
 });
+
+test('a Run lesson seen in 3+ Runs that names code gets a ready --forbid-api command with --prove', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ael-rules-fix-'));
+  const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' });
+  git('init', '-q');
+  fs.writeFileSync(path.join(root, 'svc.js'), 'console.log("x");\n');
+  git('add', '.');
+  git('-c', 'user.email=a@b.c', '-c', 'user.name=t', 'commit', '-qm', 'log');
+  withLearnings(root, [
+    { id: 'L-log', lesson: 'service code calls console.log instead of the logger', runIds: ['r1', 'r2', 'r3'] },
+    { id: 'L-judgment', lesson: 'the summary was vague for the reviewer', runIds: ['r1', 'r2', 'r3'] }
+  ]);
+  const [code, prose] = promotionCandidates(root);
+  assert.strictEqual(code.suggestedFix.level, 'lint');
+  assert.match(code.suggestedFix.command, /learn promote L-log --forbid-api "console\\.log" .*--prove [0-9a-f]{12}/);
+  assert.strictEqual(prose.suggestedFix.command, undefined);
+});

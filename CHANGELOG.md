@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 ## Unreleased
 
+- **Added:** `learn --transcripts` hears an upset human. A turn asking for a rule ("jadiin rule", "biar gak kejadian lagi", "make it a lint rule") marks its correction `requested`, and a requested correction is a candidate after one session instead of two; a request that names no code joins the correction just before it. Each candidate gets an `intensity` 0-3 (all-caps words, `!!`, frustration words, "berapa kali"/"how many times") that only orders the list; promotion still needs `--by` and `--prove`. More corrections count (`berapa kali`, `gak usah`, `how many times`), and a long message keeps its correction sentences instead of being skipped.
+- **Added:** the agent offers the rule in the session: when the human is upset by a repeat or asks for a rule, it runs `learn --transcripts`, shows the ready `learn promote` command, and runs it only on their yes.
+- **Changed:** `learn` promote candidates (lessons from 3+ Runs) get the same suggestion: a lesson that names code prints a ready `--forbid-api` command, with `--prove <commit>` when git finds it, instead of a `--check "<command>"` template. `--json` adds `suggestedFix` to each candidate.
+
 ## 3.6.0 - 2026-11-30
 
 Worktree Runs keep their data: `deliver` copies `runs/<id>/` to the main checkout and keeps the worktree, offering removal; new `worktree remove` (#200).
