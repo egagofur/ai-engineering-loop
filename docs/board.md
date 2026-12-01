@@ -11,5 +11,6 @@
 | Skill ablation S-04..S-06 (bench `--without-section`, sweep) | — | Todo | — | — | — |
 | Agent-native A-01..A-06 (proposal feed, auto outcomes, self-setup, prompt-only docs) | — | Todo | — | — | — |
 | Goal depth G-01..G-05 (depth bench, goal probe, goal critic, model profile) | — | Todo | — | — | — |
+| Retro improvements R-01..R-08 (gate-failure log, `ael step`, skill rewrite, freeze list) | — | Todo | — | — | — |
 
 Finished work (C-01..C-56, v2.14.0 and earlier): `docs/archive/board-2026-11.md`. New cards go in `docs/cards/`.
