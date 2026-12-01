@@ -80,6 +80,28 @@ test('C-26 tooling, legal, test, doc and string content is not a comment finding
   assert.strictEqual(commentOf('src/a.py', 's = "#tag"'), null);
 });
 
+test('// inside a regex literal, a URL or a multi-line template body is not a comment', () => {
+  const notComments = [
+    'if (/^https?:\\/\\//.test(url)) return url;',
+    'const base = url.replace(/^https?:\\/\\//, "");',
+    'return /^https?:\\/\\//.test(raw) ? raw : `https://${raw}/sitemap.xml`;',
+    'const re = [/\\/\\//, /[/]\\//];',
+    "  <p>Don't miss <a href=\"https://example.com/docs\">the docs</a></p>",
+    '  Visit https://example.com/runs for the full list.',
+    '  <link rel="stylesheet" href="file:///tmp/a.css">'
+  ];
+  for (const line of notComments) assert.strictEqual(commentOf('src/sitemap-finder.ts', line), null, line);
+  assert.deepStrictEqual(scanComments(diff('src/sitemap-finder.ts', notComments)), []);
+  for (const [line, comment] of [
+    ['x(); // note', '// note'],
+    ['const half = total / 2; // note', '// note'],
+    ['const re = /a\\/b/; // note', '// note'],
+    ['const re = /a/g; /* note */', '/* note */'],
+    ['return <a href="/x">t</a>; // note', '// note'],
+    ['// https://example.com explains this', '// https://example.com explains this']
+  ]) assert.strictEqual(commentOf('src/a.ts', line), comment, line);
+});
+
 test('C-26 suppressions and justifications are not double counted as plain comments', () => {
   const found = scanComments(diff('src/a.ts', ['// @ts-ignore', 'x(); // quick fix for now']));
   assert.deepStrictEqual(found.map((item) => item.source), ['comment-justification', 'comment-justification']);
@@ -93,6 +115,25 @@ test('C-26 a project opts out with "comments": "allow" in rules.json', () => {
   assert.strictEqual(scanRunComments(root, run).length, 1);
   fs.writeFileSync(path.join(root, '.ai-engineering-loop', 'rules.json'), JSON.stringify({ comments: 'allow' }));
   assert.deepStrictEqual(scanRunComments(root, run), []);
+});
+
+test('a dismissal that dropped `source` still matches by id prefix and location; no duplicate is added', () => {
+  const [item] = scanComments(diff('src/a.ts', ['x(); // note']));
+  const { source, ...bare } = item;
+  assert.strictEqual(source, 'no-comments');
+  const dismissed = { ...bare, id: 'NOCOMMENT-5', validity: 'INVALID', severity: 'LOW', dismissal: { by: 'ega', evidence: 'the // sits inside a regex literal, not a comment' } };
+  const merged = mergeCommentFindings({ findings: [dismissed] }, [item]);
+  assert.deepStrictEqual(merged.errors, []);
+  assert.strictEqual(merged.added, 0);
+  assert.strictEqual(merged.repaired, 1);
+  assert.deepStrictEqual(merged.ledger.findings.map((f) => [f.id, f.source]), [['NOCOMMENT-5', 'no-comments']]);
+  const undismissed = mergeCommentFindings({ findings: [{ ...bare, id: 'NOCOMMENT-5', validity: 'INVALID' }] }, [item]);
+  assert.strictEqual(undismissed.added, 0);
+  assert.match(undismissed.errors[0], /NOCOMMENT-5 .*without dismissal\.evidence/);
+  const [justified] = scanComments(diff('src/a.ts', ['// @ts-ignore']));
+  const { source: _s, ...bareJustified } = justified;
+  assert.strictEqual(mergeCommentFindings({ findings: [{ ...bareJustified, dismissal: { by: 'ega', evidence: 'generated typings, regenerated each build' }, validity: 'INVALID' }] }, [justified]).added, 0);
+  assert.strictEqual(mergeCommentFindings({ findings: [{ ...bare, id: 'DA-01' }] }, [item]).added, 1, 'a DA finding at the same line is not a comment finding');
 });
 
 test('C-26 removing hardConvention or the severity needs dismissal evidence', () => {
