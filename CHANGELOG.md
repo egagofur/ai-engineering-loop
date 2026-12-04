@@ -4,6 +4,13 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 ## Unreleased
 
+### Studio
+- Pages no longer jump after their data loads: Projects waits for the run log and specbooks before ranking and sizing its cards (layout shift 0.54 → 0), Runs waits for pins before picking its default scope, Inbox keeps "Mark all read" in place (disabled when nothing is unread), KPI footers reserve the chip height, and off-screen list rows reserve their real height (`contain-intrinsic-size` 62px → 37px content box).
+- Motion: icon buttons scale on press like buttons; hover lifts on cards, bars and the logo blink run only with a fine pointer; a tooltip opened right after another appears at once.
+- Motion: the page entrance (rising title, tilting tiles, counters) plays once per visit; switching pages keeps only the short slide. Modals grow from their centre (0.95 → 1, no bounce), every exit eases out, and the nav pill settles in 0.3s instead of 0.55s. `studio/DESIGN.md` §6 matches.
+- Long and extreme data: text cut off with an ellipsis shows its full value in a tooltip; long project paths wrap instead of running under the pin; a long specbook name truncates instead of widening the page on phones; unread badges cap at `99+` (the full count stays in the label); the Projects page computes each project's health once instead of filtering the whole run log per card.
+- Contributors: `npm run dev:studio` serves Studio from source with hot reload and a dev-only data toggle (`?data=worst|empty|one|huge`, `?delay=ms`) for edge-case and loading-state checks. Not shipped.
+
 ## 4.0.0 - 2026-12-02
 
 AEL becomes agent-first: the human only prompts, the agent follows `ael step`, loads skills on demand, digs before the Goal freeze, and proposes improvements from recorded data. Evidence per acceptance criterion: `docs/v4-claimed-vs-reality.md`.

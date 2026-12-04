@@ -40,7 +40,7 @@
     {#snippet sub()}Cards assigned to you in GitLab, checked every 2 minutes{studio.inbox.polledAt ? ` · last check ${relative(new Date(studio.inbox.polledAt).toISOString(), studio.now)}` : ''}.{/snippet}
     {#snippet actions()}
       <button type="button" class="btn" onclick={refresh} disabled={refreshing}><Icon name="refresh" />{refreshing ? 'Checking…' : 'Check now'}</button>
-      {#if studio.inbox.unread}<button type="button" class="btn btn--primary" onclick={() => readInbox()}><Icon name="check" />Mark all read</button>{/if}
+      <button type="button" class="btn btn--primary" onclick={() => readInbox()} disabled={!studio.inbox.unread}><Icon name="check" />Mark all read</button>
     {/snippet}
   </PageHead>
 

@@ -8,6 +8,7 @@ export const studio = $state({
   live: 'connecting',
   me: { actor: null, actorValid: false },
   pinned: [],
+  pinsLoaded: false,
   inbox: { cards: [], events: [], unread: 0, errors: [], polledAt: null },
   inboxLoaded: false,
   runs: [],
@@ -109,6 +110,7 @@ export async function loadPins() {
   } catch {
     studio.pinned = [];
   }
+  studio.pinsLoaded = true;
 }
 
 export async function togglePin(projectId) {

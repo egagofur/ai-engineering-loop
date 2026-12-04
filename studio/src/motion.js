@@ -15,6 +15,12 @@ const still = () => reduced.matches || hidden();
 export const isReduced = () => reduced.matches;
 export const d = (seconds) => (still() ? 0 : seconds);
 
+// The full page entrance plays once, on the first page of a visit. Route
+// changes (tens a day, often from the keyboard) get only the 320ms view slide:
+// the title, tiles, cards, rows and counters render in their final state.
+let firstEntrance = true;
+const settled = () => !firstEntrance;
+
 const all = (root, selector) => (root ? [...root.querySelectorAll(selector)] : []);
 
 // Only what the eye can see on arrival is worth animating. A list of 120 Runs
@@ -41,7 +47,7 @@ export const EASE = {
   out: 'cubic-bezier(.16,1,.3,1)', // expo.out
   soft: 'cubic-bezier(.33,1,.68,1)', // power3.out
   back: 'cubic-bezier(.34,1.45,.64,1)', // back.out
-  in: 'cubic-bezier(.55,0,1,.45)' // power2.in
+  in: 'cubic-bezier(.55,0,1,.45)' // power2.in; kept for reference, exits use out curves
 };
 function arrive(targets, from, { duration, delay = 0, each = 0, max = 0.4, easing = EASE.out }) {
   if (!targets.length || still() || typeof Element === 'undefined' || !Element.prototype.animate) return;
@@ -76,6 +82,10 @@ function letters(el) {
 // Title letters rise from below their word box; the highlighter draws after.
 export function title(el, mark) {
   if (!el) return;
+  if (settled()) {
+    if (!el.textContent) el.textContent = el.dataset.text ?? '';
+    return;
+  }
   gsap.fromTo(letters(el), { yPercent: 115, rotation: 6 }, { yPercent: 0, rotation: 0, duration: d(0.85), ease: 'power4.out', stagger: d(0.022), clearProps: 'transform' });
   if (mark) gsap.fromTo(mark, { scaleX: 0 }, { scaleX: 1, duration: d(0.7), delay: d(0.32), ease: 'power3.inOut' });
 }
@@ -143,11 +153,13 @@ export function count(el, to, format, { duration = 1.2, delay = 0 } = {}) {
   let state = counters.get(el);
   if (!state) counters.set(el, (state = { v: 0 }));
   gsap.killTweensOf(state);
-  if (still() || state.v === to) {
+  if (still() || state.v === to || (settled() && !state.seen)) {
+    state.seen = true;
     state.v = to;
     el.textContent = format(to);
     return;
   }
+  state.seen = true;
   gsap.to(state, { v: to, duration, delay, ease: 'power3.out', onUpdate: () => { el.textContent = format(state.v); }, onComplete: () => { el.textContent = format(to); } });
 }
 
@@ -177,9 +189,9 @@ export function pill(pillEl, target, { radius = 99, animate = true } = {}) {
   // the trailing tween, which is created last (GSAP updates tweens in order)
   // and runs longest.
   pillEl.style.opacity = '1';
-  gsap.to(state, { [lead]: next[lead], duration: 0.36, ease: 'power3.out' });
-  gsap.to(state, { t: next.t, b: next.b, duration: 0.45, ease: 'power3.inOut' });
-  gsap.to(state, { [trail]: next[trail], duration: 0.55, ease: 'power3.inOut', onUpdate: () => { pillEl.style.clipPath = clip(state); }, onComplete: () => { pillEl.style.clipPath = clip(next); } });
+  gsap.to(state, { [lead]: next[lead], duration: 0.2, ease: 'power3.out' });
+  gsap.to(state, { t: next.t, b: next.b, duration: 0.25, ease: 'power3.inOut' });
+  gsap.to(state, { [trail]: next[trail], duration: 0.3, ease: 'power3.inOut', onUpdate: () => { pillEl.style.clipPath = clip(state); }, onComplete: () => { pillEl.style.clipPath = clip(next); } });
 }
 
 // Fine pointers only: the primary button leans toward the cursor.
@@ -210,7 +222,8 @@ export function overlayIn(scrim, panel, { from = 'right', origin = null } = {}) 
     gsap.fromTo(panel, { xPercent: 104 }, { xPercent: 0, duration: d(0.6), ease: 'expo.out', clearProps: 'transform' });
     rows(all(panel, '[data-stagger] > *'), { delay: 0.12, y: 14, stagger: 0.03 });
   } else if (from === 'center' && !phone) {
-    gsap.fromTo(panel, { scale: 0.86, opacity: 0, transformOrigin: origin || '50% 50%' }, { scale: 1, opacity: 1, duration: d(0.5), ease: 'back.out(1.5)', clearProps: 'transform,opacity' });
+    // Modals are not anchored to a trigger: they grow from their own centre, without overshoot.
+    gsap.fromTo(panel, { scale: 0.95, opacity: 0, transformOrigin: '50% 50%' }, { scale: 1, opacity: 1, duration: d(0.28), ease: 'expo.out', clearProps: 'transform,opacity' });
   } else if (from === 'anchor') {
     gsap.fromTo(panel, { scale: 0.92, opacity: 0, y: -6, transformOrigin: origin || '50% 0%' }, { scale: 1, opacity: 1, y: 0, duration: d(0.4), ease: 'back.out(2)', clearProps: 'transform,opacity' });
   } else {
@@ -223,10 +236,11 @@ export function overlayOut(scrim, panel, { from = 'right' } = {}) {
   const fade = scrim ? gsap.to(scrim, { opacity: 0, duration: d(0.22) }) : null;
   if (!panel) return Promise.resolve(fade);
   let tween;
-  if (from === 'right' && !phone) tween = gsap.to(panel, { xPercent: 104, duration: d(0.32), ease: 'power3.in' });
-  else if (from === 'center' && !phone) tween = gsap.to(panel, { scale: 0.94, opacity: 0, duration: d(0.2), ease: 'power2.in' });
-  else if (from === 'anchor') tween = gsap.to(panel, { scale: 0.96, opacity: 0, duration: d(0.15), ease: 'power2.in' });
-  else tween = gsap.to(panel, { yPercent: 100, duration: d(0.3), ease: 'power3.in' });
+  // Exits ease out too: an ease-in exit sits still for its first frames, right when the user is watching.
+  if (from === 'right' && !phone) tween = gsap.to(panel, { xPercent: 104, duration: d(0.28), ease: 'power3.out' });
+  else if (from === 'center' && !phone) tween = gsap.to(panel, { scale: 0.96, opacity: 0, duration: d(0.18), ease: 'power2.out' });
+  else if (from === 'anchor') tween = gsap.to(panel, { scale: 0.96, opacity: 0, duration: d(0.15), ease: 'power2.out' });
+  else tween = gsap.to(panel, { yPercent: 100, duration: d(0.28), ease: 'power3.out' });
   return tween.then();
 }
 
@@ -235,7 +249,7 @@ export function toastIn(el) {
 }
 
 export function toastOut(el) {
-  return el ? gsap.to(el, { y: 16, opacity: 0, duration: d(0.25), ease: 'power2.in' }).then() : Promise.resolve();
+  return el ? gsap.to(el, { y: 16, opacity: 0, duration: d(0.2), ease: 'power2.out' }).then() : Promise.resolve();
 }
 
 export function tipIn(el) {
@@ -249,7 +263,7 @@ export function leave(view, direction) {
   if (!view || still() || !view.animate) return Promise.resolve();
   // One end keyframe: it fades from wherever the view is now, so leaving in
   // the middle of an entrance does not flash back to full opacity first.
-  const out = view.animate([{ opacity: 0, transform: `translateX(${-direction * 10}px)` }], { duration: 110, easing: EASE.in, fill: 'forwards' });
+  const out = view.animate([{ opacity: 0, transform: `translateX(${-direction * 10}px)` }], { duration: 110, easing: EASE.soft, fill: 'forwards' });
   return out.finished.then(() => out, () => out);
 }
 
@@ -263,6 +277,8 @@ export function enter(view, direction, leaving) {
 // The standard page choreography (DESIGN.md §6.2).
 export function page(root) {
   if (!root) return;
+  if (settled()) return;
+  firstEntrance = false;
   const ctx = gsap.context(() => {
     tiles(inView(all(root, '.kpi')));
     cards(inView(all(root, '.card')));

@@ -44,6 +44,7 @@
     "check:skills": "node scripts/build-host-skills.js --check",
     "build:studio": "node scripts/build-studio.js",
     "check:studio": "node scripts/build-studio.js --check",
+    "dev:studio": "node scripts/studio-dev.js",
     "build:hosts-table": "node scripts/build-host-table.js",
     "measure": "node scripts/measure.js"
   },

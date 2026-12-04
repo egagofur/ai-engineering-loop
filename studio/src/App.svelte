@@ -217,7 +217,7 @@
   {#key studio.layer.key}<CardDrawer cardKey={studio.layer.key} onclose={closeLayer} />{/key}
 {:else if studio.layer && studio.layer.type === 'cancel'}
   {@const layer = studio.layer}
-  <Modal title="Cancel this Run" sub={`${layer.title}. The Run stops and moves to Cancelled; nothing is deleted.`} origin={layer.origin} onclose={closeLayer}>
+  <Modal title="Cancel this Run" sub={`${layer.title}. The Run stops and moves to Cancelled; nothing is deleted.`} onclose={closeLayer}>
     <form id="cancel-form" onsubmit={(event) => { event.preventDefault(); submitCancel(layer); }}>
       <div class="field"><label for="cancel-reason">Why are you cancelling it?</label><input id="cancel-reason" class="input" bind:value={cancelReason} maxlength="500" required placeholder="e.g. card moved to next sprint" data-autofocus /></div>
       <p class="muted">Recorded as {studio.me.actorValid ? studio.me.actor : 'you'} in the Run history and the audit log.</p>
@@ -230,7 +230,7 @@
   </Modal>
 {:else if studio.layer && studio.layer.type === 'name'}
   {@const layer = studio.layer}
-  <Modal title="Freeze the Goal" sub="Freeze records who approved the Goal. Type your name once; Studio remembers it." origin={layer.origin} onclose={closeLayer}>
+  <Modal title="Freeze the Goal" sub="Freeze records who approved the Goal. Type your name once; Studio remembers it." onclose={closeLayer}>
     <form id="name-form" onsubmit={(event) => { event.preventDefault(); submitName(layer); }}>
       <div class="field"><label for="actor-name">Your name</label><input id="actor-name" class="input" bind:value={nameDraft} autocomplete="name" maxlength="80" required data-autofocus /></div>
     </form>
