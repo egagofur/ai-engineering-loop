@@ -404,6 +404,21 @@ test('page motion animates only what is on screen and lands a long list in one b
   assert.deepEqual(inView(list).map((item) => list.indexOf(item)), [0, 1, 2], 'on screen plus an 80px margin; hidden or far rows are skipped');
 });
 
+test('the page entrance plays once per visit; modals stay centred; exits ease out', () => {
+  const motion = source('motion.js');
+  const pageBody = motion.slice(motion.indexOf('export function page('), motion.indexOf('export function switchTheme('));
+  assert.match(pageBody, /if \(settled\(\)\) return;\s*firstEntrance = false;/, 'route changes skip the page choreography');
+  const titleBody = motion.slice(motion.indexOf('export function title('), motion.indexOf('export function tiles('));
+  assert.match(titleBody, /if \(settled\(\)\) \{/, 'the split title rises only on the first page');
+  assert.match(motion, /settled\(\) && !state\.seen/, 'counters on a later page show their value without counting up');
+  const outBody = motion.slice(motion.indexOf('export function overlayOut('), motion.indexOf('export function toastIn('));
+  assert.doesNotMatch(outBody, /ease: '[a-z0-9]+\.in'/, 'overlay exits ease out');
+  assert.doesNotMatch(motion, /power\d\.in'/, 'no ease-in curve in UI motion');
+  assert.match(motion, /scale: 0\.95, opacity: 0, transformOrigin: '50% 50%' \}, \{ scale: 1, opacity: 1, duration: d\(0\.28\), ease: 'expo\.out'/, 'modal grows from its centre without overshoot');
+  assert.doesNotMatch(source('components/Modal.svelte'), /origin/, 'modal ignores the click point');
+  assert.match(motion, /\[trail\]: next\[trail\], duration: 0\.3,/, 'the nav pill settles in 0.3s');
+});
+
 test('route changes are one cheap WAAPI fade per view, never drop a click, and refetch after the entrance', () => {
   const motion = source('motion.js');
   const leaveBody = motion.slice(motion.indexOf('export function leave('), motion.indexOf('export function enter('));
@@ -426,5 +441,39 @@ test('a refresh that brings the same data does not re-render, and off-screen row
   for (const key of ['projects', 'inbox', 'runs']) assert.match(store, new RegExp(`if \\(changed\\('${key}', next\\)\\) studio\\.${key} = next;`), `${key} is replaced only when it changed`);
   assert.doesNotMatch(store, /studio\.(runs|inbox|projects) = await/, 'no loader assigns a fetch result unchecked');
   const css = fs.readFileSync(path.join(STUDIO, 'styles.css'), 'utf8');
-  assert.match(css, /\.lrow\{content-visibility:auto;contain-intrinsic-size:auto 62px\}/, 'long Run and Inbox lists render only what is near the screen');
+  // The intrinsic size is the content box (61px row minus 24px padding); 62px made off-screen rows 86px tall, then shrink on paint.
+  assert.match(css, /\.lrow\{content-visibility:auto;contain-intrinsic-size:auto 37px\}/, 'long Run and Inbox lists render only what is near the screen');
+});
+
+test('worst-case data: long names, huge counts and cut-off text stay usable', () => {
+  const css = fs.readFileSync(path.join(STUDIO, 'styles.css'), 'utf8');
+  assert.match(css, /\.chead h2,\.chead h3\{[^}]*overflow-wrap:anywhere/, 'a long project path wraps instead of running under the pin button');
+  assert.match(css, /\.btn--fit\{max-width:100%;min-width:0\}/, 'a button labelled with data cannot outgrow its row');
+  assert.match(css, /\.tip\{[^}]*max-width:min\(420px,calc\(100vw - 24px\)\)/, 'long tips wrap inside the screen');
+  const projects = source('pages/ProjectsPage.svelte');
+  assert.match(projects, /class="btn btn--sm btn--fit" title=\{book\.name\}.*<Icon name="book" size="sm" \/><span class="btn__text">\{book\.name\}<\/span>/);
+  assert.match(projects, /const healthById = \$derived\(/, 'health is computed once per project');
+  assert.doesNotMatch(projects, /projectHealth\(project, studio\.runs/, 'no card filters the whole run log');
+  const bar = source('components/TopBar.svelte');
+  assert.match(bar, /const badge = \(n\) => \(n > 99 \? '99\+' : String\(n\)\);/);
+  assert.match(bar, /<span class="ibtn__badge">\{badge\(studio\.inbox\.unread\)\}<\/span>/);
+  assert.match(bar, /\{badge\(counts\[page\.id\]\)\}/);
+  const tip = source('components/Tooltip.svelte');
+  assert.match(tip, /function truncated\(start\)/, 'cut-off text shows its full value on hover');
+  assert.match(tip, /el\.closest\('\[data-tip\], \[title\]'\)/, 'an explicit tip or native title wins');
+});
+
+test('pages do not shift after their data arrives', () => {
+  const store = source('store.svelte.js');
+  assert.match(store, /studio\.pinsLoaded = true;/, 'the store says when pins are in');
+  const runs = source('pages/RunsPage.svelte');
+  assert.match(runs, /const ready = \$derived\(studio\.runsLoaded && studio\.pinsLoaded\);/, 'Runs waits for pins: the default scope depends on them');
+  assert.match(runs, /const list = \$derived\(!ready \? \[\] :/);
+  const projects = source('pages/ProjectsPage.svelte');
+  assert.match(projects, /\{#if !studio\.runsLoaded \|\| !booksLoaded\}/, 'Projects ranks and sizes cards only once runs and specbooks are in');
+  const inbox = source('pages/InboxPage.svelte');
+  assert.match(inbox, /disabled=\{!studio\.inbox\.unread\}><Icon name="check" \/>Mark all read/, 'Mark all read keeps its place when nothing is unread');
+  assert.doesNotMatch(inbox, /\{#if studio\.inbox\.unread\}<button/);
+  const css = fs.readFileSync(path.join(STUDIO, 'styles.css'), 'utf8');
+  assert.match(css, /\.kpi__foot\{[^}]*min-height:30px/, 'KPI footers reserve the chip height');
 });

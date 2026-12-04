@@ -3,7 +3,7 @@
   import { trapFocus } from '../../js/sheet.js';
   import { overlayIn, overlayOut } from '../motion.js';
 
-  let { title, sub = '', origin = null, onclose, children, foot } = $props();
+  let { title, sub = '', onclose, children, foot } = $props();
   let scrim = $state();
   let panel = $state();
   let closing = false;
@@ -26,12 +26,7 @@
   }
 
   onMount(() => {
-    let transformOrigin = null;
-    if (origin && panel) {
-      const box = panel.getBoundingClientRect();
-      transformOrigin = `${origin.x - box.left}px ${origin.y - box.top}px`;
-    }
-    overlayIn(scrim, panel, { from: 'center', origin: transformOrigin });
+    overlayIn(scrim, panel, { from: 'center' });
     (panel.querySelector('[data-autofocus]') || panel.querySelector('input, textarea, button')).focus({ preventScroll: true });
   });
 </script>

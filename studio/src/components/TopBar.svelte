@@ -20,6 +20,8 @@
   const isDark = $derived(studio.theme === 'dark' || (studio.theme === 'system' && typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches));
 
   const mag = (node) => ({ destroy: magnetic(node) });
+  // Badges stay badge-sized; the exact count is in the aria-label and on the Inbox page.
+  const badge = (n) => (n > 99 ? '99+' : String(n));
 
   function place(animate) {
     if (!nav || !pillEl) return;
@@ -83,9 +85,9 @@
     <nav class="tnav" class:is-compact={compact} aria-label="Pages" bind:this={nav}>
       <span class="tnav__pill" bind:this={pillEl}></span>
       {#each PAGES as page (page.id)}
-        <a class="tnav__item" href="#/{page.id}" aria-current={route.page === page.id ? 'page' : undefined} data-tip={page.label}>
+        <a class="tnav__item" href="#/{page.id}" aria-current={route.page === page.id ? 'page' : undefined} data-tip={counts[page.id] > 99 ? `${page.label}, ${counts[page.id]}` : page.label}>
           <Icon name={page.icon} /><span class="tnav__label">{page.label}</span>
-          {#if counts[page.id]}<span class="tnav__count" class:is-brand={page.id === 'studio' || page.id === 'inbox'}>{counts[page.id]}</span>{/if}
+          {#if counts[page.id]}<span class="tnav__count" class:is-brand={page.id === 'studio' || page.id === 'inbox'}>{badge(counts[page.id])}</span>{/if}
         </a>
       {/each}
     </nav>
@@ -93,7 +95,7 @@
       <button type="button" class="ibtn search-ibtn" onclick={onsearch} aria-label="Search"><Icon name="search" /></button>
       <button type="button" class="search-pill" onclick={onsearch} aria-label="Search" data-tip="Search  ⌘K"><Icon name="search" size="sm" /><span>Search…</span><span class="kbd">⌘K</span></button>
       <button type="button" class="ibtn" onclick={(event) => ontheme(event.currentTarget)} aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'} data-tip={isDark ? 'Light mode' : 'Dark mode'}><Icon name={isDark ? 'sun' : 'moon'} /></button>
-      <button type="button" class="ibtn" onclick={(event) => onbell(event.currentTarget)} aria-label={studio.inbox.unread ? `Inbox, ${studio.inbox.unread} unread` : 'Inbox'} data-tip="Inbox"><Icon name="bell" />{#if studio.inbox.unread}<span class="ibtn__badge">{studio.inbox.unread}</span>{/if}</button>
+      <button type="button" class="ibtn" onclick={(event) => onbell(event.currentTarget)} aria-label={studio.inbox.unread ? `Inbox, ${studio.inbox.unread} unread` : 'Inbox'} data-tip="Inbox"><Icon name="bell" />{#if studio.inbox.unread}<span class="ibtn__badge">{badge(studio.inbox.unread)}</span>{/if}</button>
       {#if waiting}
         <button type="button" class="btn btn--brand" use:mag onclick={onneeds} aria-label={`Needs you, ${waiting}`}><Icon name="bolt" /><span class="btn__label">Needs you · </span>{waiting}</button>
       {/if}

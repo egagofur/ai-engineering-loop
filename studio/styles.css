@@ -41,7 +41,7 @@ input,textarea,select{font:inherit;color:inherit}
 .search-pill{height:44px;display:inline-flex;align-items:center;gap:10px;padding:0 8px 0 14px;border-radius:var(--r-pill);background:var(--raised);box-shadow:inset 0 0 0 1px var(--line),var(--shadow);font-size:var(--fs-md);font-weight:600;color:var(--muted)}
 .search-pill:hover{background:var(--card)}
 .kbd{min-width:28px;height:24px;padding:0 7px;border-radius:8px;display:inline-grid;place-items:center;font-size:var(--fs-2xs);font-weight:700;color:var(--ink);background:var(--card-2);box-shadow:inset 0 0 0 1px var(--line)}
-.ibtn{position:relative;width:44px;height:44px;flex:none;display:grid;place-items:center;border-radius:50%;background:var(--raised);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line),var(--shadow);transition:background-color .2s var(--ease)}
+.ibtn{position:relative;width:44px;height:44px;flex:none;display:grid;place-items:center;border-radius:50%;background:var(--raised);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line),var(--shadow);transition:background-color .2s var(--ease),transform .16s var(--ease)}
 .ibtn:hover{background:var(--card)}
 .ibtn--sm{width:34px;height:34px}
 .ibtn--sm .ico{width:17px;height:17px}
@@ -56,11 +56,14 @@ input,textarea,select{font:inherit;color:inherit}
 /* Buttons */
 .btn{height:42px;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:0 16px;border-radius:var(--r-pill);font-size:var(--fs-md);font-weight:600;white-space:nowrap;background:var(--raised);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line-2);transition:background-color .2s var(--ease),transform .16s var(--ease)}
 .btn:hover{background:var(--card)}
-.btn:active:not(:disabled){transform:scale(.97)}
+.btn:active:not(:disabled),.ibtn:active:not(:disabled){transform:scale(.97)}
 .btn:disabled{opacity:.45;cursor:not-allowed}
 .btn .ico{width:18px;height:18px}
 .btn--sm{height:34px;padding:0 12px;font-size:var(--fs-sm)}
 .btn--sm .ico{width:16px;height:16px}
+/* A button whose label is data (a specbook name): it may not outgrow its row, and the label truncates. */
+.btn--fit{max-width:100%;min-width:0}
+.btn__text{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .btn--primary{background:var(--accent);color:var(--accent-ink);box-shadow:var(--shadow-primary)}
 .btn--primary:hover{background:var(--accent-hi)}
 .btn--brand{background:var(--brand);color:var(--brand-ink);box-shadow:var(--shadow-primary)}
@@ -108,7 +111,7 @@ input,textarea,select{font:inherit;color:inherit}
 .kpi__label .ico{width:17px;height:17px}
 .kpi__value{margin-top:10px;font-size:var(--fs-3xl);font-weight:600;letter-spacing:-.01em;line-height:1.1}
 .kpi__value small{font-size:var(--fs-lg);font-weight:600;color:var(--tile-muted)}
-.kpi__foot{margin-top:auto;padding-top:8px;display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px;font-size:var(--fs-xs);font-weight:600;color:var(--tile-muted)}
+.kpi__foot{margin-top:auto;padding-top:8px;min-height:30px;display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px;font-size:var(--fs-xs);font-weight:600;color:var(--tile-muted)}
 .chip-mini{height:22px;padding:0 9px;border-radius:var(--r-pill);display:inline-flex;align-items:center;gap:5px;font-size:var(--fs-2xs);font-weight:700;color:var(--ink);background:var(--raised);box-shadow:inset 0 0 0 1px var(--line)}
 .kpi--ink .chip-mini{background:var(--ink-card-panel);color:var(--ink-card-text);box-shadow:inset 0 0 0 1px var(--ink-card-line)}
 .chip-mini.is-brand{background:var(--brand-soft);color:var(--brand);box-shadow:none}
@@ -130,7 +133,7 @@ input,textarea,select{font:inherit;color:inherit}
 .card--col{display:flex;flex-direction:column}
 .chead{display:flex;flex-wrap:wrap;align-items:center;gap:10px;min-height:32px;margin-bottom:14px}
 .chead__text{flex:1;min-width:0}
-.chead h2,.chead h3{font-size:var(--fs-lg);font-weight:600;letter-spacing:-.005em;line-height:1.25}
+.chead h2,.chead h3{font-size:var(--fs-lg);font-weight:600;letter-spacing:-.005em;line-height:1.25;overflow-wrap:anywhere}
 .chead p{margin-top:2px;font-size:var(--fs-sm);color:var(--muted)}
 .eyebrow{display:block;font-size:var(--fs-xs);font-weight:600;color:var(--muted)}
 .section-label{display:block;margin:18px 0 8px;font-size:var(--fs-2xs);font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
@@ -243,7 +246,8 @@ input,textarea,select{font:inherit;color:inherit}
 .toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:var(--gap)}
 .toolbar .grow{flex:1}
 .list-card{padding:6px}
-.lrow{content-visibility:auto;contain-intrinsic-size:auto 62px}
+/* Intrinsic size is the content box: a 61px row minus its 24px padding. 62px here made every off-screen row 86px, then shrink on paint. */
+.lrow{content-visibility:auto;contain-intrinsic-size:auto 37px}
 .lrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:14px;width:100%;padding:12px 14px;border-radius:var(--r-row);transition:background-color .2s var(--ease)}
 .lrow:hover{background:var(--card-2)}
 .lrow.is-unread .cell b::before{content:"";display:inline-block;width:7px;height:7px;margin:0 8px 1px 0;border-radius:50%;background:var(--brand)}
@@ -329,7 +333,7 @@ input,textarea,select{font:inherit;color:inherit}
 .finder__item .cell{flex:1}
 .finder__ico{width:34px;height:34px;flex:none;border-radius:var(--r-sm);display:grid;place-items:center;background:var(--card-2)}
 .finder__foot{display:flex;gap:14px;padding:10px 16px;border-top:1px solid var(--line);font-size:var(--fs-xs);color:var(--muted)}
-.tip{position:fixed;z-index:90;pointer-events:none;padding:6px 10px;border-radius:9px;background:var(--ink);color:var(--bg);font-size:var(--fs-sm);font-weight:600;white-space:pre;box-shadow:var(--shadow)}
+.tip{position:fixed;z-index:90;pointer-events:none;padding:6px 10px;border-radius:9px;background:var(--ink);color:var(--bg);font-size:var(--fs-sm);font-weight:600;white-space:pre-line;max-width:min(420px,calc(100vw - 24px));overflow-wrap:anywhere;box-shadow:var(--shadow)}
 .pop{position:fixed;z-index:70;width:min(380px,calc(100vw - 20px));overflow:hidden;border-radius:18px;background:var(--card);box-shadow:var(--shadow-lg),inset 0 0 0 1px var(--line)}
 .pop__head{display:flex;align-items:center;padding:14px 16px 10px}
 .pop__head b{flex:1;font-size:var(--fs-lg);font-weight:600}
@@ -448,7 +452,7 @@ input,textarea,select{font:inherit;color:inherit}
 .botmark__shine{fill:none;stroke:var(--brand-ink);stroke-width:2.2;stroke-linecap:round;opacity:.45}
 .botmark__eye{fill:var(--ink-card)}
 .brand__mark--bot{background:transparent;width:40px;height:40px}
-.brand:hover .botmark__eye{transform-box:fill-box;transform-origin:center;animation:blink .32s var(--ease)}
+@media (hover:hover) and (pointer:fine){.brand:hover .botmark__eye{transform-box:fill-box;transform-origin:center;animation:blink .32s var(--ease)}}
 @keyframes blink{50%{transform:scaleY(.12)}}
 @media (prefers-reduced-motion:reduce){.brand:hover .botmark__eye{animation:none}}
 
@@ -465,7 +469,7 @@ input,textarea,select{font:inherit;color:inherit}
 .lanes__tick{position:absolute;top:2px;translate:-50% 0;font-style:normal;font-size:var(--fs-2xs);color:var(--muted);font-variant-numeric:tabular-nums}
 .lanes__grid{position:absolute;top:0;bottom:0;width:1px;background:var(--line)}
 .lanes__bar{position:absolute;height:26px;min-width:6px;padding:0 8px;border-radius:var(--r-pill);display:flex;align-items:center;overflow:hidden;background:var(--ink);color:var(--card);font-size:var(--fs-2xs);font-weight:600;transition:translate .2s var(--ease),box-shadow .2s var(--ease)}
-.lanes__bar:hover{translate:0 -1px;box-shadow:0 4px 12px var(--line-2)}
+@media (hover:hover) and (pointer:fine){.lanes__bar:hover{translate:0 -1px;box-shadow:0 4px 12px var(--line-2)}}
 .lanes__bar:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 .lanes__bar.is-brand,.lanes__bar.is-live{background:var(--brand);color:var(--brand-ink)}
 .lanes__bar.is-bad{background:var(--bad);color:var(--card)}
@@ -500,7 +504,7 @@ input,textarea,select{font:inherit;color:inherit}
 .kanban__empty{padding:18px 8px;border-radius:var(--r-md);border:1px dashed var(--line-2);text-align:center;font-size:var(--fs-xs);color:var(--muted)}
 .kanban__help{margin-top:8px;font-size:var(--fs-xs)}
 .kcard{flex:none;display:flex;flex-direction:column;gap:8px;width:100%;padding:12px 14px;text-align:left;border-radius:var(--r-md);background:var(--card);box-shadow:var(--shadow),inset 0 0 0 1px var(--line);cursor:grab;transition:translate .2s var(--ease),box-shadow .2s var(--ease),opacity .15s var(--ease)}
-.kcard:hover{translate:0 -1px}
+@media (hover:hover) and (pointer:fine){.kcard:hover{translate:0 -1px}}
 .kcard:active{cursor:grabbing}
 .kcard:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .kcard.is-dragging{opacity:.4}
@@ -655,7 +659,7 @@ input,textarea,select{font:inherit;color:inherit}
 /* Drawings */
 .drawings{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
 .dcard{display:flex;flex-direction:column;gap:8px;padding:8px 8px 12px;text-align:left;border-radius:var(--r-lg);background:var(--card);box-shadow:var(--shadow),inset 0 0 0 1px var(--line);transition:translate .2s var(--ease),box-shadow .2s var(--ease)}
-.dcard:hover{translate:0 -2px}
+@media (hover:hover) and (pointer:fine){.dcard:hover{translate:0 -2px}}
 .dcard:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .dcard__thumb{height:150px;display:grid;place-items:center;overflow:hidden;border-radius:var(--r-md);background:var(--paper);color:var(--muted);box-shadow:inset 0 0 0 1px var(--line)}
 .dcard__thumb img{max-width:100%;max-height:100%;object-fit:contain}
