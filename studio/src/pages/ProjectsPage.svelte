@@ -20,12 +20,23 @@
   let problem = $state(null);
   let timer = null;
   let books = $state([]);
+  let booksLoaded = $state(false);
   let erdFor = $state(null);
   let drawingsFor = $state(null);
   const booksFor = (id) => books.filter((book) => (book.projects || []).includes(id));
 
-  const runsFor = (id) => studio.runs.filter((run) => run.projectId === id);
-  const ranked = $derived(pinnedFirst(studio.projects).map((project) => ({ project, status: projectHealth(project, studio.runs, { now: studio.now }).status })));
+  // Group the run log once and compute each project's health once: per-card filters over every Run grew with projects × runs.
+  const runsByProject = $derived.by(() => {
+    const map = new Map();
+    for (const run of studio.runs) {
+      if (!map.has(run.projectId)) map.set(run.projectId, []);
+      map.get(run.projectId).push(run);
+    }
+    return map;
+  });
+  const runsFor = (id) => runsByProject.get(id) || [];
+  const healthById = $derived(new Map(studio.projects.map((project) => [project.id, projectHealth(project, runsFor(project.id), { now: studio.now })])));
+  const ranked = $derived(pinnedFirst(studio.projects).map((project) => ({ project, status: healthById.get(project.id).status })));
   const active = $derived(ranked.filter((item) => item.status !== 'inactive' || studio.pinned.includes(item.project.id)).map((item) => item.project));
   const inactive = $derived(ranked.filter((item) => item.status === 'inactive' && !studio.pinned.includes(item.project.id)).map((item) => item.project));
 
@@ -61,7 +72,7 @@
   }
 
   onMount(() => {
-    fetchSpecbooks().then((list) => { books = list; }).catch(() => {});
+    fetchSpecbooks().then((list) => { books = list; }).catch(() => {}).finally(() => { booksLoaded = true; });
     poll();
     const stop = page(root);
     return () => {
@@ -107,7 +118,7 @@
 
   {#snippet projectCard(project)}
     {@const runs = runsFor(project.id)}
-    {@const health = projectHealth(project, studio.runs, { now: studio.now })}
+    {@const health = healthById.get(project.id)}
       <section class="card s-4 xl-6 lg-12 card--col" aria-label={project.name}>
         <header class="chead">
           <div class="chead__text"><h2>{project.name}</h2><p><span class="health is-{HEALTH[health.status].tone}"><i></i>{HEALTH[health.status].label}</span>{health.lastAt ? ` · last Run ${relative(new Date(health.lastAt).toISOString(), studio.now)}` : ''}</p></div>
@@ -132,16 +143,21 @@
           <button type="button" class="btn btn--sm" onclick={() => (erdFor = project)}><Icon name="sketch" size="sm" />Database</button>
           <button type="button" class="btn btn--sm" onclick={() => (drawingsFor = project)}><Icon name="file" size="sm" />Drawings</button>
           {#each booksFor(project.id) as book (book.id)}
-            <button type="button" class="btn btn--sm" onclick={() => go('specbook', { project: project.id, book: book.id })}><Icon name="book" size="sm" />{book.name}</button>
+            <button type="button" class="btn btn--sm btn--fit" title={book.name} onclick={() => go('specbook', { project: project.id, book: book.id })}><Icon name="book" size="sm" /><span class="btn__text">{book.name}</span></button>
           {/each}
         </div>
       </section>
   {/snippet}
 
+  <!-- Health ranks the cards and the run log sizes them: wait for both so cards do not reorder and grow after paint. -->
+  {#if !studio.runsLoaded || !booksLoaded}
+    <div class="card mt-14"><p class="empty">Reading the run log…</p></div>
+  {:else}
   <div class="grid mt-14">
     {#each active as project (project.id)}{@render projectCard(project)}{/each}
   </div>
-  {#if inactive.length}
+  {/if}
+  {#if studio.runsLoaded && booksLoaded && inactive.length}
     <details class="inactive-group">
       <summary>Inactive · {inactive.length} project{inactive.length === 1 ? '' : 's'} with no Run in 14 days</summary>
       <div class="grid">{#each inactive as project (project.id)}{@render projectCard(project)}{/each}</div>

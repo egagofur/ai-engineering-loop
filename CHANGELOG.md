@@ -4,11 +4,19 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 ## Unreleased
 
+### Loop
 - `run --reopen` is refused once the iteration reaches the loop ceiling; only `--by <person> --human-approved` continues. Agents were reading the `ITERATION_CEILING` tier as permission and reached iteration 8 to 11 on comment nits.
 - `escalation approve --run <id> --by <person>` records a human approval (`human-approval.json`); a HUMAN-tier PASS needs it, so `verdict.humanApproved` can no longer be self-written.
 - `gate maker --from-git` reports every added comment `file:line` (`commentWarnings`); `NOCOMMENT-*` findings carry the full `lines` list.
 - Claimed-vs-reality: an `L3 waived: <reason>` reason may contain `;` and `,`.
 - AC `verify.command` matching ignores secret redaction and `--shell` quoting, so an AC with an env secret in its command can be proven.
+
+### Studio
+- Pages no longer jump after their data loads: Projects waits for the run log and specbooks before ranking and sizing its cards (layout shift 0.54 → 0), Runs waits for pins before picking its default scope, Inbox keeps "Mark all read" in place (disabled when nothing is unread), KPI footers reserve the chip height, and off-screen list rows reserve their real height (`contain-intrinsic-size` 62px → 37px content box).
+- Motion: icon buttons scale on press like buttons; hover lifts on cards, bars and the logo blink run only with a fine pointer; a tooltip opened right after another appears at once.
+- Motion: the page entrance (rising title, tilting tiles, counters) plays once per visit; switching pages keeps only the short slide. Modals grow from their centre (0.95 → 1, no bounce), every exit eases out, and the nav pill settles in 0.3s instead of 0.55s. `studio/DESIGN.md` §6 matches.
+- Long and extreme data: text cut off with an ellipsis shows its full value in a tooltip; long project paths wrap instead of running under the pin; a long specbook name truncates instead of widening the page on phones; unread badges cap at `99+` (the full count stays in the label); the Projects page computes each project's health once instead of filtering the whole run log per card.
+- Contributors: `npm run dev:studio` serves Studio from source with hot reload and a dev-only data toggle (`?data=worst|empty|one|huge`, `?delay=ms`) for edge-case and loading-state checks. Not shipped.
 
 ## 4.0.0 - 2026-12-02
 
