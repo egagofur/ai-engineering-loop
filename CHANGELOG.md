@@ -6,13 +6,28 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 ## 4.1.0 - 2026-12-13
 
-Proofs outlive the Run and a check counts only after it was seen to fail. Bench can now compare the same host and model with and without AEL.
+Proofs outlive the Run and a check counts only after it was seen to fail. Bench can now compare the same host and model with and without AEL. Also in this release: a hard stop at the loop's iteration ceiling, less gate friction, and Studio layout and motion fixes.
 
+### Proofs and bench
 - **Proof ledger.** `gate delivery` records each AC proven by a command in `.ai-engineering-loop/proofs.json` (tracked) with the git blob hash of the files it covers (AC `covers` globs, else the non-test files of the diff). `ael proofs status [--check]`, `ael proofs cover <path>` (`NO RULE` when nothing covers it), `ael proofs retire <row> --reason`. See `ael docs proof-ledger`.
 - **Stale proofs block the gate.** A diff touching code an earlier proof covers must re-run that proof: default `verify` adds it, and `gate verification` (backstop `gate judge`) refuses with `PROOF_STALE` until it passed. Delivery re-hashes the row.
 - **`ael verify mutate`.** Fail-once proof for a Run: each AC command must fail with the change reverted, and small operator mutants on the changed lines must be caught. Crash-safe in-place edits, result in `RUN_DIR/mutation.json` bound to the gated diff; `--equivalent <id> --reason` records a mutant that cannot change behaviour.
 - **`fail_once` gate.** `- **fail_once**: T2` in `verification.md` makes Judge PASS at that tier and above require the fail-once proof (`FAIL_ONCE_UNPROVEN`, `MUTANT_SURVIVED`); `verify.waiveFailOnce` covers behaviour-preserving ACs. `ael init` writes it for new projects; existing projects are unchanged until they add it. `ael step` names `verify mutate` when it is missing.
 - **Bench with and without AEL.** Scenarios can carry `hiddenChecks` (files the agent never sees, run after the host exits); `ael bench --control` runs the same scenarios with no AEL in the repo; `ael bench headline <aelBenchId> <controlBenchId>` prints the one-line comparison. The T1/T2 scenarios carry hidden checks. Bench ablation gains `ledger` and `mutation`.
+
+### Loop
+- `run --reopen` is refused once the iteration reaches the loop ceiling; only `--by <person> --human-approved` continues. Agents were reading the `ITERATION_CEILING` tier as permission and reached iteration 8 to 11 on comment nits.
+- `escalation approve --run <id> --by <person>` records a human approval (`human-approval.json`); a HUMAN-tier PASS needs it, so `verdict.humanApproved` can no longer be self-written.
+- `gate maker --from-git` reports every added comment `file:line` (`commentWarnings`); `NOCOMMENT-*` findings carry the full `lines` list.
+- Claimed-vs-reality: an `L3 waived: <reason>` reason may contain `;` and `,`.
+- AC `verify.command` matching ignores secret redaction and `--shell` quoting, so an AC with an env secret in its command can be proven.
+
+### Studio
+- Pages no longer jump after their data loads: Projects waits for the run log and specbooks before ranking and sizing its cards (layout shift 0.54 → 0), Runs waits for pins before picking its default scope, Inbox keeps "Mark all read" in place (disabled when nothing is unread), KPI footers reserve the chip height, and off-screen list rows reserve their real height (`contain-intrinsic-size` 62px → 37px content box).
+- Motion: icon buttons scale on press like buttons; hover lifts on cards, bars and the logo blink run only with a fine pointer; a tooltip opened right after another appears at once.
+- Motion: the page entrance (rising title, tilting tiles, counters) plays once per visit; switching pages keeps only the short slide. Modals grow from their centre (0.95 → 1, no bounce), every exit eases out, and the nav pill settles in 0.3s instead of 0.55s. `studio/DESIGN.md` §6 matches.
+- Long and extreme data: text cut off with an ellipsis shows its full value in a tooltip; long project paths wrap instead of running under the pin; a long specbook name truncates instead of widening the page on phones; unread badges cap at `99+` (the full count stays in the label); the Projects page computes each project's health once instead of filtering the whole run log per card.
+- Contributors: `npm run dev:studio` serves Studio from source with hot reload and a dev-only data toggle (`?data=worst|empty|one|huge`, `?delay=ms`) for edge-case and loading-state checks. Not shipped.
 
 ## 4.0.0 - 2026-12-02
 

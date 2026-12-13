@@ -22,7 +22,9 @@
   const projectOptions = $derived([{ id: 'all', label: 'All projects' }, ...(studio.pinned.length ? [{ id: 'pinned', label: 'Pinned projects' }] : []), ...pinnedFirst(studio.projects).map((item) => ({ id: item.id, label: item.name, hint: studio.pinned.includes(item.id) ? 'pinned' : undefined }))]);
   const projectName = $derived(project ? (studio.projects.find((item) => item.id === project) || {}).name : null);
   const cardRuns = $derived(studio.runs.reduce((map, run) => (run.card ? map.set(run.card.key, (map.get(run.card.key) || 0) + 1) : map), new Map()));
-  const list = $derived(studio.runs.filter((run) => (scope === 'pinned' ? studio.pinned.includes(run.projectId) : !project || run.projectId === project) && (status === 'all' || (status === 'live' ? run.outcome === 'in_progress' : status === 'done' ? run.outcome === 'delivered' : !['in_progress', 'delivered'].includes(run.outcome)))));
+  // The default scope depends on pins; listing before they load shows the wrong rows, then jumps.
+  const ready = $derived(studio.runsLoaded && studio.pinsLoaded);
+  const list = $derived(!ready ? [] : studio.runs.filter((run) => (scope === 'pinned' ? studio.pinned.includes(run.projectId) : !project || run.projectId === project) && (status === 'all' || (status === 'live' ? run.outcome === 'in_progress' : status === 'done' ? run.outcome === 'delivered' : !['in_progress', 'delivered'].includes(run.outcome)))));
   const days = $derived(groupByDay(list, studio.now));
   const columns = $derived(runColumns(list));
   const timeline = $derived(days.slice(0, 7).map((day) => ({ label: day.label, plan: dayLanes(day.items, Date.parse(day.date), studio.now) })));
@@ -75,7 +77,7 @@
         <DayLanes plan={day.plan} onopen={openRun} />
       </section>
     {:else}
-      <p class="empty">{studio.runsLoaded ? 'No Run matches.' : 'Reading the run log…'}</p>
+      <p class="empty">{ready ? 'No Run matches.' : 'Reading the run log…'}</p>
     {/each}
   {:else}
   <section class="card card--flush list-card" aria-label="Run log">
@@ -95,7 +97,7 @@
         </button>
       {/each}
     {:else}
-      <p class="empty">{studio.runsLoaded ? 'No Run matches.' : 'Reading the run log…'}</p>
+      <p class="empty">{ready ? 'No Run matches.' : 'Reading the run log…'}</p>
     {/each}
   </section>
   {/if}

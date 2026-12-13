@@ -369,7 +369,7 @@ listed in §6.
   - Foot: actions, right-aligned.
 - **Modal:**
   - Centred; 500px (760 wide variant); radius 28.
-  - Grows from the click point (§6.6).
+  - Grows from its own centre, no overshoot (§6.6).
   - Becomes a bottom sheet on phones.
 - **Popover (`pop`):**
   - Anchored under its trigger.
@@ -431,14 +431,15 @@ The reference simulates a live studio, and AEL has real live data (SSE
 | power3.out | `cubic-bezier(.25,1,.5,1)` | rows, count-up, hover lift, magnetic |
 | power3.inOut | `cubic-bezier(.76,0,.24,1)` | title mark, pill stretch, moving bars |
 | power2.inOut | `cubic-bezier(.65,0,.35,1)` | line draw, theme circle |
-| power2.in / power3.in | `cubic-bezier(.32,0,.67,0)` / `(.5,0,.75,0)` | exits |
-| back.out(s) | overshoot; generate as CSS `linear()` from the formula | s = 1.4 KPI · 1.5 modal · 1.6 dialog · 1.8 toast · 2 popover · 2.4 flash · 3 pop |
+| back.out(s) | overshoot; generate as CSS `linear()` from the formula | s = 1.4 KPI · 1.6 dialog · 1.8 toast · 2 popover · 2.4 flash · 3 pop (never on modals) |
 | elastic.out(1, .45) | generate as `linear()` | the dropped bar "squish" |
 | Duration helper | `d(x) = reducedMotion ? 0 : x` | every entrance and exit goes through it |
 
-Exits are shorter than entrances, roughly 0.15–0.32s against 0.4–0.85s.
+Exits are shorter than entrances, roughly 0.15–0.28s against 0.28–0.85s, and ease **out** (power2.out / power3.out): an ease-in exit sits still for its first frames, exactly when the user is watching. No ease-in anywhere in the UI.
 
 ### 6.2 Page load choreography (Studio, desktop)
+
+This plays **once per visit**, on the first page shown. Route changes (tab clicks, `g s` / `g i` shortcuts) happen dozens of times a day, so they get only the 320ms view slide: title, tiles, cards, rows and counters render in their final state. `page()` in `motion.js` enforces this.
 
 All times are seconds from mount. "×i" means per-item stagger.
 
@@ -481,10 +482,10 @@ states work afterwards.
 ### 6.4 Stretchy active pill (nav, segmented control, tab bar)
 - **Shape.** The pill is one shape clipped by `inset(t r b l round R)` and
   tweened as four edge values.
-- **Moving right:** the right edge leads (0.36s, power3.out) and the left edge
-  trails (0.55s, power3.inOut). The pill stretches across both items, then
+- **Moving right:** the right edge leads (0.20s, power3.out) and the left edge
+  trails (0.30s, power3.inOut). The pill stretches across both items, then
   contracts. Moving left mirrors this.
-- **Cross axis:** top and bottom move together (0.45s, power3.inOut).
+- **Cross axis:** top and bottom move together (0.25s, power3.inOut).
 - **No animation on first paint.** It snaps there.
 - **Resize:** recompute on resize with a ResizeObserver and after
   `document.fonts.ready`.
@@ -511,13 +512,13 @@ states work afterwards.
 | Layer | Open | Close |
 |---|---|---|
 | Scrim | opacity 0 → 1, 0.30s | → 0, 0.22–0.25s |
-| Drawer (desktop) | xPercent 104 → 0, 0.60s expo.out; then body children y 14 → 0, 0.5s power3.out, 0.12s delay | → xPercent 104, 0.32s power3.in |
+| Drawer (desktop) | xPercent 104 → 0, 0.60s expo.out; then body children y 14 → 0, 0.5s power3.out, 0.12s delay | → xPercent 104, 0.28s power3.out |
 | Drawer (phone) | yPercent 100 → 0 | → yPercent 100 |
-| Modal (desktop) | scale 0.86 → 1 and opacity 0 → 1, **origin at the click point**, 0.50s back.out(1.5) | scale 0.94 and opacity 0, 0.20s power2.in |
-| Modal (phone) | yPercent 100 → 0, 0.55s expo.out | → 100, 0.30s power3.in |
-| Popover | scale 0.92, y −6, opacity 0 → rest, origin at the anchor, 0.40s back.out(2) | scale 0.96, opacity 0, 0.15s power2.in |
+| Modal (desktop) | scale 0.95 → 1 and opacity 0 → 1, **origin at its own centre** (a modal is not anchored to a trigger), 0.28s expo.out, no overshoot | scale 0.96 and opacity 0, 0.18s power2.out |
+| Modal (phone) | yPercent 100 → 0, 0.55s expo.out | → 100, 0.28s power3.out |
+| Popover | scale 0.92, y −6, opacity 0 → rest, origin at the anchor, 0.40s back.out(2) | scale 0.96, opacity 0, 0.15s power2.out |
 | Dialog (sign-in style) | y −18, scale 0.97 → rest, 0.45s back.out(1.6) | y −10, scale 0.97, opacity 0, 0.18s power2.in |
-| Toast | y 30, scale 0.94, opacity 0 → rest, 0.50s back.out(1.8) | y 16, opacity 0, 0.25s power2.in; dragging down follows the finger 1:1 (upward at 0.2×) and springs back over 0.5s if not dismissed |
+| Toast | y 30, scale 0.94, opacity 0 → rest, 0.50s back.out(1.8) | y 16, opacity 0, 0.20s power2.out; dragging down follows the finger 1:1 (upward at 0.2×) and springs back over 0.5s if not dismissed |
 | Tooltip | y −4, opacity 0 → rest, 0.25s power3.out | instant |
 
 Layer rules:
@@ -540,13 +541,11 @@ Layer rules:
 
 ### 6.8 Route change
 - Order the pages by nav index.
-- **Leave:**
-  - visible cards fade, drop 8px and shrink to 0.985 (0.18s total, power2.in,
-    stagger spread over at most 0.06s);
-  - the header fades and moves up 6px;
-  - the view slides 16px opposite to the direction of travel.
-- **Enter:** the new view slides in from 26px on the travel side (0.7s,
-  expo.out), then that page's own load choreography runs.
+- **Leave:** the whole view fades and slips 10px toward where we came from
+  (0.11s, power3.out). One WAAPI animation, no per-card work.
+- **Enter:** the new view slides in from 14px on the travel side (0.32s,
+  expo.out). The page's own load choreography (§6.2) does **not** run again:
+  it plays once per visit.
 - **Phones:** a simple fade (y 10, 0.4s) instead of the slide.
 - After the swap, scroll to top.
 
@@ -639,7 +638,7 @@ the WebGL performance cost.
 | Reference | AEL |
 |---|---|
 | Session drawer (time, status, people, note, actions) | **Run drawer**: hero strip (stage chip, then elapsed on the right); sections GOAL (Formatted / Markdown segmented control), FINDINGS, PULL REQUEST, RECEIPT, UNCONFIRMED ASSUMPTIONS, OTHER STEPS; foot `Freeze as …` / `Look at the sketch` / `Open in host` hint. This replaces the bottom Details sheet. |
-| Modal from the click point | **Freeze confirm**: asks for a name once when no valid actor exists; otherwise freeze directly |
+| Modal | **Freeze confirm**: asks for a name once when no valid actor exists; otherwise freeze directly |
 | Popover (notifications) | **Waits**: one row per wait, with "Mark all read" |
 | Finder `⌘K` | Groups: Projects, Runs (by task), Pages, Actions (Freeze when available) |
 | Toast with Undo | "Goal frozen as Ega." **without** Undo. Errors use the warn variant with the fix text (`freezeFailure`). |
