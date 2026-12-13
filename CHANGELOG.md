@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 ## Unreleased
 
+## 4.1.0 - 2026-12-13
+
+Proofs outlive the Run and a check counts only after it was seen to fail. Bench can now compare the same host and model with and without AEL.
+
 - **Proof ledger.** `gate delivery` records each AC proven by a command in `.ai-engineering-loop/proofs.json` (tracked) with the git blob hash of the files it covers (AC `covers` globs, else the non-test files of the diff). `ael proofs status [--check]`, `ael proofs cover <path>` (`NO RULE` when nothing covers it), `ael proofs retire <row> --reason`. See `ael docs proof-ledger`.
 - **Stale proofs block the gate.** A diff touching code an earlier proof covers must re-run that proof: default `verify` adds it, and `gate verification` (backstop `gate judge`) refuses with `PROOF_STALE` until it passed. Delivery re-hashes the row.
 - **`ael verify mutate`.** Fail-once proof for a Run: each AC command must fail with the change reverted, and small operator mutants on the changed lines must be caught. Crash-safe in-place edits, result in `RUN_DIR/mutation.json` bound to the gated diff; `--equivalent <id> --reason` records a mutant that cannot change behaviour.
