@@ -92,10 +92,16 @@
             ],
             "properties": {
               "command": { "type": "string", "minLength": 1 },
+              "waiveFailOnce": { "description": "Optional (P-04). Why this AC's command is not expected to fail with the change reverted (a behaviour-preserving refactor). Skips only the revert check of the fail_once gate; planted mutants still count.", "type": "string", "minLength": 1 },
               "key": { "enum": ["build", "typecheck", "lint", "security", "test_unit", "test_related", "test_all", "property", "fuzz", "mutation", "coverage", "benchmark", "smoke", "contract", "e2e", "pentest", "formal"] },
               "layer": { "enum": ["L1", "L2", "L3", "LF"] }
             },
             "additionalProperties": false
+          },
+          "covers": {
+            "description": "Optional (P-01). Globs of the files this AC's proof covers in the proof ledger (.ai-engineering-loop/proofs.json). Default: the non-test files of the gated diff.",
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 }
           },
           "crossComponent": {
             "description": "Optional (#110). true when the AC crosses a component boundary; claimed-vs-reality then needs L3 (end-to-end) evidence or an 'L3 waived: <reason>' Layer cell before gate review.",

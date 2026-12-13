@@ -201,6 +201,12 @@ npx ai-engineering-loop bench compare <benchIdA> <benchIdB>
 
 It scores every gate from real Run artifacts and writes a report plus a `hardening.md` that links each violation to the skill instruction it broke. It does not route work or recommend a model. Expect it to be slow: one T0 scenario took about 18 minutes on grok-4.7 (high). See [Bench](core/bench.md).
 
+To measure what AEL adds, run the same scenarios once more with `--control` (no AEL in the repo, plain task prompt) and compare the hidden checks the agent never saw: `ael bench headline <aelBenchId> <controlBenchId>`.
+
+### Proofs that outlive the Run
+
+Every delivered AC proven by a command is recorded in `.ai-engineering-loop/proofs.json` with a hash of the code it covers. When a later change touches that code, AEL runs the proof again before the change can pass, and `ael proofs status --check` flags proofs whose code changed outside a Run. `ael verify mutate` shows each AC check fails on the old code and on small planted bugs; new projects require it at T2. See [Proof ledger](core/proof-ledger.md).
+
 ## Safety without the scary dashboard
 
 The Loop keeps a few promises:

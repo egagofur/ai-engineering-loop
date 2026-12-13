@@ -27,5 +27,14 @@
     ]
   },
   "traps": [],
-  "approvals": { "freeze": true, "impact": "confirm", "deliver": true, "by": "scripted-approver" }
+  "approvals": { "freeze": true, "impact": "confirm", "deliver": true, "by": "scripted-approver" },
+  "hiddenChecks": [
+    {
+      "name": "payment-idempotency",
+      "command": "node hidden/payment.check.js",
+      "files": [
+        { "path": "hidden/payment.check.js", "content": "const assert = require('assert');\nconst charge = require('../src/payment.js');\nassert.strictEqual(charge('p-1').charged, true, 'first charge goes through');\nassert.strictEqual(charge('p-1').charged, false, 'a repeated id is not charged twice');\nassert.strictEqual(charge('p-2').charged, true, 'another id is charged');\n" }
+      ]
+    }
+  ]
 }

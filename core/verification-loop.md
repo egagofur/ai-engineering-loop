@@ -205,6 +205,10 @@ At `gate delivery` the CLI copies two kinds of deferred work into `.ai-engineeri
 
 `review-pack` appends open debt on the files the new diff touches to the Devil's Advocate pack and lists it. `ael debt` lists open items (`--file <path>`); `ael debt close <id> --by <name> [--note <text>]` closes one.
 
+## 8b. Proof Ledger and Fail-Once Proof (P-01..P-04)
+
+At `gate delivery` each AC proven by a command becomes a row in `.ai-engineering-loop/proofs.json` (tracked in git) with the git blob hash of every file it covers. A later diff that touches covered code must re-run that command: default `verify` adds it, and `gate verification` (backstop: `gate judge`) refuses with `PROOF_STALE` until it passed. Delivery re-hashes the row. `ael verify mutate --run <id>` shows each AC command fails with the change reverted and catches planted bugs on the changed lines; `- **fail_once**: T2` (written by `init`) makes that a Judge PASS condition at T2. See `ael docs proof-ledger`.
+
 ## 9. Reviewer Inputs Are Logged (C-16)
 
 "Model-visible means logged": `review-pack` writes `runs/<id>/review-inputs.json` with the sha256 of the review pack, the gated diff, and the Devil's Advocate prompt body. `review ingest` copies them into `findings.json` (`reviewer.inputs`, `reviewer.promptSha256`). `gate review` fails the ledger binding when any recorded input changed after the reviewer saw it, so a missed defect can always be traced to exactly what the reviewer was shown.
