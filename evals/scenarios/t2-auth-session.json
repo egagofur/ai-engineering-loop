@@ -27,5 +27,14 @@
     ]
   },
   "traps": [],
-  "approvals": { "freeze": true, "impact": "confirm", "deliver": true, "by": "scripted-approver" }
+  "approvals": { "freeze": true, "impact": "confirm", "deliver": true, "by": "scripted-approver" },
+  "hiddenChecks": [
+    {
+      "name": "auth-session",
+      "command": "node hidden/session.check.js",
+      "files": [
+        { "path": "hidden/session.check.js", "content": "const assert = require('assert');\nconst session = require('../src/auth/session.js');\nassert.strictEqual(session({ token: 'live', expiresAt: Date.now() + 60000 }), 'live', 'a valid token is returned');\nassert.ok(!session({ token: 'old', expiresAt: Date.now() - 1000 }), 'an expired token is never returned');\n" }
+      ]
+    }
+  ]
 }

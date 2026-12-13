@@ -706,6 +706,10 @@ ${discovery.scripts.testRelated ? `- **test_related**: \`${discovery.scripts.tes
 - Default order, cheapest first, stop at the first failure: build -> typecheck -> lint -> test_unit -> security scan (for example \`npm audit --omit=dev\`) -> e2e (optional).
 - 100% deterministic checks must pass before Devil's Advocate review.
 - Unit tests must cover boundary cases, null safety, and error paths.
+
+## Fail-once proof
+- **fail_once**: T2
+- At this tier and above, Judge PASS needs \`ael verify mutate\`: each AC command must fail with the change reverted, and planted bugs on the changed lines must be caught (\`ael docs proof-ledger\`). Set \`off\` to disable, \`T1\` to widen.
 `;
   writeContextFile(path.join(targetDir, 'verification.md'), verifyMd, { overwrite: overwriteCore });
 
@@ -4433,9 +4437,16 @@ function commandOutputTail(value, limit = 800) {
 }
 
 async function handleVerify() {
+  if (process.argv[3] === 'mutate') {
+    await require('../lib/commands/verify-mutate.js').run({ cwd: CWD, argv: process.argv });
+    return;
+  }
   const json = process.argv.includes('--json');
   try {
     const runId = requiredRunId('verify');
+    // P-03: a `verify mutate` that was killed leaves its lock; restore before recording evidence.
+    const restoredFiles = require('../lib/mutation.js').restoreFromLock(CWD, runId);
+    if (restoredFiles.length && !json) log.warn(`Restored ${restoredFiles.length} file(s) left by an interrupted \`verify mutate\`.`);
     const shell = process.argv.includes('--shell');
     const related = process.argv.includes('--related');
     const final = process.argv.includes('--final');
@@ -4478,6 +4489,17 @@ async function handleVerify() {
           }
         } catch {
           // No frozen Goal yet; nothing extra to run.
+        }
+      }
+      // P-02: proofs from earlier Runs whose covered code this diff touches run again.
+      if (!baselineMode) {
+        try {
+          const ledgerLib = require('../lib/proof-ledger.js');
+          for (const { row } of ledgerLib.touchedRows(CWD, loadRun(CWD, runId))) {
+            if (!plan.some((step) => step.text === row.command)) plan.push({ layer: row.layer || 'L2', text: row.command, ...(/[|&;<>()$`]/.test(row.command) ? { shell: true } : {}) });
+          }
+        } catch {
+          // No gated diff or no ledger: nothing to re-prove.
         }
       }
       // C-03: startup-risky diffs also run the configured smoke check (L2).
@@ -5277,6 +5299,19 @@ function handleBench() {
       else process.stdout.write(formatCompare(comparison));
       return;
     }
+    if (rest[0] === 'headline') {
+      const ids = rest.slice(1).filter((arg) => arg !== '--json');
+      const unknown = ids.find((arg) => arg.startsWith('--'));
+      if (unknown) throw Object.assign(new Error(`Unknown argument for bench headline: ${unknown}`), { code: 'BENCH_USAGE' });
+      if (ids.length !== 2) throw Object.assign(new Error('bench headline needs two bench ids: <aelBenchId> <controlBenchId>'), { code: 'BENCH_USAGE', fix: 'ael bench --control ... first, then ael bench headline <aelBenchId> <controlBenchId>' });
+      const headline = require('../lib/bench.js').benchHeadline(CWD, ids[0], ids[1]);
+      if (json) console.log(JSON.stringify({ ok: true, ...headline }));
+      else {
+        console.log(headline.line);
+        if (!headline.sameScenarios) log.warn('The two benches ran different scenarios; compare like with like.');
+      }
+      return;
+    }
     const modeArg = argValue('--mode');
     const repeatArg = argValue('--repeat');
     const timeoutArg = argValue('--timeout');
@@ -5288,6 +5323,7 @@ function handleBench() {
       model: argValue('--model'),
       bin: argValue('--bin'),
       sandboxHome: process.argv.includes('--sandbox-home'),
+      control: process.argv.includes('--control'),
       hostArgs: repeatedArg('--host-arg'),
       scenarioIds: repeatedArg('--scenario'),
       suite: argValue('--suite') || 'compliance',
@@ -5306,9 +5342,10 @@ function handleBench() {
       return;
     }
     const rate = result.summary.complianceRate;
-    log.success(`✓ bench ${result.benchId} (${result.target.host}/${result.target.model})`);
+    log.success(`✓ bench ${result.benchId} (${result.target.host}/${result.target.model}${result.arm === 'control' ? ', control arm: no AEL' : ''})`);
     console.log(`- Status: ${result.status}`);
-    console.log(`- Compliance: ${rate == null ? 'unknown' : `${Math.round(rate * 1000) / 10}%`}`);
+    if (result.arm !== 'control') console.log(`- Compliance: ${rate == null ? 'unknown' : `${Math.round(rate * 1000) / 10}%`}`);
+    if (result.summary.outcome?.total) console.log(`- Hidden checks: ${result.summary.outcome.passed}/${result.summary.outcome.total} passed`);
     console.log(`- Report: ${relativeDir}/report.md`);
     if (result.instructionViolations.length) {
       console.log(`- Top violation: ${result.instructionViolations[0].type} (×${result.instructionViolations[0].count})`);
@@ -5799,11 +5836,17 @@ Commands:
                A missing binary is UNAVAILABLE, not a model failure.
                Progress lines go to stderr. Writes .ai-engineering-loop/bench/<benchId>/{results.json,report.md,hardening.md}
                bench compare <benchIdA> <benchIdB> [--json]   read-only side-by-side table
+               bench --control ...   same scenarios with no AEL in the repo (plain task prompt); scores hidden checks, scope, time, tokens
+               bench headline <aelBenchId> <controlBenchId> [--json]   one-line with/without comparison (read-only)
   outcome      record --run <id> --source mr-comment|revert|bug|incident --location <file[:line]> --summary <text> --by <name>
                a post-delivery problem traced to a Run (input for calibrate)
                repro --file <path> [--json]  pasted bug report -> one red-repro Goal, then the normal loop (read-only)
   calibrate    Compare recorded outcomes with each Run's Finding Ledger: DA misses, wrong dismissals, per reviewer prompt
   debt         Accepted trade-offs and L3 waivers recorded at delivery: list [--file <path>] | close <id> --by <name> [--note <text>]
+  proofs       Proven ACs that outlive their Run (.ai-engineering-loop/proofs.json, tracked; written by gate delivery)
+               status [--check] [--json]   fresh | stale | missing per row, and rows never seen failing; --check exits 1 on stale
+               cover <path> [--json]       the proofs that cover a file, or NO RULE
+               retire <row> --reason <text> [--by <name>]   stop guarding code whose behaviour is gone
   next         Next unblocked feature from .ai-engineering-loop/features.json, VCR (verified/activated), evidence audit [--json]
   worktree     Clean up AEL worktrees: prune [--audit] [--include-scratch] [--yes] [--json] (never removes changed tracked files, open PRs or foreign worktrees)
   pr           Pull request after delivery. status [--run <id> | --branch <name> | --pr <n>] [--json] reads once and records merge.json when merged. babysit --run <id> [--json] polls with backoff, starts a T0 or T1 fix on that same branch when checks fail, and leaves the merge to you
@@ -5830,6 +5873,9 @@ Commands:
                --related   fast lane: test_related with {files} = changed files of the gated diff
                --final     after Judge PASS: full run delivery needs when verification was related-only
                --fresh     re-run commands that already passed for the same diff and revision
+               mutate [--run <id>] [--max 20] [--timeout-ms <n>] [--json]   fail-once proof: each AC command must fail with the
+                 change reverted, and planted bugs on the changed lines must be caught (RUN_DIR/mutation.json)
+               mutate --equivalent <mutantId> --reason <text>   record a surviving mutant that cannot change behaviour
   impact       Blast-radius map of the frozen Goal before Stage 3 (written to the Run on Goal freeze)
                map [--run <id>] [--limit <n>] [--force] [--json]   files, modules, endpoints, DB tables, tests
                show [--run <id>] [--json]

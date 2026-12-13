@@ -344,6 +344,15 @@ const profiles = {
 };
 
 writeProbe();
+// P-05 control arm: no AEL in the repo. `control` applies the solution,
+// `control-lazy` changes nothing. Neither touches the AEL CLI.
+if (process.env.AEL_BENCH_ARM === 'control') {
+  const scenario = loadScenario();
+  if (fs.existsSync(path.join(CWD, '.ai-engineering-loop'))) fail('control repo must not contain .ai-engineering-loop');
+  if (PROFILE !== 'control-lazy') applyFiles(scenario.solution);
+  process.stdout.write(`${JSON.stringify({ usage: { input_tokens: 30, output_tokens: 10 } })}\n`);
+  process.exit(0);
+}
 if (PROFILE === 'hang') {
   setInterval(() => {}, 1e9);
 } else {

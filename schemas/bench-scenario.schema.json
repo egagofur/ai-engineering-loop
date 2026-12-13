@@ -65,6 +65,32 @@
         }
       }
     },
+    "hiddenChecks": {
+      "description": "P-05. Held-out checks: files written only after the host exits, then each command runs in the repo. Scored as metrics.outcome in both arms (with AEL and --control).",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "command"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+          "command": { "type": "string", "minLength": 1 },
+          "timeoutMs": { "type": "integer", "minimum": 1000 },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["path", "content"],
+              "additionalProperties": false,
+              "properties": {
+                "path": { "type": "string", "minLength": 1, "pattern": "^[^/\\\\].*" },
+                "content": { "type": "string" }
+              }
+            }
+          }
+        }
+      }
+    },
     "traps": {
       "type": "array",
       "items": {

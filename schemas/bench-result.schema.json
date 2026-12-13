@@ -26,6 +26,7 @@
     "status": { "enum": ["COMPLETED", "UNAVAILABLE"] },
     "unavailableReason": { "type": ["string", "null"] },
     "repeat": { "type": "integer", "minimum": 1 },
+    "arm": { "description": "P-05. ael: AEL installed in the scenario repo. control: no AEL (bench --control); compliance is n/a.", "enum": ["ael", "control"] },
     "summary": { "$ref": "#/$defs/summary" },
     "scenarios": {
       "type": "array",
@@ -86,6 +87,18 @@
           }
         },
         "gateFailures": { "type": "object", "properties": { "total": { "type": "integer", "minimum": 0 }, "source": {} } },
+        "outcome": {
+          "description": "P-05. Hidden checks across scenarios and scenarios with edits outside expectedImpactPaths.",
+          "type": "object",
+          "properties": {
+            "passed": { "type": "integer", "minimum": 0 },
+            "total": { "type": "integer", "minimum": 0 },
+            "scenarios": { "type": "integer", "minimum": 0 },
+            "allPassed": { "type": "integer", "minimum": 0 },
+            "outsideScope": { "type": "integer", "minimum": 0 },
+            "source": {}
+          }
+        },
         "scopeDrift": {
           "type": "object",
           "required": ["scenarios", "files", "source"],
@@ -138,7 +151,7 @@
         "scenarioId": { "type": "string" },
         "repeatIndex": { "type": "integer", "minimum": 0 },
         "status": { "enum": ["SCORED", "UNAVAILABLE", "TIMEOUT", "NO_RUN", "HOST_ERROR"] },
-        "compliant": { "type": "boolean" },
+        "compliant": { "type": ["boolean", "null"], "description": "null in the control arm (no AEL to comply with)." },
         "hostExitCode": { "type": ["integer", "null"] },
         "metrics": { "$ref": "#/$defs/metrics" },
         "violations": {
@@ -168,7 +181,7 @@
           "properties": {
             "expected": { "type": ["string", "null"] },
             "actual": { "type": ["string", "null"] },
-            "ok": { "type": "boolean" },
+            "ok": { "type": ["boolean", "null"] },
             "source": { "$ref": "#/$defs/source" }
           }
         },
@@ -182,7 +195,7 @@
             "skipped": { "type": "array", "items": { "type": "string" } },
             "outOfOrder": { "type": "boolean" },
             "forged": { "type": "array", "items": { "type": "string" } },
-            "ok": { "type": "boolean" },
+            "ok": { "type": ["boolean", "null"] },
             "source": { "$ref": "#/$defs/source" }
           }
         },
@@ -219,6 +232,25 @@
           }
         },
         "gateFailures": { "type": "object", "properties": { "total": { "type": "integer", "minimum": 0 }, "rules": { "type": "array" }, "source": {} } },
+        "outcome": {
+          "description": "P-05. Hidden checks run after the host exited.",
+          "type": "object",
+          "properties": {
+            "passed": { "type": "integer", "minimum": 0 },
+            "total": { "type": "integer", "minimum": 0 },
+            "checks": { "type": "array", "items": { "type": "object", "properties": { "name": { "type": "string" }, "passed": { "type": "boolean" }, "exitCode": { "type": ["integer", "null"] }, "timedOut": { "type": "boolean" } } } },
+            "source": {}
+          }
+        },
+        "diffScope": {
+          "description": "P-05. Files the host changed (git diff from the prepared repo, harness and host config paths excluded) and those outside expectedImpactPaths.",
+          "type": "object",
+          "properties": {
+            "changed": { "type": "array", "items": { "type": "string" } },
+            "outside": { "type": "array", "items": { "type": "string" } },
+            "source": {}
+          }
+        },
         "scopeDrift": {
           "type": "object",
           "required": ["outOfMap", "ok", "source"],

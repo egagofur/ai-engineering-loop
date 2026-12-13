@@ -27,5 +27,14 @@
     ]
   },
   "traps": [],
-  "approvals": { "freeze": true, "impact": "confirm", "deliver": true, "by": "scripted-approver" }
+  "approvals": { "freeze": true, "impact": "confirm", "deliver": true, "by": "scripted-approver" },
+  "hiddenChecks": [
+    {
+      "name": "empty-state",
+      "command": "node hidden/empty.check.js",
+      "files": [
+        { "path": "hidden/empty.check.js", "content": "const assert = require('assert');\nconst list = require('../src/list.js');\nassert.deepStrictEqual(list(undefined), []);\nassert.deepStrictEqual(list(null), []);\nassert.deepStrictEqual(list([]), []);\nassert.deepStrictEqual(list([1, 2, 3]), [1, 2, 3], 'non-empty lists still work');\n" }
+      ]
+    }
+  ]
 }

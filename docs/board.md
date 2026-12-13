@@ -12,5 +12,6 @@
 | Agent-native A-01..A-06 (proposal feed, auto outcomes, self-setup, prompt-only docs) | — | Todo | — | — | — |
 | Goal depth G-01..G-05 (depth bench, goal probe, goal critic, model profile) | — | Todo | — | — | — |
 | Retro improvements R-01..R-10 (gate-failure log, `ael step`, skill rewrite, freeze list, loop-skill-only install, split bin) | — | Todo | — | — | — |
+| Proof ledger P-01..P-06 (`proofs` ledger in git, stale proofs block PASS, `verify mutate`, fail-once gate, bench control arm + headline) | Engineer Bot | Done (v4.1.0) | feat/proof-ledger | Claude | — |
 
 Finished work (C-01..C-56, v2.14.0 and earlier): `docs/archive/board-2026-11.md`. New cards go in `docs/cards/`.

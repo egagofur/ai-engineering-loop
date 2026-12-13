@@ -79,6 +79,24 @@ Bench results do not feed `ael learn`. Learnings stay findings mined from Runs; 
 
 `bench compare <a> <b>` prints a side-by-side table and does not write.
 
+## With and without AEL (P-05)
+
+Compliance is scored from Run artifacts, which a host without AEL never writes. To ask whether AEL makes the result better, scenarios can carry **hidden checks** and bench can run a **control arm**.
+
+`hiddenChecks: [{ name, command, files }]` in a scenario: the files are written only after the host exits, so the agent never sees them, then each command runs in the repo. The score is `metrics.outcome` (`passed`/`total`), in both arms. The T1 and T2 scenarios carry one each; the seed fails it and the scenario's solution passes it. Bench also records `metrics.diffScope`: the files the host changed (from git, harness and host config paths excluded) and those outside `expectedImpactPaths`.
+
+```bash
+npx ai-engineering-loop bench --host <host> --model <model> --scenario t1-list-pagination,t2-payment-idempotency --repeat 3
+npx ai-engineering-loop bench --host <host> --model <model> --scenario t1-list-pagination,t2-payment-idempotency --repeat 3 --control
+npx ai-engineering-loop bench headline <aelBenchId> <controlBenchId>
+```
+
+`--control` prepares the same seed repo with nothing of AEL: no `init`, no skill, no CLI shim, no hooks, no policy, and a plain task prompt. Compliance metrics are `n/a` (`compliant: null`, `complianceRate: null`); hidden checks, scope, time and tokens are scored. `--control` cannot be combined with `--without`.
+
+`bench headline` prints one line from the two result files: hidden checks passed with and without AEL, time p50, tokens p50, and scenarios with out-of-scope edits. It refuses when the targets differ, when the first bench is an ablation or a control, or when no hidden checks ran, and it warns when the scenario sets differ. It does not write.
+
+A live headline is manual evidence, like any live bench. Run each arm with `--repeat` of at least 3 before quoting a number; one run per arm says little.
+
 A live run against your own host is manual evidence for a change review. CI uses the fake host only.
 
 ## Ablation and the simplification log (C-08)
@@ -91,7 +109,7 @@ npx ai-engineering-loop bench --host <host> --model <model> --without integrity 
 npx ai-engineering-loop bench compare <baselineId> <ablationId>
 ```
 
-`--without` accepts `integrity`, `l3`, `l1`, `smoke`, `rules` (repeat or comma-separate). It only takes effect inside bench scenario repos: bench sets `AEL_ABLATE` and writes `.ai-engineering-loop/bench-ablation.json`; the gates honour the switch only when both are present together with `AEL_BENCH_MODE`, and every skip is logged to the Run's `ablation.log`. The result carries `ablation.without`, and an entry is appended to `.ai-engineering-loop/simplification-log.json` (`decision: null` until a human records keep / remove / replace).
+`--without` accepts `integrity`, `comments`, `l3`, `l1`, `smoke`, `rules`, `proofs`, `ledger` (stale proof ledger rows, `docs proof-ledger`), `mutation` (the fail_once gate) (repeat or comma-separate). It only takes effect inside bench scenario repos: bench sets `AEL_ABLATE` and writes `.ai-engineering-loop/bench-ablation.json`; the gates honour the switch only when both are present together with `AEL_BENCH_MODE`, and every skip is logged to the Run's `ablation.log`. The result carries `ablation.without`, and an entry is appended to `.ai-engineering-loop/simplification-log.json` (`decision: null` until a human records keep / remove / replace).
 
 `doctor --harness` audits harness debt in the project: entry-file size (50-200 lines) and structure (only headings, lists, tables and code count, so keywords in prose cannot game it), learnings not seen in the last 10 Runs, rules without provenance or older than 90 days, and, inside the AEL repo, T1 skill-context headroom from `scripts/measure.js`.
 
