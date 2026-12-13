@@ -4,6 +4,13 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 ## Unreleased
 
+### Loop
+- `run --reopen` is refused once the iteration reaches the loop ceiling; only `--by <person> --human-approved` continues. Agents were reading the `ITERATION_CEILING` tier as permission and reached iteration 8 to 11 on comment nits.
+- `escalation approve --run <id> --by <person>` records a human approval (`human-approval.json`); a HUMAN-tier PASS needs it, so `verdict.humanApproved` can no longer be self-written.
+- `gate maker --from-git` reports every added comment `file:line` (`commentWarnings`); `NOCOMMENT-*` findings carry the full `lines` list.
+- Claimed-vs-reality: an `L3 waived: <reason>` reason may contain `;` and `,`.
+- AC `verify.command` matching ignores secret redaction and `--shell` quoting, so an AC with an env secret in its command can be proven.
+
 ### Studio
 - Pages no longer jump after their data loads: Projects waits for the run log and specbooks before ranking and sizing its cards (layout shift 0.54 → 0), Runs waits for pins before picking its default scope, Inbox keeps "Mark all read" in place (disabled when nothing is unread), KPI footers reserve the chip height, and off-screen list rows reserve their real height (`contain-intrinsic-size` 62px → 37px content box).
 - Motion: icon buttons scale on press like buttons; hover lifts on cards, bars and the logo blink run only with a fine pointer; a tooltip opened right after another appears at once.

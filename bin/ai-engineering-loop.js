@@ -1588,7 +1588,7 @@ function handleRunReopen() {
   try {
     const target = argValue('--run') ? loadRun(CWD, argValue('--run')) : getCurrentRun(CWD);
     if (!target) throw Object.assign(new Error('No current run to reopen.'), { code: 'INVALID_USAGE', why: 'Reopen works on an existing Run.', fix: '`ai-engineering-loop status` lists the Run; pass --run <id>.' });
-    const options = { reason: argValue('--reason'), actor: argValue('--by') || 'agent' };
+    const options = { reason: argValue('--reason'), actor: argValue('--by') || 'agent', humanApproved: process.argv.includes('--human-approved') };
     const result = target.workflow
       ? require('../lib/workflow-runtime.js').reopenWorkflowRun(CWD, { runId: target.runId, ...options })
       : require('../lib/gates.js').reopenRun(CWD, target.runId, options);
@@ -2501,7 +2501,14 @@ function captureMakerDiff(run) {
   }
   const target = path.join(CWD, '.ai-engineering-loop', 'runs', run.runId, 'diff.patch');
   fs.writeFileSync(target, capture.text);
-  return { path: path.relative(CWD, target).split(path.sep).join('/'), files: capture.untracked.length };
+  let commentWarnings = [];
+  try {
+    const comments = require('../lib/comment-findings.js');
+    commentWarnings = comments.commentWarnings(capture.text, { rules: comments.loadProjectRules(CWD) });
+  } catch {
+    commentWarnings = [];
+  }
+  return { path: path.relative(CWD, target).split(path.sep).join('/'), files: capture.untracked.length, commentWarnings };
 }
 
 function reviewLedgerBinding(run) {
@@ -2540,10 +2547,12 @@ function handleGate() {
       else console.log(`✓ judge already PASS for ${target.runId}. Next: ${next}`);
       return;
     }
+    let capturedDiff = null;
     if (process.argv.includes('--from-git')) {
       if (gate !== 'maker') throw new Error('--from-git only applies to `gate maker`.');
-      captureMakerDiff(target);
+      capturedDiff = captureMakerDiff(target);
     }
+    const commentWarnings = capturedDiff?.commentWarnings || [];
     const run = executeGate(gate, target.runId);
     const judge = gate === 'review' && run.tier ? judgeRequirement(CWD, run) : null;
     const ledgerBinding = gate === 'review' ? reviewLedgerBinding(run) : null;
@@ -2558,6 +2567,7 @@ function handleGate() {
         ...(run.tier ? { tier: run.tier.current } : {}),
         ...(judge ? { judgeRequired: judge.required, judgeReasons: judge.reasons } : {}),
         ...(ledgerBinding ? { ledgerBinding } : {}),
+        ...(commentWarnings.length ? { commentWarnings } : {}),
         guard: guardEvents,
         ...(() => {
           const stray = require('../lib/run-dir-hygiene.js').strayArtifacts(CWD, run.runId).filter((item) => !item.template);
@@ -2574,6 +2584,10 @@ function handleGate() {
       for (const item of require('../lib/run-dir-hygiene.js').strayArtifacts(CWD, run.runId).filter((entry) => !entry.template)) console.log(`! Run dir: ${item.warning}`);
       if (guardEvents.warn || guardEvents.block) {
         console.log(`- Guard: ${guardEvents.block} blocked, ${guardEvents.warn} warned (${guardEvents.rules.join(', ')}); see guard-events.json`);
+      }
+      if (commentWarnings.length) {
+        console.log(`! Comments: ${commentWarnings.length} file(s) add comments the review gate will flag as blockers. Remove ALL of them in ONE \`run --reopen\` (the diff is already gated); one pass is cheaper than one reopen per leftover line:`);
+        for (const item of commentWarnings) console.log(`  - ${item.file}: lines ${item.lines.join(', ')} (${item.id}, ${item.severity})`);
       }
       if (ledgerBinding === 'UNBOUND') {
         console.log('- Ledger: UNBOUND (hand-written findings.json). Prefer `review ingest` so the ledger is bound to the reviewer output.');
@@ -2896,6 +2910,12 @@ function handleEscalation() {
   const runId = argValue('--run');
   const json = process.argv.includes('--json');
   try {
+    if (process.argv[3] === 'approve') {
+      const approval = require('../lib/escalation.js').recordHumanApproval(CWD, { runId, by: argValue('--by'), note: argValue('--note') });
+      if (json) console.log(JSON.stringify({ ok: true, ...approval }));
+      else log.success(`✓ ${approval.approvedBy} approved run ${approval.runId} iteration ${approval.iteration}. Now set verdict.humanApproved: true and rerun gate judge.`);
+      return;
+    }
     const assessment = assessRunEscalation(CWD, { runId });
     if (json) console.log(JSON.stringify({ ok: true, ...assessment }));
     else {
@@ -5688,7 +5708,7 @@ Commands:
                --abandon [--run <id>] --reason <text> --by <name> [--yes] [--force-live] [--json]
                       close a stale run as CANCELLED (kept on disk) and release current.json;
                       ASSISTED asks to confirm, UNATTENDED needs --yes from a human
-               --reopen [--run <id>] --reason <text> [--by <name>] [--json]
+               --reopen [--run <id>] --reason <text> [--by <name>] [--human-approved] [--json]
                       rework a gated change (e.g. test fixes after Judge PASS): new iteration,
                       gated diff and evidence move to iterations/<n>/, every gate runs again
   state        Inspect the current run ledger
