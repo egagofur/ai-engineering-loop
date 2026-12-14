@@ -161,7 +161,7 @@ function measureScenario(scenario) {
       failIf: 'The existing behaviour regresses.',
       unknowns: 'None.'
     },
-    acceptanceCriteria: [{ id: 'AC-1', statement: scenario.task, evidenceRequired: 'node --version exit 0', failureCases: ['regression in existing behavior'] }]
+    acceptanceCriteria: [{ id: 'AC-1', statement: scenario.task, evidenceRequired: 'node --version exit 0', failureCases: ['regression in existing behavior'], verify: { command: 'node --version' } }]
   };
   {
     write('goal draft file', '.ai-engineering-loop/goal-draft.json', JSON.stringify(goal));

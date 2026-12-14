@@ -449,6 +449,10 @@ test('goal draft refuses an AC with no proof binding when fail_once applies; a w
 
 test('fail_once gate: an AC with no proof binding blocks Judge PASS instead of passing silently', () => {
   const ctx = setupRepo();
+  // This test is about fail_once alone; ac_binding would refuse the draft first.
+  const vmd = path.join(ctx.repo, '.ai-engineering-loop/verification.md');
+  fs.writeFileSync(vmd, fs.readFileSync(vmd, 'utf8').replace(/- \*\*ac_binding\*\*: \S+/, '- **ac_binding**: off'));
+  ctx.commit('ac_binding off');
   const { runId, runDir } = startRun(ctx, { verify: {} });
   setFailOnce(ctx, 'T0');
   ctx.commit('fail once after the freeze');

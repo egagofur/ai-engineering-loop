@@ -132,6 +132,15 @@ An AC may name the command that proves it:
 
 The harness owns the status: `proven` when that exact command passed on the gated diff (`verification.json` or `final-verification.json`), `failed` when it ran and failed, `pending` when it never ran. `verify` prints each status, and `gate judge` refuses PASS while any AC with a verify command is `pending` or `failed` (`AC_NOT_PROVEN`). ACs without `verify` keep the existing evidence rules.
 
+### Every AC is bound at T1 and up (`ac_binding`, #215)
+
+`- **ac_binding**: T1` in `verification.md` (written by `ael init`) makes every AC at that tier and above carry one of: `verify.command`, `verify.key`, `verify.layer`, a `rubric`, or a written waiver (`verify.waiveBinding: "<why no check can prove it>"`, or `verify.waiveFailOnce`). Without it, an AC with nothing bound is `unbound`, and `AC_NOT_PROVEN` asks nothing of it: it could reach Judge PASS on the claimed-vs-reality prose alone.
+
+- `goal draft` refuses an unbound AC with `GOAL_AC_UNBOUND`, while the Goal can still change. Rows still holding `<fill: ...>` placeholders are left to the freeze, which refuses them anyway.
+- `goal freeze` checks again (the tier may have changed since the draft) and records `acBinding: { tier, required }` in the Run, so a later edit of `verification.md` does not change the rule for a Run under way.
+- `gate judge` refuses PASS with `AC_UNBOUND` when the rule applied at freeze. A Run frozen before this rule existed carries no `acBinding` and is not refused.
+- Values: `T0`, `T1`, `T2`, `off`. A project whose `verification.md` has no `ac_binding` line is unchanged until it adds one.
+
 ## Rubric for subjective ACs (C-09)
 
 For ACs that are judged rather than computed (layout, copy, visual design), add a rubric:

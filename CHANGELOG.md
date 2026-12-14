@@ -4,6 +4,9 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 ## Unreleased
 
+### Fixed
+- **No unbound AC at T1 (#215).** An AC with no `verify.command`, `key` or `layer` had status `unbound`, which `AC_NOT_PROVEN` ignored, so at T1 (where `fail_once` is off by default) an AC could reach Judge PASS with nothing checked. `ael init` now writes `- **ac_binding**: T1`: every AC at that tier and up needs a check, a `rubric`, or a written waiver (`verify.waiveBinding`, or `verify.waiveFailOnce`). `goal draft` and `goal freeze` refuse with `GOAL_AC_UNBOUND`; the rule is recorded at freeze and `gate judge` refuses PASS with `AC_UNBOUND`. Existing projects without the line, and Runs frozen before it, are unchanged. `scaffold goal` now includes a `verify.command` slot. See `ael docs ac_binding`.
+
 ## 4.2.0 - 2026-12-14
 
 Less looping for low-reasoning models: the fail_once gate now catches a missing proof binding at `goal draft`, and gate errors name the next command.
