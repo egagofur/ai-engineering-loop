@@ -4,6 +4,11 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 ## Unreleased
 
+## 4.3.1 - 2026-12-14
+
+### Fixed
+- **`refresh` no longer writes `verification.md.ael-new`.** Discovery guesses commands (`npm test` for a Gradle app, dropping custom `dbml`/`e2e` lines), so a `.ael-new` beside an edited `verification.md` proposed worse commands. Refresh now merges in place: your command section, every `**key**: value` setting you changed (such as `fail_once`) and sections only you wrote are kept, the protocol text is updated, and the old file is copied to `.ai-engineering-loop/.ael-backup/`. `refresh --json` lists it under `merged`.
+
 ## 4.3.0 - 2026-12-14
 
 Fewer model turns per Run. A T1 Run on the step path now needs no `step` call, one human stop less, and two fewer bookkeeping calls; `npm run measure` counts the path the skill really prescribes.
