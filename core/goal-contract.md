@@ -173,6 +173,15 @@ For UI or multi-step work, add the flow the user should experience as transition
 
 Mark an AC that claims a number (faster, smaller, more throughput) with `"measure": true`. Judge PASS then needs `measurement record` for it with at least 3 runs, a limiter and spread below the effect (`docs verification-loop`, section 3e).
 
+## Ambiguous wording and the goal-critic (C5, #217)
+
+`goal draft` lints each AC statement and failure case for wording a command cannot check: quality words (`properly`, `correctly`, `user-friendly`, `robust`, `as needed`, `if possible`, `dengan benar`, ...), speed or size words with no number in the same text (`fast`, `many`, `cepat`), bare comparatives (`faster`, `more`, `lebih`), open lists (`etc.`, `...`, `dll`) and `and/or`. Each hit names the AC, the field, the phrase and a rewrite hint. `goal show` lists them (JSON `ambiguity`, and an "Ambiguous wording" section with `--human`).
+
+- T0/T1: a warning only.
+- T2: `goal draft` refuses with `GOAL_AMBIGUOUS`. Rewrite the phrase, or add `"ambiguityAccepted": "<why this wording is fine>"` to that AC.
+
+The goal-critic subagent has two more kinds: `ambiguous` (one sentence two people could build differently; it gives both `readings`) and `conflict` (two ACs that cannot both hold; `where` names both). At T2, `goal freeze` refuses with `GOAL_CRITIC_MISSING` until `goal critic` has recorded the critic's output for the revision being frozen. A new draft revision needs a new critic read. T0/T1 freezes do not need it.
+
 ## Look before you freeze: diagrams (C-27)
 
 Steps may carry more than `from`, `event`, `to`, so the human can see what else a change touches before freezing:

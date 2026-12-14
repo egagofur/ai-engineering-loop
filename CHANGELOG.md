@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 ## Unreleased
 
+### Added
+- **The Goal Contract is checked for wording that reads two ways (#217).** `goal draft` lints AC statements and failure cases for vague words (`properly`, `user-friendly`, `dengan benar`), speed or size words with no number (`fast`, `cepat`), bare comparatives, open lists (`etc.`, `dll`) and `and/or`, and names a rewrite for each. It warns at T0/T1 and refuses at T2 (`GOAL_AMBIGUOUS`) unless the AC carries `ambiguityAccepted: "<reason>"`. `goal show` lists the hits.
+- **The goal-critic names ambiguous sentences and conflicting ACs.** New kinds `ambiguous` (with two concrete readings) and `conflict` (naming both ACs). At T2, `goal freeze` now needs the critic's output for the revision being frozen (`GOAL_CRITIC_MISSING`); T0/T1 are unchanged.
+
 ## 4.3.0 - 2026-12-14
 
 Fewer model turns per Run. A T1 Run on the step path now needs no `step` call, one human stop less, and two fewer bookkeeping calls; `npm run measure` counts the path the skill really prescribes.
