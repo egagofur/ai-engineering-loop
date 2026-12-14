@@ -355,19 +355,7 @@ function removeObsoleteContextFiles(contextDir) {
 }
 
 function ignoreProjectContextOnFirstInit(rootDir) {
-  const filePath = path.join(rootDir, '.gitignore');
-  if (fs.existsSync(filePath) && fs.lstatSync(filePath).isSymbolicLink()) {
-    const error = new Error('Refusing to update a symlinked project .gitignore');
-    error.code = 'UNSAFE_GITIGNORE';
-    throw error;
-  }
-  const current = readFileSafe(filePath) || '';
-  const alreadyIgnored = current.split(/\r?\n/)
-    .some((line) => line.trim().replace(/\/+$/, '') === '.ai-engineering-loop');
-  if (alreadyIgnored) return false;
-  const separator = current && !current.endsWith('\n') ? '\n' : '';
-  fs.writeFileSync(filePath, `${current}${separator}.ai-engineering-loop/\n`);
-  return true;
+  return require('../lib/runtime-files.js').ignoreContextOnFirstInit(rootDir);
 }
 
 /**
@@ -929,7 +917,7 @@ function handleInit() {
   if (Number(process.versions.node.split('.')[0]) < wantedNode) log.warn(`! Node ${process.versions.node} is older than the supported ${wantedNode}; some commands may fail. FIX: install Node ${wantedNode}+.`);
 
   if (firstInitialization && ignoreProjectContextOnFirstInit(CWD)) {
-    log.dim('> .gitignore now ignores .ai-engineering-loop/. Commit it on its own so it stays out of your next change: git add .gitignore && git commit -m "Ignore AEL context"');
+    log.dim('> .gitignore now ignores .ai-engineering-loop/ except proofs.json (proven ACs, shared with your team and CI). Commit it on its own so it stays out of your next change: git add .gitignore && git commit -m "Ignore AEL context"');
   }
   generateContextFiles(CWD, discovery, trigger, impact, { overwriteCore });
 
@@ -937,7 +925,7 @@ function handleInit() {
   if (validation.valid) {
     log.success('\n✓ Successfully initialized .ai-engineering-loop/ with:');
     REQUIRED_FILES.forEach((f) => console.log(`  - .ai-engineering-loop/${f}`));
-    log.dim('\nProject context is private by default. Remove .ai-engineering-loop/ from .gitignore if you want to share it.');
+    log.dim('\nProject context is private by default; only proofs.json is tracked. Remove the .ai-engineering-loop/* line from .gitignore if you want to share the rest.');
     if (!agentSkillState().installed) log.warn(SETUP_HINT);
     offerFeatureMapScaffold();
   } else {
@@ -2599,6 +2587,7 @@ function handleGate() {
       console.log(`- State: ${run.state}, iteration ${run.iteration}`);
       if (run.tier) console.log(`- Tier: ${run.tier.current}`);
       for (const warning of (run.history || []).at(-1)?.cleanStateWarnings || []) console.log(`! Clean state: ${warning}`);
+      for (const warning of (run.history || []).at(-1)?.ledgerWarnings || []) console.log(`! Ledger: ${warning}`);
       for (const item of require('../lib/run-dir-hygiene.js').strayArtifacts(CWD, run.runId).filter((entry) => !entry.template)) console.log(`! Run dir: ${item.warning}`);
       if (guardEvents.warn || guardEvents.block) {
         console.log(`- Guard: ${guardEvents.block} blocked, ${guardEvents.warn} warned (${guardEvents.rules.join(', ')}); see guard-events.json`);
@@ -5240,6 +5229,8 @@ function handleDeliver() {
       humanApproved: delivery.humanApproved === true,
       receipt: receipt && { path: receipt.path, markdown: receipt.markdownPath, digest: receipt.receipt.digest, missingEvidence: receipt.missing }
     };
+    const ledgerWarnings = (next.history || []).at(-1)?.ledgerWarnings || [];
+    if (ledgerWarnings.length) result.ledgerWarnings = ledgerWarnings;
     if (next.state === 'DELIVERED') {
       try {
         const cleanup = require('../lib/run-isolation.js').cleanupAfterDeliver(CWD, runId, { remove: process.argv.includes('--remove-worktree') });
@@ -5269,6 +5260,7 @@ function handleDeliver() {
       if (approved.length) console.log(`- Approved: ${approved.join(', ')} by ${by}`);
       if (receipt) console.log(`- Receipt: ${receipt.path} (digest ${receipt.receipt.digest.slice(0, 12)}); paste ${receipt.markdownPath} into the PR/MR body`);
       if (receipt?.missing.length) console.log(`! Missing AC evidence (❌ in the receipt): ${receipt.missing.join(', ')}`);
+      for (const warning of ledgerWarnings) console.log(`! Ledger: ${warning}`);
       const copied = result.cleanup?.sync?.skipped === 'main-newer'
         ? `run ${runId} NOT copied: ${result.cleanup.mainCheckout} has a newer run with that id`
         : `run ${runId} copied to ${result.cleanup?.mainCheckout}`;
@@ -5873,6 +5865,7 @@ Commands:
   proofs       Proven ACs that outlive their Run (.ai-engineering-loop/proofs.json, tracked; written by gate delivery)
                status [--check] [--json]   fresh | stale | missing per row, and rows never seen failing; --check exits 1 on stale
                cover <path> [--json]       the proofs that cover a file, or NO RULE
+               track [--json]              let git track proofs.json when .gitignore hides the whole folder
                retire <row> --reason <text> [--by <name>]   stop guarding code whose behaviour is gone
   next         Next unblocked feature from .ai-engineering-loop/features.json, VCR (verified/activated), evidence audit [--json]
   worktree     Clean up AEL worktrees: prune [--audit] [--include-scratch] [--yes] [--json] (never removes changed tracked files, open PRs or foreign worktrees)

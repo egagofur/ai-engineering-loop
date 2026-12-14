@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 ## Unreleased
 
+### Fixed
+- **`proofs.json` is shared by default (#214).** `core/proof-ledger.md` said the proof ledger is tracked, but `ael init` ignored the whole `.ai-engineering-loop/` folder, so teammates, CI and fresh clones never got a row and `PROOF_STALE` never fired for them. New projects get `.ai-engineering-loop/*` plus `!.ai-engineering-loop/proofs.json`. `ael doctor` warns when git ignores `proofs.json`, and `ael proofs track` rewrites an older ignore line in place (other lines untouched, symlinked `.gitignore` refused).
+- **Ledger write failures at delivery are no longer silent.** A failed write to `proofs.json`, `features.json` or `debt.json` still delivers the Run, but it is kept in the Run history (`ledgerWarnings`) and printed by `deliver` and `gate delivery`.
+
 ## 4.2.0 - 2026-12-14
 
 Less looping for low-reasoning models: the fail_once gate now catches a missing proof binding at `goal draft`, and gate errors name the next command.
