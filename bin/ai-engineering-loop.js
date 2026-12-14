@@ -1710,6 +1710,13 @@ function rejectUnknownRunFlags(runArgs) {
       index += 1;
       continue;
     }
+    if (['--without', '--without-section'].includes(token.split('=')[0])) {
+      throw Object.assign(new Error(`${token.split('=')[0]} is a bench flag; a real Run never drops a gate or skill text.`), {
+        code: 'BENCH_ONLY',
+        why: 'Ablation measures what a gate or a part of the skill is worth inside a throwaway bench repo. In a real Run it would ship work that skipped a check.',
+        fix: 'Measure it with ael bench --without-section <file#heading> (or --without <gate>), then edit skill-src/ by hand if the numbers say so.'
+      });
+    }
     const known = [...RUN_FLAGS, ...RUN_VALUED].filter((flag) => flag.startsWith('--'));
     let suggestion = null;
     let best = 4;
@@ -5376,10 +5383,40 @@ function handleBench() {
       }
       return;
     }
+    const skillAtoms = require('../lib/skill-atoms.js');
+    const skillDir = path.join(__dirname, '..', skillAtoms.SKILL_DIR);
+    const fileList = () => repeatedArg('--files').flatMap((value) => value.split(',')).map((value) => value.trim()).filter(Boolean);
+    if (rest[0] === 'audit-static') {
+      const unknown = rest.slice(1).find((arg) => arg !== '--json');
+      if (unknown) throw Object.assign(new Error(`Unknown argument for bench audit-static: ${unknown}`), { code: 'BENCH_USAGE' });
+      const audit = require('../lib/skill-sweep.js').auditStatic(CWD, skillDir);
+      if (json) console.log(JSON.stringify({ ok: true, ...audit }));
+      else {
+        console.log(`Read ${audit.benches} bench result(s); ${audit.namedSections.length} section(s) named by a violation.`);
+        console.log('Atoms in sections no violation names, largest first (candidates to measure, not to delete):');
+        for (const item of audit.candidates.slice(0, 40)) console.log(`- ${item.spec} ${item.file} § ${item.heading} (${item.chars} chars): ${item.preview}`);
+        if (audit.candidates.length > 40) console.log(`… ${audit.candidates.length - 40} more (--json for all)`);
+      }
+      return;
+    }
+    if (process.argv.includes('--list-atoms')) {
+      const listed = skillAtoms.listAtoms(skillDir, { files: fileList() });
+      if (json) console.log(JSON.stringify({ ok: true, files: listed }));
+      else {
+        for (const file of listed) {
+          console.log(`${file.file} (${file.rel})`);
+          for (const section of file.sections) {
+            console.log(`  # ${section.heading}`);
+            for (const atom of section.atoms) console.log(`    atom:${atom.id} ${atom.kind} ${atom.chars}c ${atom.preview}`);
+          }
+        }
+      }
+      return;
+    }
     const modeArg = argValue('--mode');
     const repeatArg = argValue('--repeat');
     const timeoutArg = argValue('--timeout');
-    const result = runBench({
+    const benchOptions = (extra = {}) => ({
       rootDir: CWD,
       home: homeDir(),
       realHome: os.homedir(),
@@ -5395,10 +5432,35 @@ function handleBench() {
       repeat: repeatArg == null ? 1 : parsePositiveIntegerArg('--repeat', repeatArg),
       timeoutMs: timeoutArg == null ? undefined : parseBenchTimeoutSeconds(timeoutArg),
       mode: modeArg == null ? 'ASSISTED' : normalizeMode(modeArg),
+      withoutSections: repeatedArg('--without-section').map((value) => value.trim()).filter(Boolean),
       args: rest,
       env: process.env,
-      aelVersion: VERSION
+      aelVersion: VERSION,
+      ...extra
     });
+    if (process.argv.includes('--sweep-sections')) {
+      const sweep = require('../lib/skill-sweep.js');
+      if (process.argv.includes('--control') || repeatedArg('--without-section').length) {
+        throw Object.assign(new Error('--sweep-sections chooses its own removals; drop --control and --without-section'), { code: 'BENCH_USAGE' });
+      }
+      const base = benchOptions();
+      const swept = sweep.runSweep({
+        rootDir: CWD,
+        skillDir,
+        files: fileList(),
+        level: argValue('--level') || 'section',
+        repeat: base.repeat,
+        key: { host: base.host, model: base.model, scenarios: base.scenarioIds, suite: base.suite, mode: base.mode, aelVersion: VERSION },
+        runOne: (targets) => {
+          const one = runBench({ ...base, repeat: 1, withoutSections: targets.map((target) => target.spec) });
+          return { complianceRate: one.summary.complianceRate, tokens: one.summary.tokens?.p50 ?? null };
+        }
+      });
+      if (json) console.log(JSON.stringify({ ok: true, ...swept }));
+      else process.stdout.write(sweep.formatSweep(swept));
+      return;
+    }
+    const result = runBench(benchOptions());
     const relativeDir = path.relative(CWD, result.directory).split(path.sep).join('/');
     if (json) {
       const { directory: _directory, ...body } = result;
@@ -5926,6 +5988,10 @@ Commands:
                bench compare <benchIdA> <benchIdB> [--json]   read-only side-by-side table
                bench --control ...   same scenarios with no AEL in the repo (plain task prompt); scores hidden checks, scope, time, tokens
                bench headline <aelBenchId> <controlBenchId> [--json]   one-line with/without comparison (read-only)
+               bench ... --without-section <file|file#heading|atom:id>   drop skill text from the sandbox copy only (repeatable)
+               bench --list-atoms [--files <names>] [--json]   files, headings and atom ids of the skill (read-only)
+               bench audit-static [--json]   atoms in sections no recorded violation names, largest first (no host run)
+               bench ... --sweep-sections [--files <names>] [--level file|section|atom]   cached ablation sweep; advice only
   outcome      record --run <id> --source mr-comment|revert|bug|incident --location <file[:line]> --summary <text> --by <name>
                a post-delivery problem traced to a Run (input for calibrate)
                repro --file <path> [--json]  pasted bug report -> one red-repro Goal, then the normal loop (read-only)
