@@ -4,6 +4,9 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 ## Unreleased
 
+### Fixed
+- **The Run contract is sealed at Goal freeze (#213).** `verification.md`, `rules.json`, `workflow.md`, `runtime-policy.json` and the proof ledger rows are outside the Run diff, so an agent could weaken a check, delete a rule or drop a proof row mid-Run and still reach PASS. `goal freeze` now records their hashes; `gate verification`, `review`, `judge` and `delivery` refuse with `CONTRACT_CHANGED` and name each change. A human accepts a change with `ael contract reseal --run <id> --by "<name>" --reason "<why>"` (same approval as freeze; agent names refused). `ael contract status` shows the state. Runs frozen before this release have no seal and are not refused. See `ael docs contract-seal`.
+
 ## 4.2.0 - 2026-12-14
 
 Less looping for low-reasoning models: the fail_once gate now catches a missing proof binding at `goal draft`, and gate errors name the next command.
