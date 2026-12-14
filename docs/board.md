@@ -7,11 +7,17 @@
 | Studio workspace W-10 audit + reports (phase 3) | Engineer Bot | Done | egagofur/ai-engineering-loop#187 merged | Claude | 65e47bf |
 | Studio workspace W-11 timeline (phase 4) | Engineer Bot | Done | egagofur/ai-engineering-loop#188 merged | Claude | ff8d41b |
 | Studio workspace W-12 diagrams (phase 5) | Engineer Bot | Done | egagofur/ai-engineering-loop#189 (DA: 5 found, 5 fixed; Judge PASS) | Claude | fe237e5 |
-| Skill telemetry S-01..S-03 (auto token usage from transcripts) | — | Todo | — | — | — |
-| Skill ablation S-04..S-06 (bench `--without-section`, sweep) | — | Todo | — | — | — |
-| Agent-native A-01..A-06 (proposal feed, auto outcomes, self-setup, prompt-only docs) | — | Todo | — | — | — |
-| Goal depth G-01..G-05 (depth bench, goal probe, goal critic, model profile) | — | Todo | — | — | — |
-| Retro improvements R-01..R-10 (gate-failure log, `ael step`, skill rewrite, freeze list, loop-skill-only install, split bin) | — | Todo | — | — | — |
-| Proof ledger P-01..P-06 (`proofs` ledger in git, stale proofs block PASS, `verify mutate`, fail-once gate, bench control arm + headline) | Engineer Bot | Done (v4.1.0) | feat/proof-ledger | Claude | — |
+| Skill telemetry S-01..S-02 (token usage from transcripts, captured at judge/delivery and by a SubagentStop hook) | Engineer Bot | Done (v4.0.0) | egagofur/ai-engineering-loop#207 merged | Claude | 0f82e58 |
+| Skill telemetry S-03 (cost per Run and role in calibrate and Studio Reports; `ael stats` already shows the verification share) | — | Todo | egagofur/ai-engineering-loop#239 | — | — |
+| Skill ablation S-04..S-06 (bench `--without-section`, sweep) | Engineer Bot | In review | egagofur/ai-engineering-loop#219, PR #236 | Claude | — |
+| Agent-native A-01..A-03, A-05, A-06 (proposal feed, follow-ups, auto outcomes, lean-profile proposal, prompt-first README) | Engineer Bot | Done (v4.0.0) | egagofur/ai-engineering-loop#207 merged | Claude | 0f82e58 |
+| Agent-native A-04 (bench scenario on a repo without `init`; the `init` proposal itself shipped) | — | Todo | egagofur/ai-engineering-loop#239 | — | — |
+| Goal depth G-01..G-05 (depth bench, goal probe, goal critic, model profile) | Engineer Bot | Done (v4.0.0) | egagofur/ai-engineering-loop#207 merged | Claude | 0f82e58 |
+| Retro improvements R-01, R-02, R-04..R-09 (gate-failure log, `ael step`, strict Run dir, cancel reasons, drift at Deliver, visible states, freeze list, loop-skill-only install) | Engineer Bot | Done (v4.0.0) | egagofur/ai-engineering-loop#207 merged | Claude | 0f82e58 |
+| Retro improvements R-03 (deep skill cut around `step`; waits for live bench numbers) | — | Todo | egagofur/ai-engineering-loop#239 | — | — |
+| Retro improvements R-10 (split `bin`: router and six command modules done, `bin` still ~6.4k lines) | — | In progress | egagofur/ai-engineering-loop#239 | — | — |
+| Proof ledger P-01..P-06 (`proofs` ledger in git, stale proofs block PASS, `verify mutate`, fail-once gate, bench control arm + headline) | Engineer Bot | Done (v4.1.0) | egagofur/ai-engineering-loop#210 merged | Claude | 52f36ad |
+| Trust gaps and candidates (#213-#219: contract seal, tracked proofs, AC binding, weakened tests, ambiguous Goal wording, corrections log, skill ablation) | Engineer Bot | In review | PRs #229-#232, #234-#236 (epic #228) | Claude | — |
+| Strategy roadmap (#220-#227: token receipt, public bench, `ael try`, host certification, property checks, frozen features, README, this board) | Engineer Bot | In progress | epic egagofur/ai-engineering-loop#228 | Claude | — |
 
-Finished work (C-01..C-56, v2.14.0 and earlier): `docs/archive/board-2026-11.md`. New cards go in `docs/cards/`.
+Finished work (C-01..C-56, v2.14.0 and earlier): `docs/archive/board-2026-11.md`. GitHub issues are the source of truth for new work; epic #228 lists the current series. `docs/cards/` keeps the design notes behind older card IDs.
