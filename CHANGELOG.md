@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 ## Unreleased
 
+### Added
+- **Human corrections inside a Run are recorded (#218).** A freeze question answered with changes, an unfrozen Goal, `run --reopen`, a cancel, a human finding dismissal and a delivery follow-up each write one redacted line to `.ai-engineering-loop/corrections.jsonl`. `ael corrections` lists them; the same correction in 2+ Runs becomes a `correction` proposal, and `ael corrections to-eval <id>` writes a draft eval case under `evals/cases/drafts/` for a human to finish.
+- **Delivery runs `learn`.** ASSISTED delivery mines the Run's findings into `learnings.json`, so `learningIds` fill without a manual step. A failure is a warning in the history and never blocks delivery.
+
 ## 4.3.0 - 2026-12-14
 
 Fewer model turns per Run. A T1 Run on the step path now needs no `step` call, one human stop less, and two fewer bookkeeping calls; `npm run measure` counts the path the skill really prescribes.
