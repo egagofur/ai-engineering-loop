@@ -29,7 +29,13 @@ AI Engineering Loop puts every task on one gated path and keeps the receipts. Yo
 
 ## Get started in a minute
 
-In any project:
+See it first, with no agent, no tokens and nothing written to your project:
+
+```bash
+npx ai-engineering-loop try   # ~3 s: a scripted Run in a temp repo; a gate refuses a skipped test, then it delivers with a receipt
+```
+
+Then, in any project:
 
 ```bash
 npm i -g ai-engineering-loop && ael setup   # Node 18+ and git; installs the ael skill into your coding agents

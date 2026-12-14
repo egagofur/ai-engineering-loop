@@ -4,6 +4,9 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 ## Unreleased
 
+### Added
+- **`ael try` (#222).** A scripted Run in a throwaway temp repo, about three seconds, no model and no tokens. A canned agent skips the test for its acceptance criterion and claims it passed; the real integrity scan and Judge gate refuse it; the fixed second iteration delivers with a receipt that `verify-receipt` checks. `--keep` leaves the repo, `--json` prints the stages. The README quick start mentions it first.
+
 ## 4.3.1 - 2026-12-14
 
 ### Fixed
