@@ -4,6 +4,8 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 ## Unreleased
 
+## 4.2.0 - 2026-12-14
+
 Less looping for low-reasoning models: the fail_once gate now catches a missing proof binding at `goal draft`, and gate errors name the next command.
 
 ### Fixed
