@@ -4,6 +4,9 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 ## Unreleased
 
+### Added
+- **Verification integrity catches weakened tests, not only deleted ones (#216).** `gate review` now flags an existing assertion whose expected value changed, a strict assertion swapped for a weaker one on the same subject (`strictEqual` → `ok`, `toThrow(Err)` → `toThrow()`), and a rewritten snapshot or approval file. These are C-11 findings: VALID HIGH (BLOCKER at T2) that only a human dismissal can downgrade. A Goal that names the test file, or states the new value, exempts the change. Works for JS/TS (expect, assert, t.*), Python (unittest and bare `assert`) and Go testify.
+
 ## 4.2.0 - 2026-12-14
 
 Less looping for low-reasoning models: the fail_once gate now catches a missing proof binding at `goal draft`, and gate errors name the next command.
