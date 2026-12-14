@@ -240,7 +240,7 @@ const REQUIRED_FILES = [
 // (lessons, glossary, ...) and every other user file are left alone.
 let CONTEXT_WRITE_SAFE = false;
 let CONTEXT_WRITE_LEGACY = null; // { root, snapshotDir } during a legacy refresh
-const CONTEXT_WRITE_REPORT = { updated: [], aelNew: [], kept: [], seen: new Set(), snapshot: [], removed: [], obsoleteKept: [] };
+const CONTEXT_WRITE_REPORT = { updated: [], aelNew: [], merged: [], kept: [], seen: new Set(), snapshot: [], removed: [], obsoleteKept: [] };
 const PACKAGE_OWNED_CONTEXT = new Set(['metadata.json']);
 const GENERATED_HASHES_FILE = '.ael-generated.json';
 
@@ -292,6 +292,20 @@ function writeContextFile(filePath, content, { overwrite = true } = {}) {
     }
     if (CONTEXT_WRITE_LEGACY) {
       snapshotContextFile(filePath);
+    } else if (readGeneratedHashes(filePath)[name] !== sha256Text(current) && name === 'verification.md') {
+      // Commands are the user's; the protocol text is AEL's. Merge in place
+      // (copy of the old file under .ael-backup/) instead of a .ael-new.
+      const merged = require('../lib/verification-merge.js').mergeVerificationMd(current, content);
+      if (merged === current) {
+        CONTEXT_WRITE_REPORT.kept.push(name);
+        return false;
+      }
+      const backup = path.join(path.dirname(filePath), '.ael-backup', `${new Date().toISOString().replace(/[:.]/g, '-')}-${name}`);
+      fs.mkdirSync(path.dirname(backup), { recursive: true });
+      fs.copyFileSync(filePath, backup);
+      fs.writeFileSync(filePath, merged);
+      CONTEXT_WRITE_REPORT.merged.push(name);
+      return true;
     } else if (readGeneratedHashes(filePath)[name] !== sha256Text(current)) {
       fs.writeFileSync(`${filePath}.ael-new`, content);
       CONTEXT_WRITE_REPORT.aelNew.push(`${name}.ael-new`);
@@ -3053,6 +3067,7 @@ function handleSafeRefresh() {
     mode: legacy ? 'legacy-first-update' : 'hash-checked',
     updated: CONTEXT_WRITE_REPORT.updated,
     aelNew: CONTEXT_WRITE_REPORT.aelNew,
+    merged: CONTEXT_WRITE_REPORT.merged,
     unchanged: CONTEXT_WRITE_REPORT.kept,
     removed: CONTEXT_WRITE_REPORT.removed,
     obsoleteKept: CONTEXT_WRITE_REPORT.obsoleteKept,
@@ -3064,6 +3079,7 @@ function handleSafeRefresh() {
     if (legacy) console.log(`- First update of a legacy project: AEL-managed files overwritten${snapshot ? `; previous copies in ${snapshot}` : ''}.`);
     if (report.removed.length) console.log(`- Removed obsolete AEL files: ${report.removed.join(', ')}`);
     if (report.aelNew.length) console.log(`- Kept your edits; review new templates: ${report.aelNew.join(', ')}`);
+    if (report.merged.length) console.log(`- Merged into your edits (your commands and settings kept; old copy in .ai-engineering-loop/.ael-backup/): ${report.merged.join(', ')}`);
     if (report.obsoleteKept.length) console.log(`- Obsolete but edited (kept): ${report.obsoleteKept.join(', ')}`);
   }
 }
