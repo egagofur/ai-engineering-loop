@@ -324,6 +324,26 @@ test('blocked gate errors name the ready approval prerequisite and command to co
   );
 });
 
+test('a recipe approval node in front of maker names its node approve command as the fix', () => {
+  const root = tempRepo();
+  const recipe = JSON.parse(JSON.stringify(loadRecipe(root, 'default').recipe));
+  recipe.id = 'personal-test';
+  recipe.nodes.push({ id: 'impact-confirm-t2', type: 'approval', message: 'Confirm the impact map.' });
+  recipe.edges.push({ id: 'goal-impact', from: 'goal', to: 'impact-confirm-t2' }, { id: 'impact-maker', from: 'impact-confirm-t2', to: 'maker' });
+  const plan = compileRecipe(recipe, { mode: 'ASSISTED' });
+  const workflow = createWorkflowBundle(plan, 'run-001', { now: new Date('2025-01-01T00:00:00.000Z'), run: { runId: 'run-001', mode: 'ASSISTED', state: 'STARTED', iteration: 1, task: 'test workflow' } });
+  createRun(root, { runId: 'run-001', mode: 'ASSISTED', task: 'test workflow', workflow, now: new Date('2025-01-01T00:00:00.000Z') });
+  passGoal(root);
+  assert.throws(
+    () => applyWorkflowGate(root, 'maker', { runId: 'run-001' }),
+    (err) => {
+      assert.equal(err.code, 'NODE_NOT_READY');
+      assert.match(err.fix, /node approve impact-confirm-t2 --yes --by <their name> --run run-001/);
+      return true;
+    }
+  );
+});
+
 test('default workflow repeats only its Engineering Loop when Judge requests rework', () => {
   const root = tempRepo();
   createRecipeRun(root, 'default', 'ASSISTED');

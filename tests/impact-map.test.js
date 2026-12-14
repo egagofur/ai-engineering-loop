@@ -60,7 +60,7 @@ function startFrozenRun({ repo, cli }, objective = 'Approve invoice must lock th
     runId: run.runId,
     objective,
     restatement: { problem: 'An approved invoice can still be edited.', doneWhen: 'An approved invoice stays locked.', failIf: 'Editing an approved invoice succeeds.', unknowns: 'None.' },
-    acceptanceCriteria: [{ id: 'AC-1', statement: 'approved invoices cannot be edited', evidenceRequired: 'node --version exit 0', failureCases: ['editing an approved invoice succeeds'] }]
+    acceptanceCriteria: [{ id: 'AC-1', statement: 'approved invoices cannot be edited', evidenceRequired: 'node --version exit 0', failureCases: ['editing an approved invoice succeeds'], verify: { command: 'node --version' } }]
   }));
   ok(cli('goal', 'draft', '--run', run.runId, '--file', '.ai-engineering-loop/goal-draft.json', '--revision', '0'), 'goal draft');
   const freeze = ok(cli('goal', 'freeze', '--latest', '--run', run.runId, '--by', 'human'), 'goal freeze');
@@ -223,7 +223,7 @@ test('design drift lists unplanned and untouched files; review pack gets two lin
   fs.writeFileSync(path.join(ctx.repo, 'goal.json'), JSON.stringify({
     objective: 'Lock invoices',
     restatement: { problem: 'An approved invoice can still be edited.', doneWhen: 'An approved invoice stays locked.', failIf: 'Editing an approved invoice succeeds.', unknowns: 'None.' },
-    acceptanceCriteria: [{ id: 'AC-1', statement: 'approved invoices cannot be edited', evidenceRequired: 'node --version exit 0', failureCases: ['editing succeeds'] }]
+    acceptanceCriteria: [{ id: 'AC-1', statement: 'approved invoices cannot be edited', evidenceRequired: 'node --version exit 0', failureCases: ['editing succeeds'], verify: { command: 'node --version' } }]
   }));
   ok(ctx.cli('goal', 'draft', '--run', run.runId, '--from-design', 'docs/designs/lock.md', '--file', 'goal.json', '--revision', '0'), 'draft');
   ok(ctx.cli('goal', 'freeze', '--latest', '--run', run.runId, '--by', 'human'), 'freeze');

@@ -80,14 +80,14 @@ function ok(result, label) {
 const readState = (runDir) => JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'));
 const readLedger = (repo) => JSON.parse(fs.readFileSync(path.join(repo, '.ai-engineering-loop/proofs.json'), 'utf8'));
 
-function startRun({ repo, cli }, { task = 'Split a bill so every cent is kept', verify = { command: TEST_CMD } } = {}) {
+function startRun({ repo, cli }, { task = 'Split a bill so every cent is kept', verify = { command: TEST_CMD }, ac = {} } = {}) {
   const run = JSON.parse(ok(cli('run', '--json', task), 'run').stdout);
   fs.writeFileSync(path.join(repo, '.ai-engineering-loop', 'goal-draft.json'), JSON.stringify({
     schemaVersion: 1,
     runId: run.runId,
     objective: 'Split a bill without losing cents',
     restatement: { problem: 'Splitting drops cents.', doneWhen: 'Shares add up to the bill.', failIf: 'A cent is lost or made.', unknowns: 'None.' },
-    acceptanceCriteria: [{ id: 'AC-1', statement: 'shares add up to the bill', evidenceRequired: `${TEST_CMD} exit 0`, failureCases: ['100 cents over 3 people loses a cent'], verify }]
+    acceptanceCriteria: [{ id: 'AC-1', statement: 'shares add up to the bill', evidenceRequired: `${TEST_CMD} exit 0`, failureCases: ['100 cents over 3 people loses a cent'], verify, ...ac }]
   }));
   ok(cli('goal', 'draft', '--json', '--run', run.runId, '--file', '.ai-engineering-loop/goal-draft.json', '--revision', '0'), 'goal draft');
   ok(cli('goal', 'freeze', '--json', '--latest', '--run', run.runId, '--by', 'human'), 'goal freeze');
@@ -418,4 +418,80 @@ test('init writes fail_once: T2 for new projects; T2 Runs need the proof, lower 
   assert.deepStrictEqual(mutation.failOnceProblems(ctx.repo, run('T1'), { acceptanceCriteria: [] }).problems, []);
   fs.writeFileSync(path.join(ctx.repo, '.ai-engineering-loop/verification.md'), text.replace('- **fail_once**: T2', '- **fail_once**: off'));
   assert.strictEqual(mutation.failOnceTier(ctx.repo), null);
+});
+
+// Cheap-model friction: unbound ACs are caught at `goal draft`, never slip
+// through the gate, and waived groups do not pay for a revert run.
+
+test('goal draft refuses an AC with no proof binding when fail_once applies; a waiver is accepted', () => {
+  const ctx = setupRepo();
+  setFailOnce(ctx, 'T0');
+  ctx.commit('fail once');
+  const run = JSON.parse(ok(ctx.cli('run', '--json', 'Split a bill so every cent is kept'), 'run').stdout);
+  const draft = (verify) => {
+    fs.writeFileSync(path.join(ctx.repo, '.ai-engineering-loop', 'goal-draft.json'), JSON.stringify({
+      schemaVersion: 1,
+      runId: run.runId,
+      objective: 'Split a bill without losing cents',
+      restatement: { problem: 'Splitting drops cents.', doneWhen: 'Shares add up to the bill.', failIf: 'A cent is lost or made.', unknowns: 'None.' },
+      acceptanceCriteria: [{ id: 'AC-1', statement: 'shares add up to the bill', evidenceRequired: 'test exit 0', failureCases: ['100 cents over 3 people loses a cent'], verify }]
+    }));
+    return ctx.cli('goal', 'draft', '--json', '--run', run.runId, '--file', '.ai-engineering-loop/goal-draft.json', '--revision', '0');
+  };
+  const refused = draft({});
+  assert.notStrictEqual(refused.status, 0);
+  const body = JSON.parse(refused.stdout);
+  assert.match(body.error, /without a proof binding/);
+  assert.deepStrictEqual(body.details, ['AC-1']);
+  assert.ok(body.why && /verify\.command/.test(body.fix), 'fix names the field to add');
+  ok(draft({ waiveFailOnce: 'copy-only change, no failing check exists' }), 'waived AC drafts');
+});
+
+test('fail_once gate: an AC with no proof binding blocks Judge PASS instead of passing silently', () => {
+  const ctx = setupRepo();
+  const { runId, runDir } = startRun(ctx, { verify: {} });
+  setFailOnce(ctx, 'T0');
+  ctx.commit('fail once after the freeze');
+  fs.writeFileSync(path.join(ctx.repo, 'src/split.js'), SPLIT_GOOD);
+  fs.writeFileSync(path.join(ctx.repo, 'test/split.test.js'), STRONG_TEST);
+  makeAndReview(ctx, runId, runDir);
+  const refused = ctx.cli('gate', 'judge', '--run', runId, '--json');
+  assert.notStrictEqual(refused.status, 0, refused.stdout);
+  const body = JSON.parse(refused.stdout);
+  assert.match(body.error, /FAIL_ONCE_UNBOUND/);
+  assert.ok(body.details[0].startsWith('AC-1'));
+  assert.ok(/run --new/.test(body.fix), 'fix names the only way out: a new Run');
+  const mutate = ctx.cli('verify', 'mutate', '--run', runId, '--json');
+  assert.match(JSON.parse(mutate.stdout).fix, /binds no check to AC-1/, 'NO_AC_COMMAND says the binding is missing');
+});
+
+test('verify mutate skips the revert run when every AC of a command waives fail_once', () => {
+  const ctx = setupRepo();
+  const { runId, runDir } = startRun(ctx, { verify: { command: TEST_CMD, waiveFailOnce: 'behaviour-preserving refactor' } });
+  fs.writeFileSync(path.join(ctx.repo, 'src/split.js'), SPLIT_GOOD);
+  fs.writeFileSync(path.join(ctx.repo, 'test/split.test.js'), STRONG_TEST);
+  makeAndReview(ctx, runId, runDir);
+  const body = JSON.parse(ok(ctx.cli('verify', 'mutate', '--run', runId, '--json'), 'mutate').stdout);
+  assert.strictEqual(body.revert[0].status, 'n/a');
+  assert.match(body.revert[0].reason, /waives fail_once/);
+  assert.strictEqual(body.ok, true);
+});
+
+test('Judge PASS previews the receipt evidence a cross-component AC needs at deliver', () => {
+  const ctx = setupRepo();
+  const { runId, runDir } = startRun(ctx, { ac: { crossComponent: true } });
+  fs.writeFileSync(path.join(ctx.repo, 'src/split.js'), SPLIT_GOOD);
+  fs.writeFileSync(path.join(ctx.repo, 'test/split.test.js'), STRONG_TEST);
+  ok(ctx.cli('gate', 'maker', '--from-git', '--run', runId), 'gate maker');
+  ok(ctx.cli('verify', '--run', runId, '--cmd', TEST_CMD, '--json'), 'verify');
+  fs.writeFileSync(
+    path.join(ctx.repo, '.ai-engineering-loop/tasks/claimed-vs-reality.md'),
+    `| AC | Claimed | Reality from command log | Layer |\n|---|---|---|---|\n| AC-1 | split keeps cents | ${TEST_CMD} exit 0 | L2; L3 waived: pure function, no boundary in this demo repo |\n`
+  );
+  fs.writeFileSync(path.join(runDir, 'findings.json'), JSON.stringify({ schemaVersion: 1, runId, diffHash: readState(runDir).artifacts.diff.sha256, findings: [] }));
+  ok(ctx.cli('gate', 'review', '--run', runId, '--json'), 'gate review');
+  ok(ctx.cli('verify', 'mutate', '--run', runId, '--json'), 'mutate');
+  const pass = JSON.parse(ok(ctx.cli('gate', 'judge', '--run', runId, '--json'), 'gate judge').stdout);
+  assert.deepStrictEqual(pass.receiptNeeds.evidence, ['AC-1']);
+  assert.match(pass.receiptNeeds.hint, /--evidence AC-1=<https-url>/);
 });

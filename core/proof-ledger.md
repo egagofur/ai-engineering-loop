@@ -66,7 +66,10 @@ This is a small built-in mutator for the changed lines, not a replacement for St
 In `.ai-engineering-loop/verification.md`, `fail_once` names the lowest tier the gate applies to (`T0`, `T1`, `T2`, or `off`). New projects get `T2` from `ael init`; existing projects are unchanged until they add the line. At that tier and above, `gate judge` refuses PASS until:
 
 - `mutation.json` exists for the gated diff (`FAIL_ONCE_UNPROVEN`);
-- every AC command failed its revert check (`FAIL_ONCE_UNPROVEN`), unless the AC carries `verify.waiveFailOnce: "<reason>"` (a behaviour-preserving refactor). The waiver covers the revert check only;
+- every AC has a proof binding (`verify.command`, `verify.key` or `verify.layer`) whose check passed on the gated diff (`FAIL_ONCE_UNBOUND`);
+- every AC command failed its revert check (`FAIL_ONCE_UNPROVEN`), unless the AC carries `verify.waiveFailOnce: "<reason>"` (a behaviour-preserving refactor). `verify mutate` skips the revert run for a command whose ACs all waive it;
 - no planted mutant survived, unless it is recorded as equivalent (`MUTANT_SURVIVED`).
 
-`ael step` names `verify mutate` while the result is missing. Bench ablation can switch the gates off inside bench repos only: `bench --without ledger` and `bench --without mutation` (see `docs bench`).
+A frozen Goal cannot gain a binding, so `goal draft` checks it first: at the `fail_once` tier it refuses an AC with no binding and no waiver (`GOAL_PROOF_UNBOUND`). Planted mutants are tried against the fastest covering command first.
+
+`ael step` names `verify mutate` while the result is missing. `ael docs fail-once` (or `mutate`) opens this page. Bench ablation can switch the gates off inside bench repos only: `bench --without ledger` and `bench --without mutation` (see `docs bench`).

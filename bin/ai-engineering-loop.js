@@ -2525,6 +2525,18 @@ function reviewLedgerBinding(run) {
 }
 
 // R-02: the `step` an agent should take next, or null. Never throws.
+// Judge PASS: ACs whose receipt row needs a visual artifact link at deliver.
+function receiptNeedsFor(runId) {
+  try {
+    const goal = require('../lib/claimed-vs-reality.js').loadFrozenGoal(CWD, loadRun(CWD, runId));
+    const ids = receipts.artifactNeeds(goal);
+    if (!ids.length) return null;
+    return { evidence: ids, hint: `${ids.join(', ')} need a video, screenshot or diagram link at deliver: \`deliver ... ${ids.map((id) => `--evidence ${id}=<https-url>`).join(' ')}\`. Without it the receipt marks them MISSING.` };
+  } catch {
+    return null;
+  }
+}
+
 function nextStepFor(runId) {
   try {
     return require('../lib/step.js').nextStep(CWD, loadRun(CWD, runId)).step;
@@ -2561,6 +2573,7 @@ function handleGate() {
     const judge = gate === 'review' && run.tier ? judgeRequirement(CWD, run) : null;
     const ledgerBinding = gate === 'review' ? reviewLedgerBinding(run) : null;
     const guardEvents = guard.guardSummary(CWD, run.runId);
+    const receiptNeeds = gate === 'judge' ? receiptNeedsFor(run.runId) : null;
     if (json) {
       console.log(JSON.stringify({
         ok: true,
@@ -2571,6 +2584,7 @@ function handleGate() {
         ...(run.tier ? { tier: run.tier.current } : {}),
         ...(judge ? { judgeRequired: judge.required, judgeReasons: judge.reasons } : {}),
         ...(ledgerBinding ? { ledgerBinding } : {}),
+        ...(receiptNeeds ? { receiptNeeds } : {}),
         ...(commentWarnings.length ? { commentWarnings } : {}),
         guard: guardEvents,
         ...(() => {
@@ -2593,6 +2607,7 @@ function handleGate() {
         console.log(`! Comments: ${commentWarnings.length} file(s) add comments the review gate will flag as blockers. Remove ALL of them in ONE \`run --reopen\` (the diff is already gated); one pass is cheaper than one reopen per leftover line:`);
         for (const item of commentWarnings) console.log(`  - ${item.file}: lines ${item.lines.join(', ')} (${item.id}, ${item.severity})`);
       }
+      if (receiptNeeds) console.log(`! Receipt: ${receiptNeeds.hint}`);
       if (ledgerBinding === 'UNBOUND') {
         console.log('- Ledger: UNBOUND (hand-written findings.json). Prefer `review ingest` so the ledger is bound to the reviewer output.');
       }
@@ -3908,6 +3923,18 @@ function handleGoal() {
         });
       }
       if (probe) extra.probeUnknowns = probeLib.unknownQuestions(probe, draftGoal);
+      // fail_once needs a bound check per AC; catch it before the freeze, when
+      // the Goal can still change (after it, only a new Run can fix it).
+      const mutationLib = require('../lib/mutation.js');
+      const unbound = mutationLib.unboundAcs(draftGoal);
+      if (unbound.length && mutationLib.failOnceApplies(CWD, loadRun(CWD, runId))) {
+        throw Object.assign(new Error(`Goal draft leaves ${unbound.length} AC(s) without a proof binding (fail_once: ${mutationLib.failOnceTier(CWD)})`), {
+          code: 'GOAL_PROOF_UNBOUND',
+          why: 'verification.md sets fail_once for this tier: Judge PASS needs each AC proven by a check that fails on the old code. A frozen Goal cannot gain that binding later.',
+          fix: 'Give each listed AC verify.command (the exact test command that proves it, e.g. "npm test -- path/to/x.test.js"), or verify.waiveFailOnce: "<why no failing check is possible>". Then rerun `goal draft`.',
+          details: unbound
+        });
+      }
       const draftFile = argValue('--file');
       if (draftFile && !path.resolve(CWD, draftFile).startsWith(path.join(CWD, '.ai-engineering-loop') + path.sep)) {
         extra.warning = `Goal draft file ${draftFile} is outside .ai-engineering-loop/, so it will show up in the Maker diff. Keep drafts in .ai-engineering-loop/drafts/.`;

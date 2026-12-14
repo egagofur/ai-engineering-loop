@@ -101,6 +101,10 @@ function measureScenario(scenario) {
   git('add', '.');
   git('-c', 'user.email=m@e.t', '-c', 'user.name=m', 'commit', '-qm', 'init');
   spawnSync(process.execPath, [CLI, 'init'], { cwd: repo, env, encoding: 'utf8' });
+  // Measure counts context and calls; fail_once (mutation proof) is out of
+  // scope here and its fixture commands cannot fail on a revert.
+  const vmd = path.join(repo, '.ai-engineering-loop', 'verification.md');
+  fs.writeFileSync(vmd, fs.readFileSync(vmd, 'utf8').replace(/- \*\*fail_once\*\*: \S+/, '- **fail_once**: off'));
   git('add', '-A');
   git('-c', 'user.email=m@e.t', '-c', 'user.name=m', 'commit', '-qm', 'ctx', '--allow-empty');
 
