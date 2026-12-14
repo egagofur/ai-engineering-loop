@@ -85,7 +85,7 @@ test('CLI: goal probe writes probe.json and goal draft refuses unanswered rows w
   const goal = {
     objective: 'Export orders as CSV with extra columns',
     restatement: { problem: 'Orders export lacks columns', doneWhen: 'CSV has id and total', failIf: 'columns missing', unknowns: 'none' },
-    acceptanceCriteria: [{ id: 'AC-1', statement: 'CSV has id and total columns', evidenceRequired: 'unit test', failureCases: ['missing total'] }]
+    acceptanceCriteria: [{ id: 'AC-1', statement: 'CSV has id and total columns', evidenceRequired: 'unit test', failureCases: ['missing total'], verify: { command: 'node --version' } }]
   };
   fs.mkdirSync(path.join(repo, '.ai-engineering-loop', 'drafts'), { recursive: true });
   const file = path.join('.ai-engineering-loop', 'drafts', 'goal.json');

@@ -23,7 +23,7 @@ Strict proxies (including Kiro) return HTTP 400 `REQUEST_BODY_INVALID` on unknow
 
 ## Antigravity (IDE, 2.0, `agy` CLI)
 
-1. If `invoke_subagent` (or Task) exists, spawn `devil-advocate` then `judge` (custom agents with `subagent: true`) as siblings, wait for each, never in the background; `general-purpose` only if the named type is rejected. Do not use `browser_subagent` (or the `browser` subagent).
+1. If `invoke_subagent` (or Task) exists, spawn `devil-advocate` then `judge` (custom agents with `subagent: true`) as siblings, wait for each result before the next step; `general-purpose` only if the named type is rejected. Do not use `browser_subagent` (or the `browser` subagent).
 2. No subagent tool: run the same budgets in this session as `CONTEXT_ISOLATION_ONLY`; do not claim independent agent execution.
 3. Models: the host catalog (`/models` when it exists); never type a model name.
 

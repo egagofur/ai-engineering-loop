@@ -4,6 +4,20 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 ## Unreleased
 
+## 4.2.0 - 2026-12-14
+
+Less looping for low-reasoning models: the fail_once gate now catches a missing proof binding at `goal draft`, and gate errors name the next command.
+
+### Fixed
+- **`fail_once` no longer passes an AC with no proof.** With `fail_once` on, `gate judge` used to pass when no AC had `verify.command`/`key`/`layer`: no binding meant nothing was checked. It now refuses with `FAIL_ONCE_UNBOUND`, also when a bound command never passed on the gated diff.
+- **`goal draft` checks the binding before the freeze.** At the `fail_once` tier it refuses an AC with no `verify.command` (or key/layer) and no waiver (`GOAL_PROOF_UNBOUND`), while the Goal can still change. Before, this surfaced only at `verify mutate`, and the fix was a new Run.
+- **`verify mutate` respects waivers.** A command whose ACs all waive fail_once skips its revert run (often a slow e2e suite), so the CLI exit code matches the gate. Planted mutants try the fastest covering command first. `NO_AC_COMMAND` now says when the frozen Goal has no binding, instead of suggesting another `verify` run.
+
+### Changed
+- **Judge PASS previews the receipt.** `gate judge` lists the ACs (`crossComponent` or `rubric`) that need `--evidence AC-n=<https-url>` at deliver (`receiptNeeds` in `--json`), before the receipt marks them MISSING.
+- **Clearer next steps.** A recipe approval node in front of a stage (e.g. `impact-confirm-t2`) names its `node approve` command in `NODE_NOT_READY`. `ael docs fail-once`, `fail_once`, `mutate` and `mutation` open `proof-ledger`; an unknown doc name suggests close matches.
+- **Skill text.** `loop-goal`: per-AC `verify.command` or waiver is required at the fail_once tier. `loop-verify`: L3 means any cross-boundary test, not only a browser; ask before a slow browser suite. Subagent rule: wait for each result (async-only hosts such as Factory included).
+
 ## 4.1.0 - 2026-12-13
 
 Proofs outlive the Run and a check counts only after it was seen to fail. Bench can now compare the same host and model with and without AEL. Also in this release: a hard stop at the loop's iteration ceiling, less gate friction, and Studio layout and motion fixes.
