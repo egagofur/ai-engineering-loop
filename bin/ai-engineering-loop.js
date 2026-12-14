@@ -3859,7 +3859,7 @@ function handleGoal() {
       const draft = loadGoalDraft(CWD, runId);
       const probe = probeLib.writeProbe(CWD, run, { goal: draft?.contract || null });
       if (process.argv.includes('--json')) {
-        console.log(JSON.stringify({ ok: true, runId, probe, answerWith: 'probeAnswers: { "P-1": { "kind": "ac", "ac": "AC-2" } | { "kind": "out_of_scope", "reason": "..." } | { "kind": "unknown", "question": "..." } }' }));
+        console.log(JSON.stringify({ ok: true, runId, probe, answerWith: 'probeAnswers: { "P-1": { "kind": "ac", "ac": "AC-2" } | { "kind": "out_of_scope", "reason": "..." } | { "kind": "unknown", "question": "..." } }', next: nextStepFor(runId) }));
       } else {
         console.log(`Goal probe for ${runId} (${probe.tier}): ${probe.rows.length} question(s). Answer each in the draft's probeAnswers (ac / out_of_scope / unknown).`);
         for (const row of probe.rows) console.log(`- ${row.id} [${row.kind}] ${row.question}`);
@@ -4035,14 +4035,35 @@ function handleGoal() {
         // One human stop: the same person accepts the Goal and its blast radius
         // (shown as impactPreview with the draft).
         if (process.argv.includes('--confirm-impact')) {
-          const confirmed = impactMap.confirmImpactMap(CWD, { runId, by: human });
-          extra.impact = { status: confirmed.map ? confirmed.map.status : 'CONFIRMED' };
+          // The Goal is already frozen here: a map that cannot be confirmed
+          // leaves the separate impact question (`step`) instead of failing.
+          try {
+            const confirmed = impactMap.confirmImpactMap(CWD, { runId, by: human });
+            extra.impact = { status: confirmed.map ? confirmed.map.status : 'CONFIRMED' };
+          } catch (err) {
+            extra.impact = { status: 'DRAFT', error: err.message };
+          }
         }
       }
+    } else if (action === 'critic') {
+      // G-04: the goal-critic's raw output becomes RUN_DIR/goal-critic.json,
+      // bound to the current draft revision, with its usage, in one call.
+      const file = argValue('--file');
+      if (!file) throw Object.assign(new Error('goal critic needs --file <critic output>'), { code: 'INVALID_USAGE' });
+      const draft = loadGoalDraft(CWD, runId);
+      if (!draft) throw Object.assign(new Error('goal critic needs a Goal draft: run `goal draft` first'), { code: 'INVALID_STATE' });
+      const raw = fs.readFileSync(path.resolve(CWD, file), 'utf8');
+      const parsed = require('../lib/review-ingest.js').extractJsonWithArray(raw, 'items');
+      if (!parsed) throw Object.assign(new Error('goal critic output has no JSON object with an "items" array'), { code: 'INVALID_CRITIC_OUTPUT', fix: 'Save the critic\'s JSON ({ "items": [...] }) to the file and retry.' });
+      const revision = draft.metadata?.revision || 0;
+      const critic = { revision, items: parsed.items.slice(0, 5) };
+      require('../lib/fsutil.js').writePrivateJson(path.join(runsDir(CWD), runId, 'goal-critic.json'), critic);
+      result = { revision, items: critic.items.length };
+      extra.usage = recordChildUsage(runId, 'reviewer');
     } else if (action === 'diagram') {
       Object.assign(extra, renderGoalDiagram(runId));
     } else {
-      const error = new Error('goal must be show, draft, freeze, or diagram');
+      const error = new Error('goal must be show, draft, freeze, critic, or diagram');
       error.code = 'INVALID_USAGE';
       throw error;
     }
@@ -4065,7 +4086,7 @@ function handleGoal() {
       console.log(action === 'draft' ? `- Next: ask the human to run \`goal freeze --latest --run ${runId} --by "<their name>"\` in their own terminal and type the confirmation. Agents: add --json. Do not freeze from this shell.` : '- Next: Maker (implement), then `gate maker --from-git`. Agents: add --json.');
       return;
     }
-    console.log(JSON.stringify({ ok: true, runId, [action === 'show' ? 'draft' : 'result']: result, ...extra }, null, 2));
+    console.log(JSON.stringify({ ok: true, runId, [action === 'show' ? 'draft' : 'result']: result, ...extra, ...(['draft', 'freeze', 'critic'].includes(action) ? { next: nextStepFor(runId) } : {}) }, null, 2));
   } catch (error) {
     process.exitCode = 1;
     if (process.argv.includes('--json')) {
@@ -4588,7 +4609,8 @@ async function handleVerify() {
         runId,
         final: recordedFinal
           ? { path: recordedFinal.path, commands: recordedFinal.commands.map((c) => ({ command: c.command, exitCode: c.exitCode, reused: Boolean(c.reused) })) }
-          : { reused: true, reason: status.reason }
+          : { reused: true, reason: status.reason },
+        next: nextStepFor(runId)
       };
       if (json) console.log(JSON.stringify(result));
       else if (result.ok) log.success(`✓ final verification ${recordedFinal ? 'passed' : `not needed (${status.reason})`}; deliver next`);
@@ -4674,9 +4696,8 @@ async function handleVerify() {
         }
       })(),
       ...(related ? { scope: 'related', finalRequired: 'Run `verify --final` after Judge PASS, before delivery.' } : {}),
-      next: run.tier && run.tier.current === 'T0'
-        ? 'Fill claimed-vs-reality, then gate review and gate judge'
-        : 'Fill claimed-vs-reality, then review-pack and spawn the Devil\'s Advocate'
+      // One next action (same as `ael step`), so the agent needs no extra step call.
+      next: nextStepFor(runId)
     };
     if (json) console.log(JSON.stringify(result));
     else {
@@ -4690,7 +4711,7 @@ async function handleVerify() {
       }
       console.log(`- Claimed-vs-reality: ${claimed.path}${claimed.created ? ' (scaffolded; fill it from the command output)' : ''}`);
       for (const ac of result.acStatus) console.log(`- ${ac.id}: ${ac.status} (\`${ac.command}\`)`);
-      console.log(`- Next: ${result.next}`);
+      if (result.next) console.log(`- Next: ${result.next.text}${result.next.command ? ` (\`${result.next.command}\`)` : ''}`);
     }
   } catch (err) {
     stageJsonError(err, json, 'VERIFY_FAILED');
@@ -5002,7 +5023,7 @@ function handleImpact() {
       throw Object.assign(new Error('impact must be map, show, confirm, skip, or drift'), { code: 'INVALID_USAGE' });
     }
     if (json) {
-      console.log(JSON.stringify({ ok: true, runId, action, path: result.path, ...(result.map ? { map: result.map } : {}), ...(result.drift ? { drift: result.drift } : {}) }, null, 2));
+      console.log(JSON.stringify({ ok: true, runId, action, path: result.path, ...(result.map ? { map: result.map } : {}), ...(result.drift ? { drift: result.drift } : {}), ...(['confirm', 'skip'].includes(action) ? { next: nextStepFor(runId) } : {}) }, null, 2));
       return;
     }
     if (result.drift) {
@@ -5038,6 +5059,19 @@ function handleReviewPack() {
     const run = loadRun(CWD, runId);
     if (!run.artifacts?.verification) {
       throw Object.assign(new Error('review-pack needs a passed verification gate (run verify first).'), { code: 'GATE_FAILED' });
+    }
+    // The Devil's Advocate reads claimed-vs-reality with the pack: refuse the
+    // pack until every row is ready, and say which rows are not.
+    if (run.tier?.current !== 'T0') {
+      const claimed = require('../lib/gates.js').claimedVsRealityStatus(CWD, run);
+      if (!claimed.ready) {
+        throw Object.assign(new Error('review-pack needs a completed claimed-vs-reality.md'), {
+          code: 'CLAIMED_VS_REALITY_INCOMPLETE',
+          why: 'The Devil\'s Advocate checks each claim against recorded evidence; a missing or unbacked row hides what was not proven.',
+          fix: `Fix the rows below in .ai-engineering-loop/tasks/claimed-vs-reality.md, then rerun \`review-pack --run ${runId} --json\`.`,
+          details: claimed.problems
+        });
+      }
     }
     const base = argValue('--base') || 'HEAD';
     const fastPath = assessSmallTaskFastPath(CWD, { base });
@@ -5185,13 +5219,13 @@ function handleDeliver() {
         approvalRecorded: true,
         approvedNodes: approved,
         humanApproved: true,
-        next: `ai-engineering-loop deliver --run ${runId} --destination <where> --summary <text> --approve --by ${JSON.stringify(by)}`
+        next: nextStepFor(runId)
       };
       if (json) console.log(JSON.stringify(result));
       else {
         log.success(`✓ Delivery approval recorded for ${by}`);
         if (approved.length) console.log(`- Approved: ${approved.join(', ')}`);
-        console.log(`- Next: commit and push, then \`${result.next}\` runs the delivery gate.`);
+        console.log(`- Next: commit and push, then \`${result.next?.command || `deliver --run ${runId} --destination <where> --summary <text> --approve --by ${JSON.stringify(by)}`}\` runs the delivery gate.`);
       }
       return;
     }
@@ -5262,6 +5296,9 @@ function handleDeliver() {
         result.cleanup = { error: cause.message };
       }
     }
+    // Follow-ups and the final report; same as `ael step`.
+    const after = nextStepFor(runId);
+    if (after) result.next = after;
     if (json) console.log(JSON.stringify(result));
     else {
       log.success('✓ delivery gate passed');
@@ -5382,6 +5419,28 @@ function handleBench() {
   }
 }
 
+// A child's usage recorded in the same call that ingests its output, so the
+// agent needs no separate `budget record`: `--unavailable` or real
+// `--input <n> --output <n> [--model <id>]`. Neither flag: nothing is
+// recorded and the result says so.
+function recordChildUsage(runId, role) {
+  if (process.argv.includes('--unavailable')) {
+    recordUsageUnavailable(CWD, { runId });
+    return { recorded: 'unavailable' };
+  }
+  if (argValue('--input') != null || argValue('--output') != null) {
+    recordTokenUsage(CWD, {
+      runId,
+      inputTokens: parseNonNegativeIntegerArg('--input', argValue('--input')),
+      outputTokens: parseNonNegativeIntegerArg('--output', argValue('--output')),
+      model: argValue('--model'),
+      role
+    });
+    return { recorded: 'tokens' };
+  }
+  return { recorded: null, note: 'usage not recorded: run `budget record` for this child' };
+}
+
 // Command: review ingest (ledger bound to the reviewer output; lib/review-ingest.js)
 // Writes findings.json from the raw child output, gates review, and gates the
 // Judge too when the deterministic verdict is allowed.
@@ -5391,6 +5450,7 @@ function handleReview() {
     if (process.argv[3] !== 'ingest') throw Object.assign(new Error('Usage: review ingest --run <id> --child-id <id> --file <child-output>'), { code: 'INVALID_USAGE' });
     const { ingestReview } = require('../lib/review-ingest.js');
     const ingested = ingestReview(CWD, { runId: argValue('--run'), childId: argValue('--child-id'), file: argValue('--file') });
+    const usage = recordChildUsage(ingested.runId, 'reviewer');
     let run = executeGate('review', ingested.runId);
     const judge = run.tier ? judgeRequirement(CWD, run) : { required: true, reasons: ['NO_TIER'] };
     if (!judge.required) run = executeGate('judge', ingested.runId);
@@ -5401,17 +5461,18 @@ function handleReview() {
       iteration: run.iteration,
       findings: ingested.findings,
       ledgerBinding: 'BOUND',
+      usage,
       judgeRequired: judge.required,
       judgeReasons: judge.reasons,
-      next: judge.required
-        ? 'Spawn the Judge with the ledger and contract, write verdict.json, then gate judge.'
-        : (run.state === 'JUDGED_PASS' ? 'Deliver after human approval.' : `Judge returned ${run.state}; fix and re-verify.`)
+      // Same as `ael step`: after a deterministic PASS that is `verify --final`
+      // when the final lane is still owed, never a direct jump to delivery.
+      next: nextStepFor(run.runId)
     };
     if (json) console.log(JSON.stringify(result));
     else {
       log.success(`✓ review ingested (${ingested.findings} finding(s), bound to the reviewer output)`);
       console.log(`- State: ${run.state}, iteration ${run.iteration}`);
-      console.log(`- Next: ${result.next}`);
+      if (result.next) console.log(`- Next: ${result.next.text}${result.next.command ? ` (\`${result.next.command}\`)` : ''}`);
     }
   } catch (err) {
     stageJsonError(err, json, 'REVIEW_INGEST_FAILED');

@@ -135,15 +135,20 @@ test('gate maker --from-git captures tracked and new files, excluding .ai-engine
   assert.notStrictEqual(misuse.status, 0);
 });
 
-test('measure script drives T0, T1, T2 to DELIVERED with 0, 1, 2 subagents', () => {
+test('measure script drives T0, T1, T2 to DELIVERED through the step path with 0, 2, 3 subagents', () => {
   const { measureAll, BASELINE } = require('../scripts/measure.js');
   const { results } = measureAll();
+  // Real step path: the default `guided` profile adds a goal-critic at T1 and T2.
   assert.deepStrictEqual(results.map((r) => [r.tier, r.finalState, r.subagents]), [
     ['T0', 'DELIVERED', 0],
-    ['T1', 'DELIVERED', 1],
-    ['T2', 'DELIVERED', 2]
+    ['T1', 'DELIVERED', 2],
+    ['T2', 'DELIVERED', 3]
   ]);
   const t1 = results[1];
+  // Every stage output carries `next`: a T1 Run needs no `step` call, and the
+  // freeze confirms the blast radius in the same human stop.
+  assert.strictEqual(t1.stepCalls, 0, t1.calls.join(' | '));
+  assert.strictEqual(t1.humanStops, 2, t1.calls.join(' | '));
   assert.ok(t1.parentCalls <= BASELINE.parentCalls / 2, `T1 calls ${t1.parentCalls}`);
   assert.ok(t1.parentContextChars <= BASELINE.parentContextChars / 2, `T1 context ${t1.parentContextChars}`);
 });

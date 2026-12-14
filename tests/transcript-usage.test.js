@@ -48,6 +48,8 @@ test('sums per model and role inside the Run window, deduping repeated message l
   assert.ok(found);
   const by = (host, role) => rows.find((row) => row.host === host && row.role === role);
   assert.deepStrictEqual([by('claude', 'maker').input, by('claude', 'maker').output, by('claude', 'maker').cacheRead], [110, 55, 1000]);
+  // Two distinct in-window assistant messages: two model turns.
+  assert.strictEqual(by('claude', 'maker').turns, 2);
   assert.deepStrictEqual([by('claude', 'reviewer').model, by('claude', 'reviewer').input], ['claude-sonnet-5-5', 40]);
   assert.strictEqual(by('claude', 'judge').output, 4);
   assert.deepStrictEqual([by('codex', 'maker').input, by('codex', 'maker').cacheRead, by('codex', 'maker').model], [100, 200, 'gpt-6.1-sol']);
@@ -58,6 +60,7 @@ test('recording is idempotent per session, model and role', () => {
   const first = recordTranscriptUsage(repo, run, { home, now });
   assert.strictEqual(first.status, 'recorded');
   assert.strictEqual(first.written.length, 4);
+  assert.strictEqual(first.written.find((entry) => entry.role === 'maker' && entry.model === 'claude-opus-5-5').turns, 2);
   const lines = readAllUsage(repo);
   assert.ok(lines.every((line) => line.source?.kind === 'transcript' && line.role));
   assert.ok(!JSON.stringify(lines).includes('S1'), 'session ids are hashed');

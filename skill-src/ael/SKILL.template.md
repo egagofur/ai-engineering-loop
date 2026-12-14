@@ -14,7 +14,7 @@
 
 ## Loop
 
-`run --json [--mode report-only|assisted|unattended]` (`RUN_DIR` = `.ai-engineering-loop/runs/<runId>/`), then loop: `step --json`, do exactly that step, repeat. `ask_human`: ask its `question` with its `buttons` (`loop-hosts`); on yes run `onYes` with their name; otherwise `onNo`. Read the `docs` and `skills` a step names, nothing broader. Gate failures override prose. Never edit `state.json`/`current.json`.
+`run --json [--mode report-only|assisted|unattended]` (`RUN_DIR` = `.ai-engineering-loop/runs/<runId>/`), then loop: do exactly the output's `next` step, repeat; `step --json` only when an output has no `next`. `ask_human`: ask its `question` with its `buttons` (`loop-hosts`); on yes run `onYes` with their name; otherwise `onNo`. Read the `docs` and `skills` a step names, nothing broader. Gate failures override prose. Never edit `state.json`/`current.json`.
 
 Tier (from `run --json`; it only rises). Do not skip Goal Contract, verification, Devil's Advocate, or Judge gates; the tier only decides who fills them.
 - **T0** trivial (docs/typo/lint): `quick start "<task>"` (run + `gate goal`), edit, `quick finish`; no subagents.

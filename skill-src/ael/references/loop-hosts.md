@@ -52,9 +52,7 @@ Strict proxies (including Kiro) return HTTP 400 `REQUEST_BODY_INVALID` on unknow
 Every decision that is the human's (freeze the Goal, a diagram view, RUN_CONFLICT worktree/resume/abandon, fix DA findings or deliver as-is, approve delivery, keep or remove a delivered worktree, a tier change) goes through the host's structured question tool when it has one, so the human clicks instead of typing:
 
 - Claude Code: `AskUserQuestion`. Antigravity, Cursor, Codex, Gemini and others: their native ask/options UI when the session offers one.
-- One question per decision; 2-4 options; your recommendation first with "(Recommended)"; each option a short label plus one line on what happens next.
+- SKILL invariants apply (never infer approval; cancelled or unanswered: stop and wait). One question per decision; 2-4 options; your recommendation first with "(Recommended)"; each option a short label plus one line on what happens next.
 - CLI JSON that already lists choices (`conflict.options`, `diagramOptions`) maps one option per entry; keep the command each option runs.
 - No such tool: a numbered list with the exact words to reply, recommendation first.
-- Only the human's own answer counts. No answer, a timeout or a changed subject is not approval.
-- Cancelled, unanswered, timed out, or a non-interactive "continue without an answer": stop. Ask in the user-visible message and wait for the next turn. Do not freeze and do not edit.
 - Freeze (default policy `goalFreeze: host-question`): options **Freeze** / **Revise** with the goal summary; run `goal freeze` only after Freeze (`loop-goal`). No question tool: ask in chat and wait for the word "freeze". `goalFreeze: strict` (`policy show`): the human clicks Freeze in Studio or runs `goal freeze` in their own terminal and types the code; never type it, and a non-interactive call is refused. Never set `AEL_GOAL_FREEZE_OK`.

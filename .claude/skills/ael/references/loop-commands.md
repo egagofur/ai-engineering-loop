@@ -8,6 +8,11 @@
 
 - Never run `update apply|auto|rollback|policy` unless the user asks; the CLI applies updates itself under the user's policy (`docs runtime-safety`).
 
+## Delivery extras
+
+- Delivery long form: `node status --run <runId>`, `node approve delivery-approval --yes --by <name> --run <runId>` for each READY approval node, write `RUN_DIR/delivery.json`, then `gate delivery`. Node not READY: follow its hint; never bypass approval.
+- After the PR is open, `npx ai-engineering-loop pr babysit --run <runId>` polls with backoff. Failing checks start a T0/T1 fix on that branch and push it. Ready to merge or changes requested stops for a human, who merges (`docs run-isolation`).
+
 ## Harness health and history
 
 Run these when the user asks how the loop is doing, before planning work, or when a gate points at them. All read local Run files; none starts a Run.
@@ -20,7 +25,7 @@ Run these when the user asks how the loop is doing, before planning work, or whe
 - Dig before asking (`docs dig-first`): `.ai-engineering-loop/sources.md` lists readable sources (read-only); `sources hint` suggests queries, `sources record` caches one line each (budget T0 0, T1 4, T2 8). Goal `statements` label fact/decision/assumption; a fact needs `path:line`, a commit or a recorded `S-n`. Assumptions are shown, never blocking.
 - `doctor --harness`: harness debt (entry-file size and structure, stale learnings, rule provenance, skill budget). Report findings; do not mass-delete.
 - `refresh --garden` reports stale learnings, dead feature-map rows, and old Runs. It writes nothing until `--yes`. `--yes` never deletes Runs (`docs garden`).
-- `bench --without <integrity|l3|l1|smoke|rules>` measures whether a gate component still earns its cost (`docs bench`). Never use it on a real task.
+- `bench --without <integrity|l3|l1|smoke|rules|critic>` measures whether a gate component still earns its cost (`docs bench`). Never use it on a real task.
 
 ## Personal workflow
 
