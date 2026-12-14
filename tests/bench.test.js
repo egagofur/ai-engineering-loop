@@ -466,6 +466,8 @@ test('AC4 tokens come from the usage ledger and --unavailable stays unknown', { 
   assert.strictEqual(result.summary.tokens.p90, null);
   assert.ok(result.summary.tokens.unknownCount >= 1);
   assert.strictEqual(parseHostUsage('{"usage":"unavailable"}'), null);
+  // Claude Code's result JSON carries num_turns next to usage.
+  assert.strictEqual(parseHostUsage('{"type":"result","num_turns":14,"usage":{"input_tokens":5,"output_tokens":3}}').turns, 14);
   fs.rmSync(zone, { recursive: true, force: true });
 });
 
