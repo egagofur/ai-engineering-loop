@@ -4,6 +4,9 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 ## Unreleased
 
+### Added
+- **Token receipt (#220).** `receipt.json` gains a `usage` block (input, output, cache reads, total and per role) read from the usage ledger, and `receipt.md` and `deliver` print one line such as `Tokens: 182k (maker 120k · reviewer 50k · judge 12k)`. A Run with nothing recorded says `Tokens: not recorded`, never zero. The digest covers the block as it stood at delivery; older receipts still verify.
+
 ## 4.3.1 - 2026-12-14
 
 ### Fixed

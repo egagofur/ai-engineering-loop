@@ -8,7 +8,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync, execFileSync } = require('child_process');
-const { verifyReceipt, receiptDigest, parseEvidenceLinks, renderReceiptMarkdown } = require('../lib/receipt.js');
+const { verifyReceipt, receiptDigest, parseEvidenceLinks, renderReceiptMarkdown, usageLine } = require('../lib/receipt.js');
 
 const ROOT = path.join(__dirname, '..');
 const CLI = path.join(ROOT, 'bin', 'ai-engineering-loop.js');
@@ -20,7 +20,7 @@ function ok(result, label) {
 }
 
 // Drives a T1 run to DELIVERED. `rows` = claimed-vs-reality rows to write.
-function deliveredRun({ rows = ['AC-1', 'AC-2'], deliverArgs = [], design = false } = {}) {
+function deliveredRun({ rows = ['AC-1', 'AC-2'], deliverArgs = [], design = false, beforeDeliver = null } = {}) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ael-receipt-home-'));
   const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'ael-receipt-'));
   const env = { ...process.env, HOME: home, USERPROFILE: home, AEL_HOME: home, AEL_GOAL_FREEZE_OK: '1' };
@@ -67,6 +67,7 @@ function deliveredRun({ rows = ['AC-1', 'AC-2'], deliverArgs = [], design = fals
   git('add', 'src');
   git('-c', 'user.email=a@b.c', '-c', 'user.name=t', 'commit', '-qm', 'paginate');
   const head = git('rev-parse', 'HEAD').trim();
+  if (beforeDeliver) beforeDeliver({ cli, runId: run.runId });
   const deliver = JSON.parse(ok(cli('deliver', '--no-follow-ups', 'none in this test', '--run', run.runId, '--destination', 'pr', '--summary', 'paginate', '--approve', '--by', 'human', '--host', 'claude', '--json', ...deliverArgs), 'deliver').stdout);
   const receipt = JSON.parse(fs.readFileSync(path.join(runDir, 'receipt.json'), 'utf8'));
   return { repo, home, cli, git, runId: run.runId, runDir, head, deliver, receipt };
@@ -183,4 +184,51 @@ test('receipt finds claimed-vs-reality rows whose AC cell has markdown around th
   assert.ok((absent.missing || []).includes('no claimed-vs-reality row with a Reality cell'), 'AC-5 has no row');
   const one = criterionEntry({ id: 'AC-1', statement: 's', evidenceRequired: 'e' }, { commands, claims: parseClaimedVsReality('| AC-10 | x | ok | L2 |').rows, links: {} });
   assert.ok((one.missing || []).length, 'AC-10 row must not satisfy AC-1');
+});
+
+// #220: the receipt says what the Run cost.
+test('receipt carries recorded token usage by role; deliver prints the same line', () => {
+  const ctx = deliveredRun({
+    beforeDeliver: ({ cli, runId }) => {
+      for (const [role, input, output] of [['maker', 100000, 20000], ['reviewer', 40000, 10000], ['judge', 10000, 2000]]) {
+        ok(cli('budget', 'record', '--run', runId, '--input', String(input), '--output', String(output), '--model', 'test-model', '--role', role, '--json'), `record ${role}`);
+      }
+    }
+  });
+  const { usage } = ctx.receipt;
+  assert.deepStrictEqual(usage, { source: 'recorded', input: 150000, output: 32000, total: 182000, byRole: { maker: 120000, reviewer: 50000, judge: 12000 } });
+  const markdown = fs.readFileSync(path.join(ctx.runDir, 'receipt.md'), 'utf8');
+  assert.match(markdown, /^Tokens: 182k \(maker 120k · reviewer 50k · judge 12k\)$/m);
+  assert.strictEqual(ctx.deliver.receipt.tokens, 'Tokens: 182k (maker 120k · reviewer 50k · judge 12k)');
+  assert.strictEqual(ctx.receipt.digest, receiptDigest(ctx.receipt));
+  // Usage recorded after delivery changes nothing in the stored receipt.
+  ok(ctx.cli('budget', 'record', '--run', ctx.runId, '--input', '5', '--output', '5', '--model', 'test-model', '--json'), 'late record');
+  ok(ctx.cli('verify-receipt', '--run', ctx.runId, '--head', ctx.head), 'verify after late usage');
+});
+
+test('a Run with no usage says not recorded, never zero; receipts without a usage block still verify', () => {
+  const ctx = deliveredRun();
+  assert.strictEqual(ctx.receipt.usage.source, 'unavailable');
+  assert.ok(!Object.hasOwn(ctx.receipt.usage, 'total'));
+  const markdown = fs.readFileSync(path.join(ctx.runDir, 'receipt.md'), 'utf8');
+  assert.match(markdown, /^Tokens: not recorded \(no usage recorded\)$/m);
+  assert.doesNotMatch(markdown, /Tokens: 0/);
+  // A receipt written before #220 has no usage block and its own digest.
+  const file = path.join(ctx.runDir, 'receipt.json');
+  const { usage: _usage, ...older } = ctx.receipt;
+  older.digest = receiptDigest(older);
+  fs.writeFileSync(file, `${JSON.stringify(older, null, 2)}\n`);
+  ok(ctx.cli('verify-receipt', '--run', ctx.runId, '--head', ctx.head), 'pre-#220 receipt verifies');
+  assert.doesNotMatch(renderReceiptMarkdown(older), /Tokens:/);
+  // Editing the usage block of a new receipt breaks its digest.
+  const tampered = { ...ctx.receipt, usage: { source: 'recorded', input: 1, output: 1, total: 2, byRole: {} } };
+  fs.writeFileSync(file, `${JSON.stringify(tampered, null, 2)}\n`);
+  assert.ok(codes(verifyReceipt(ctx.repo, { runId: ctx.runId, head: ctx.head })).includes('RECEIPT_DIGEST_MISMATCH'));
+});
+
+test('usageLine formats transcripts, cache reads, partial reports and unlabeled roles', () => {
+  assert.strictEqual(usageLine({ source: 'transcript', input: 900, output: 100, cacheRead: 1500000, total: 1000, byRole: { unlabeled: 1000 } }), 'Tokens: 1k, 1.5M read from cache');
+  assert.strictEqual(usageLine({ source: 'recorded', input: 10, output: 2, total: 12, byRole: { judge: 2, maker: 10 }, partial: true }), 'Tokens: 12 (maker 10 · judge 2); some calls not reported');
+  assert.strictEqual(usageLine({ source: 'unavailable', reason: 'host did not report usage' }), 'Tokens: not recorded (host did not report usage)');
+  assert.strictEqual(usageLine(undefined), 'Tokens: not recorded');
 });
