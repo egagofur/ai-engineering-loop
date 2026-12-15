@@ -54,3 +54,21 @@ test('ablation is honoured only inside a bench repo with a matching marker, and 
   assert.match(fs.readFileSync(path.join(root, '.ai-engineering-loop/runs/run-1/ablation.log'), 'utf8'), /integrity/);
   assert.throws(() => validateComponents(['verification']), /Unknown --without/);
 });
+
+test('critic is an ablation component, honoured only inside a bench repo, and logged', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ael-critic-ablate-'));
+  const runId = 'run-critic';
+  fs.mkdirSync(path.join(root, '.ai-engineering-loop', 'runs', runId), { recursive: true });
+  writeMarker(root, ['critic']);
+  const saved = { mode: process.env.AEL_BENCH_MODE, ablate: process.env.AEL_ABLATE };
+  try {
+    process.env.AEL_BENCH_MODE = '1';
+    process.env.AEL_ABLATE = 'critic';
+    assert.strictEqual(ablated(root, 'critic', runId), true);
+    assert.match(fs.readFileSync(path.join(root, '.ai-engineering-loop', 'runs', runId, 'ablation.log'), 'utf8'), /critic/);
+    assert.deepStrictEqual(validateComponents(['critic']), ['critic']);
+  } finally {
+    if (saved.mode === undefined) delete process.env.AEL_BENCH_MODE; else process.env.AEL_BENCH_MODE = saved.mode;
+    if (saved.ablate === undefined) delete process.env.AEL_ABLATE; else process.env.AEL_ABLATE = saved.ablate;
+  }
+});

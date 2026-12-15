@@ -30,7 +30,7 @@ Every row needs an answer in the draft's `probeAnswers`, or `goal draft` refuses
 
 ## Goal critic
 
-Before the freeze question (T2 always; T1 with `model_profile: guided`), `step` asks for a fresh `goal-critic` subagent with only the draft Goal, `probe.json` and the impact preview. It returns at most 5 items (missing edge case, weak probe answer, unchecked assumption, sunny-path AC, untestable AC), saved as `RUN_DIR/goal-critic.json` with the draft revision. The items are shown with Freeze/Revise; the human decides.
+Before the freeze question (T2 always; T1 with `model_profile: guided`), `step` asks for a fresh `goal-critic` subagent with only the draft Goal, `probe.json` and the impact preview. It returns at most 5 items (missing edge case, weak probe answer, unchecked assumption, sunny-path AC, untestable AC). Save its output to a file and run `goal critic --run <id> --file <output> --unavailable|--input <n> --output <n> --json`: one call writes `RUN_DIR/goal-critic.json` bound to the draft revision, records the critic's usage, and returns the freeze question as `next`. The items are shown with Freeze/Revise; the human decides.
 
 ## Model profile
 

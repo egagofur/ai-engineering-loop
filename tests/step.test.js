@@ -163,3 +163,26 @@ test('DA-01..03: human-only fixes, UNATTENDED freeze and UNATTENDED proposals ne
   const delivered = computeStep({ ...run('DELIVERED'), mode: 'UNATTENDED' }, { followUpsWritten: true, proposal: null });
   assert.ok(!delivered.proposal);
 });
+
+test('the freeze question confirms the blast radius in the same human stop', () => {
+  const ask = computeStep(run('STARTED'), { probed: true, goalDrafted: true });
+  assert.strictEqual(ask.kind, 'ask_human');
+  assert.match(ask.onYes, /goal freeze .*--by "<their name>" --confirm-impact$/);
+  assert.match(ask.text, /impactPreview/);
+});
+
+test('an unready claimed-vs-reality names its problems and leads straight to the review pack', () => {
+  const unready = computeStep(run('VERIFIED'), { claimedVsRealityReady: false, claimedVsRealityProblems: ['AC-1: needs L3 end-to-end evidence'] });
+  assert.strictEqual(unready.kind, 'artifact');
+  assert.deepStrictEqual(unready.problems, ['AC-1: needs L3 end-to-end evidence']);
+  assert.match(unready.text, /needs L3/);
+  assert.match(unready.command, /review-pack --run R1 --json/);
+  assert.match(unready.then, /review ingest/);
+});
+
+test('a recorded delivery approval is not asked again', () => {
+  const finish = computeStep(run('JUDGED_PASS'), { deliveryApprovedBy: 'Dana' });
+  assert.strictEqual(finish.kind, 'do');
+  assert.match(finish.command, /deliver --run R1 --approve --by "Dana" --destination/);
+  assert.strictEqual(computeStep(run('JUDGED_PASS'), {}).kind, 'ask_human');
+});
