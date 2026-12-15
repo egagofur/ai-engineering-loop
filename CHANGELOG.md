@@ -5,6 +5,8 @@ All notable changes to this project are documented here. Versions follow [Semant
 ## Unreleased
 
 ### Added
+- **`ael try` (#222).** A scripted Run in a throwaway temp repo, about three seconds, no model and no tokens. A canned agent skips the test for its acceptance criterion and claims it passed; the real integrity scan and Judge gate refuse it; the fixed second iteration delivers with a receipt that `verify-receipt` checks. `--keep` leaves the repo, `--json` prints the stages. The README quick start mentions it first.
+
 - **Property checks with counterexamples (#224).** A failing `property` (or `fuzz`) command now carries its shrunk input: `verify` prints `- counterexample:` and `--json` has `commands[].counterexample`, read from fast-check, Hypothesis, proptest and Go fuzz output. New `- **property_checks**: off|T0|T1|T2` in `verification.md` (default `off`): at or above that tier `goal draft` refuses a Goal with no AC bound to `"verify": { "key": "property" }` or `fuzz` (`GOAL_PROPERTY_MISSING`), unless the Goal sets `propertyWaiver`. Left off, a T2 draft answers `propertyHint` with the ACs that read like pure functions. Examples per language in `ael docs verification-loop`.
 
 - **Token receipt (#220).** `receipt.json` gains a `usage` block (input, output, cache reads, total and per role) read from the usage ledger, and `receipt.md` and `deliver` print one line such as `Tokens: 182k (maker 120k · reviewer 50k · judge 12k)`. A Run with nothing recorded says `Tokens: not recorded`, never zero. The digest covers the block as it stood at delivery; older receipts still verify.

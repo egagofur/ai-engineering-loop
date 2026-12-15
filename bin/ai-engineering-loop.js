@@ -6090,6 +6090,8 @@ Commands:
   docs         Print a packaged spec without needing the package source tree
                list [--json]
                <name> [--section <heading>] [--json]   e.g. docs grill-policy --section "When to grill"
+  try          A scripted Run in a throwaway temp repo: watch the gates refuse a skipped test, then deliver (no model, no tokens)
+               [--keep] [--json]
   step         The one next action for the current Run: do, command, artifact, ask_human (with buttons) or done
                [--run <id>] [--json]
   skills       Skills AEL ships but does not install, loaded on demand (read-only)
