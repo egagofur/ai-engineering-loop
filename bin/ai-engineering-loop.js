@@ -1028,6 +1028,15 @@ function statusJson() {
   return result;
 }
 
+// #223: measured certification of the hosts on this machine; never fails doctor.
+function doctorHostLevels() {
+  try {
+    return require('../lib/hosts/certification.js').detectedHostLevels({ home: homeDir(), env: process.env });
+  } catch {
+    return null;
+  }
+}
+
 function agentSkillState() {
   try {
     const hosts = hostSkillStatus({ home: homeDir(), version: VERSION });
@@ -3002,7 +3011,7 @@ function handleDoctor() {
   const skill = agentSkillState();
   const result = packageScope
     ? runDoctor(path.join(__dirname, '..'), { projectDir: CWD })
-    : require('../lib/doctor.js').machineChecks(path.join(__dirname, '..'), { projectDir: CWD, hostSkills: skill.hosts ? { installed: skill.installed, stale: skill.hosts.stale, staleFiles: skill.hosts.staleFiles } : null });
+    : require('../lib/doctor.js').machineChecks(path.join(__dirname, '..'), { projectDir: CWD, hostSkills: skill.hosts ? { installed: skill.installed, stale: skill.hosts.stale, staleFiles: skill.hosts.staleFiles } : null, hostLevels: doctorHostLevels() });
   if (json) console.log(JSON.stringify({ ...result, scope: packageScope ? 'package' : 'machine' }));
   else {
     const warned = result.checks.some((check) => !check.passed && check.level === 'warn');
@@ -5392,6 +5401,10 @@ function handleBench() {
       }
       return;
     }
+    if (rest[0] === 'certify') {
+      handleBenchCertify(json);
+      return;
+    }
     const modeArg = argValue('--mode');
     const repeatArg = argValue('--repeat');
     const timeoutArg = argValue('--timeout');
@@ -5433,6 +5446,53 @@ function handleBench() {
   } catch (err) {
     stageJsonError(err, json, 'BENCH_FAILED');
   }
+}
+
+// #223: `bench certify --host <id> --model <m>` runs the certification
+// scenarios and prints how far the host got; --write ships the record to
+// lib/hosts/certification/<host>.json (refused for --fixture runs).
+function handleBenchCertify(json) {
+  const certification = require('../lib/hosts/certification.js');
+  if (!argValue('--host') || !argValue('--model')) {
+    throw Object.assign(new Error('bench certify needs --host <id> and --model <model>'), { code: 'BENCH_USAGE', fix: 'ael bench certify --host claude-code --model <model>' });
+  }
+  const fixture = process.argv.includes('--fixture');
+  const write = process.argv.includes('--write');
+  if (fixture && write) throw Object.assign(new Error('A fixture run is not a certification; drop --write or --fixture.'), { code: 'BENCH_USAGE' });
+  const repeatArg = argValue('--repeat');
+  const timeoutArg = argValue('--timeout');
+  const { record, directory } = certification.certifyHost({
+    rootDir: CWD,
+    home: homeDir(),
+    realHome: os.homedir(),
+    host: argValue('--host'),
+    model: argValue('--model'),
+    bin: argValue('--bin'),
+    sandboxHome: process.argv.includes('--sandbox-home'),
+    hostArgs: repeatedArg('--host-arg'),
+    scenarioIds: repeatedArg('--scenario'),
+    repeat: repeatArg == null ? 1 : parsePositiveIntegerArg('--repeat', repeatArg),
+    timeoutMs: timeoutArg == null ? undefined : parseBenchTimeoutSeconds(timeoutArg),
+    mode: 'ASSISTED',
+    fixture,
+    env: process.env,
+    aelVersion: VERSION
+  });
+  const written = write ? certification.writeCertification(record) : null;
+  const relativeDir = path.relative(CWD, directory).split(path.sep).join('/');
+  if (json) {
+    console.log(JSON.stringify({ ok: true, ...record, directory: relativeDir, written: written ? path.relative(CWD, written).split(path.sep).join('/') : null }));
+    return;
+  }
+  const headline = record.level === 'certified' ? 'Certified' : `Partial: stopped at ${record.failedStage}`;
+  log.success(`✓ certify ${record.host}/${record.model}: ${headline}${record.fixture ? ' (fixture run, not shippable)' : ''}`);
+  for (const stage of certification.STAGES) {
+    const counts = record.stages[stage.id];
+    console.log(`- ${counts.passed === counts.total ? '✓' : '✗'} ${stage.label}: ${counts.passed}/${counts.total}`);
+  }
+  console.log(`- Bench: ${relativeDir}/report.md`);
+  if (written) console.log(`- Wrote ${path.relative(CWD, written)}; run npm run build:hosts-table to update the README.`);
+  else if (!record.fixture) console.log('- Not written: add --write to ship this record with the package.');
 }
 
 // A child's usage recorded in the same call that ingests its output, so the
@@ -5942,6 +6002,7 @@ Commands:
                bench compare <benchIdA> <benchIdB> [--json]   read-only side-by-side table
                bench --control ...   same scenarios with no AEL in the repo (plain task prompt); scores hidden checks, scope, time, tokens
                bench headline <aelBenchId> <controlBenchId> [--json]   one-line with/without comparison (read-only)
+               bench certify --host <id> --model <m> [--repeat <n>] [--fixture] [--write] [--json]   measure how far a host gets through the loop (#223)
   outcome      record --run <id> --source mr-comment|revert|bug|incident --location <file[:line]> --summary <text> --by <name>
                a post-delivery problem traced to a Run (input for calibrate)
                repro --file <path> [--json]  pasted bug report -> one red-repro Goal, then the normal loop (read-only)

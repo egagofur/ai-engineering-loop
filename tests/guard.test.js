@@ -182,6 +182,6 @@ test('host registry and table mark enforced vs advisory guardrails', () => {
   assert.deepStrictEqual(HOSTS.filter((host) => guardrailSupport(host) === 'enforced').map((host) => host.id), ['claude']);
   const table = renderHostTable();
   assert.match(table, /\| Guardrails \|/);
-  assert.match(table, /\| Claude Code \| `claude` \| [^|]+ \| enforced \|/);
-  assert.match(table, /\| Codex CLI \| `codex` \| [^|]+ \| advisory \|/);
+  assert.match(table, /\| Claude Code \| `claude` \| [^|]+ \| [^|]+ \| enforced \|/);
+  assert.match(table, /\| Codex CLI \| `codex` \| [^|]+ \| [^|]+ \| advisory \|/);
 });
