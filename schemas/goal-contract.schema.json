@@ -88,10 +88,12 @@
             "anyOf": [
               { "required": ["command"] },
               { "required": ["key"] },
-              { "required": ["layer"] }
+              { "required": ["layer"] },
+              { "required": ["waiveBinding"] }
             ],
             "properties": {
               "command": { "type": "string", "minLength": 1 },
+              "waiveBinding": { "description": "Optional (#215). Why no command, key, layer or rubric can prove this AC. Satisfies the ac_binding rule; the reason is kept in the frozen Goal for the reviewer.", "type": "string", "minLength": 1 },
               "waiveFailOnce": { "description": "Optional (P-04). Why this AC's command is not expected to fail with the change reverted (a behaviour-preserving refactor). Skips only the revert check of the fail_once gate; planted mutants still count.", "type": "string", "minLength": 1 },
               "key": { "enum": ["build", "typecheck", "lint", "security", "test_unit", "test_related", "test_all", "property", "fuzz", "mutation", "coverage", "benchmark", "smoke", "contract", "e2e", "pentest", "formal"] },
               "layer": { "enum": ["L1", "L2", "L3", "LF"] }

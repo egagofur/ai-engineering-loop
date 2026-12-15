@@ -709,6 +709,10 @@ ${discovery.scripts.testRelated ? `- **test_related**: \`${discovery.scripts.tes
 - 100% deterministic checks must pass before Devil's Advocate review.
 - Unit tests must cover boundary cases, null safety, and error paths.
 
+## AC binding
+- **ac_binding**: T1
+- At this tier and above, every AC needs verify.command, verify.key or verify.layer, a rubric, or verify.waiveBinding: "<reason>". \`goal draft\` refuses an unbound AC (\`GOAL_AC_UNBOUND\`) and Judge refuses PASS (\`AC_UNBOUND\`). Set \`off\` to disable, \`T0\` to widen.
+
 ## Fail-once proof
 - **fail_once**: T2
 - At this tier and above, Judge PASS needs \`ael verify mutate\`: each AC command must fail with the change reverted, and planted bugs on the changed lines must be caught (\`ael docs proof-ledger\`). Set \`off\` to disable, \`T1\` to widen.
@@ -3938,6 +3942,19 @@ function handleGoal() {
           why: 'verification.md sets fail_once for this tier: Judge PASS needs each AC proven by a check that fails on the old code. A frozen Goal cannot gain that binding later.',
           fix: 'Give each listed AC verify.command (the exact test command that proves it, e.g. "npm test -- path/to/x.test.js"), or verify.waiveFailOnce: "<why no failing check is possible>". Then rerun `goal draft`.',
           details: unbound
+        });
+      }
+      // #215: an AC with no check, rubric or waiver is unchecked, not proven.
+      const acBindingLib = require('../lib/ac-binding.js');
+      // Rows still holding <fill: ...> placeholders are refused at freeze anyway.
+      const placeholderAcs = new Set(require('../lib/design-ref.js').placeholderRows(draftGoal));
+      const unboundAcs = acBindingLib.unboundCriteria(draftGoal).filter((id) => !placeholderAcs.has(id));
+      if (unboundAcs.length && acBindingLib.acBindingApplies(CWD, loadRun(CWD, runId))) {
+        throw Object.assign(new Error(`Goal draft leaves ${unboundAcs.length} AC(s) with nothing to prove them (ac_binding: ${acBindingLib.acBindingTier(CWD)})`), {
+          code: 'GOAL_AC_UNBOUND',
+          why: 'verification.md sets ac_binding for this tier: an AC with no check, rubric or waiver can reach Judge PASS on prose alone. A frozen Goal cannot gain a binding later.',
+          fix: `${acBindingLib.FIX} Then rerun \`goal draft\`.`,
+          details: unboundAcs
         });
       }
       const draftFile = argValue('--file');

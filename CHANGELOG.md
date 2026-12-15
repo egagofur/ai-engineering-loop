@@ -4,6 +4,9 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 ## Unreleased
 
+### Fixed
+- **No unbound AC at T1 (#215).** An AC with no `verify.command`, `key` or `layer` had status `unbound`, which `AC_NOT_PROVEN` ignored, so at T1 (where `fail_once` is off by default) an AC could reach Judge PASS with nothing checked. `ael init` now writes `- **ac_binding**: T1`: every AC at that tier and up needs a check, a `rubric`, or a written waiver (`verify.waiveBinding`, or `verify.waiveFailOnce`). `goal draft` and `goal freeze` refuse with `GOAL_AC_UNBOUND`; the rule is recorded at freeze and `gate judge` refuses PASS with `AC_UNBOUND`. Existing projects without the line, and Runs frozen before it, are unchanged. `scaffold goal` now includes a `verify.command` slot. See `ael docs ac_binding`.
+
 ### Added
 - **Verification integrity catches weakened tests, not only deleted ones (#216).** `gate review` now flags an existing assertion whose expected value changed, a strict assertion swapped for a weaker one on the same subject (`strictEqual` → `ok`, `toThrow(Err)` → `toThrow()`), and a rewritten snapshot or approval file. These are C-11 findings: VALID HIGH (BLOCKER at T2) that only a human dismissal can downgrade. A Goal that names the test file, or states the new value, exempts the change. Works for JS/TS (expect, assert, t.*), Python (unittest and bare `assert`) and Go testify.
 
