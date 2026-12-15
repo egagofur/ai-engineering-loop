@@ -7,6 +7,11 @@ All notable changes to this project are documented here. Versions follow [Semant
 ### Added
 - **Skill text ablation in bench (#219).** `bench --without-section <file|file#heading|atom:id>` removes that text from the sandbox skill copy only; `bench --list-atoms` names files, headings and stable atom ids; `bench audit-static` lists atoms in sections no recorded violation names (no host run); `bench --sweep-sections` runs a staged, cached sweep (file, then section, then atom) with early stop and ranks prune candidates. Advice only: nothing edits `skill-src/`. A real `ael run` refuses `--without-section` and `--without` with `BENCH_ONLY`.
 
+## 4.3.1 - 2026-12-14
+
+### Fixed
+- **`refresh` no longer writes `verification.md.ael-new`.** Discovery guesses commands (`npm test` for a Gradle app, dropping custom `dbml`/`e2e` lines), so a `.ael-new` beside an edited `verification.md` proposed worse commands. Refresh now merges in place: your command section, every `**key**: value` setting you changed (such as `fail_once`) and sections only you wrote are kept, the protocol text is updated, and the old file is copied to `.ai-engineering-loop/.ael-backup/`. `refresh --json` lists it under `merged`.
+
 ## 4.3.0 - 2026-12-14
 
 Fewer model turns per Run. A T1 Run on the step path now needs no `step` call, one human stop less, and two fewer bookkeeping calls; `npm run measure` counts the path the skill really prescribes.
