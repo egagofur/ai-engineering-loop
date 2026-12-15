@@ -3880,7 +3880,14 @@ function handleGoal() {
       if (process.argv.includes('--human')) {
         if (!result) throw Object.assign(new Error('No Goal draft yet'), { code: 'GOAL_DRAFT_MISSING', fix: '`scaffold goal`, fill it in, then `goal draft --file .ai-engineering-loop/drafts/goal.json --revision 0`.' });
         process.stdout.write(require('../lib/ste.js').renderHumanGoal(result.contract, { runId, revision: result.metadata?.revision }));
+        const ambiguityLib = require('../lib/goal-ambiguity.js');
+        const open = ambiguityLib.blockingAmbiguity(result.contract);
+        if (open.length) process.stdout.write(`\n## Ambiguous wording\n\n${open.map((hit) => `- ${ambiguityLib.formatHit(hit)}`).join('\n')}\n`);
         return;
+      }
+      if (result?.contract) {
+        const ambiguity = require('../lib/goal-ambiguity.js').goalAmbiguity(result.contract);
+        if (ambiguity.length) extra.ambiguity = ambiguity;
       }
       if (result?.contract?.designRef) extra.design = require('../lib/design-ref.js').designStatus(CWD, result.contract.designRef);
     } else if (action === 'draft') {
@@ -3956,6 +3963,23 @@ function handleGoal() {
           fix: `${acBindingLib.FIX} Then rerun \`goal draft\`.`,
           details: unboundAcs
         });
+      }
+      // C5 (#217): wording a command cannot check. Warn at T0/T1; refuse at T2
+      // unless the AC accepts it with a reason.
+      const ambiguityLib = require('../lib/goal-ambiguity.js');
+      const ambiguity = ambiguityLib.goalAmbiguity(draftGoal);
+      if (ambiguity.length) {
+        const blocking = ambiguity.filter((hit) => !hit.accepted);
+        if (blocking.length && loadRun(CWD, runId).tier?.current === 'T2') {
+          throw Object.assign(new Error(`Goal draft has ${blocking.length} ambiguous phrase(s): ${blocking.map(ambiguityLib.formatHit).join('; ')}`), {
+            code: 'GOAL_AMBIGUOUS',
+            why: 'A T2 Goal is frozen for a risky change; a phrase that reads two ways lets the Maker build one reading and the human expect the other.',
+            fix: ambiguityLib.FIX,
+            details: blocking
+          });
+        }
+        extra.ambiguity = ambiguity;
+        if (!process.argv.includes('--json')) for (const hit of blocking) console.error(`! Ambiguous: ${ambiguityLib.formatHit(hit)}`);
       }
       const draftFile = argValue('--file');
       if (draftFile && !path.resolve(CWD, draftFile).startsWith(path.join(CWD, '.ai-engineering-loop') + path.sep)) {
@@ -4078,7 +4102,7 @@ function handleGoal() {
       const parsed = require('../lib/review-ingest.js').extractJsonWithArray(raw, 'items');
       if (!parsed) throw Object.assign(new Error('goal critic output has no JSON object with an "items" array'), { code: 'INVALID_CRITIC_OUTPUT', fix: 'Save the critic\'s JSON ({ "items": [...] }) to the file and retry.' });
       const revision = draft.metadata?.revision || 0;
-      const critic = { revision, items: parsed.items.slice(0, 5) };
+      const critic = { revision, items: require('../lib/goal-critic.js').normalizeCriticItems(parsed.items) };
       require('../lib/fsutil.js').writePrivateJson(path.join(runsDir(CWD), runId, 'goal-critic.json'), critic);
       result = { revision, items: critic.items.length };
       extra.usage = recordChildUsage(runId, 'reviewer');

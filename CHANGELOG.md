@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 ## Unreleased
 
+### Added
+- **The Goal Contract is checked for wording that reads two ways (#217).** `goal draft` lints AC statements and failure cases for vague words (`properly`, `user-friendly`, `dengan benar`), speed or size words with no number (`fast`, `cepat`), bare comparatives, open lists (`etc.`, `dll`) and `and/or`, and names a rewrite for each. It warns at T0/T1 and refuses at T2 (`GOAL_AMBIGUOUS`) unless the AC carries `ambiguityAccepted: "<reason>"`. `goal show` lists the hits.
+- **The goal-critic names ambiguous sentences and conflicting ACs.** New kinds `ambiguous` (with two concrete readings) and `conflict` (naming both ACs). At T2, `goal freeze` now needs the critic's output for the revision being frozen (`GOAL_CRITIC_MISSING`); T0/T1 are unchanged.
+
 ### Fixed
 - **No unbound AC at T1 (#215).** An AC with no `verify.command`, `key` or `layer` had status `unbound`, which `AC_NOT_PROVEN` ignored, so at T1 (where `fail_once` is off by default) an AC could reach Judge PASS with nothing checked. `ael init` now writes `- **ac_binding**: T1`: every AC at that tier and up needs a check, a `rubric`, or a written waiver (`verify.waiveBinding`, or `verify.waiveFailOnce`). `goal draft` and `goal freeze` refuse with `GOAL_AC_UNBOUND`; the rule is recorded at freeze and `gate judge` refuses PASS with `AC_UNBOUND`. Existing projects without the line, and Runs frozen before it, are unchanged. `scaffold goal` now includes a `verify.command` slot. See `ael docs ac_binding`.
 
