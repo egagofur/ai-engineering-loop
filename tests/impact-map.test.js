@@ -53,6 +53,12 @@ function ok(result, label) {
   return result;
 }
 
+// The invoice Runs land at T2, where freeze needs the goal-critic's output (#217).
+function criticRead(repo, cli, runId) {
+  fs.writeFileSync(path.join(repo, '.ai-engineering-loop', 'critic-output.json'), '{"items":[]}');
+  ok(cli('goal', 'critic', '--run', runId, '--file', '.ai-engineering-loop/critic-output.json', '--unavailable', '--json'), 'goal critic');
+}
+
 function startFrozenRun({ repo, cli }, objective = 'Approve invoice must lock the invoice') {
   const run = JSON.parse(ok(cli('run', '--json', objective), 'run').stdout);
   fs.writeFileSync(path.join(repo, '.ai-engineering-loop', 'goal-draft.json'), JSON.stringify({
@@ -63,6 +69,7 @@ function startFrozenRun({ repo, cli }, objective = 'Approve invoice must lock th
     acceptanceCriteria: [{ id: 'AC-1', statement: 'approved invoices cannot be edited', evidenceRequired: 'node --version exit 0', failureCases: ['editing an approved invoice succeeds'], verify: { command: 'node --version' } }]
   }));
   ok(cli('goal', 'draft', '--run', run.runId, '--file', '.ai-engineering-loop/goal-draft.json', '--revision', '0'), 'goal draft');
+  criticRead(repo, cli, run.runId);
   const freeze = ok(cli('goal', 'freeze', '--latest', '--run', run.runId, '--by', 'human'), 'goal freeze');
   return { runId: run.runId, runDir: path.join(repo, '.ai-engineering-loop/runs', run.runId), freeze };
 }
@@ -226,6 +233,7 @@ test('design drift lists unplanned and untouched files; review pack gets two lin
     acceptanceCriteria: [{ id: 'AC-1', statement: 'approved invoices cannot be edited', evidenceRequired: 'node --version exit 0', failureCases: ['editing succeeds'], verify: { command: 'node --version' } }]
   }));
   ok(ctx.cli('goal', 'draft', '--run', run.runId, '--from-design', 'docs/designs/lock.md', '--file', 'goal.json', '--revision', '0'), 'draft');
+  criticRead(ctx.repo, ctx.cli, run.runId);
   ok(ctx.cli('goal', 'freeze', '--latest', '--run', run.runId, '--by', 'human'), 'freeze');
   const runDir = path.join(ctx.repo, '.ai-engineering-loop/runs', run.runId);
   ok(ctx.cli('impact', 'confirm', '--run', run.runId, '--by', 'ega', '--allow', 'src/**'), 'confirm');
