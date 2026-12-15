@@ -369,19 +369,7 @@ function removeObsoleteContextFiles(contextDir) {
 }
 
 function ignoreProjectContextOnFirstInit(rootDir) {
-  const filePath = path.join(rootDir, '.gitignore');
-  if (fs.existsSync(filePath) && fs.lstatSync(filePath).isSymbolicLink()) {
-    const error = new Error('Refusing to update a symlinked project .gitignore');
-    error.code = 'UNSAFE_GITIGNORE';
-    throw error;
-  }
-  const current = readFileSafe(filePath) || '';
-  const alreadyIgnored = current.split(/\r?\n/)
-    .some((line) => line.trim().replace(/\/+$/, '') === '.ai-engineering-loop');
-  if (alreadyIgnored) return false;
-  const separator = current && !current.endsWith('\n') ? '\n' : '';
-  fs.writeFileSync(filePath, `${current}${separator}.ai-engineering-loop/\n`);
-  return true;
+  return require('../lib/runtime-files.js').ignoreContextOnFirstInit(rootDir);
 }
 
 /**
@@ -721,9 +709,17 @@ ${discovery.scripts.testRelated ? `- **test_related**: \`${discovery.scripts.tes
 - 100% deterministic checks must pass before Devil's Advocate review.
 - Unit tests must cover boundary cases, null safety, and error paths.
 
+## AC binding
+- **ac_binding**: T1
+- At this tier and above, every AC needs verify.command, verify.key or verify.layer, a rubric, or verify.waiveBinding: "<reason>". \`goal draft\` refuses an unbound AC (\`GOAL_AC_UNBOUND\`) and Judge refuses PASS (\`AC_UNBOUND\`). Set \`off\` to disable, \`T0\` to widen.
+
 ## Fail-once proof
 - **fail_once**: T2
 - At this tier and above, Judge PASS needs \`ael verify mutate\`: each AC command must fail with the change reverted, and planted bugs on the changed lines must be caught (\`ael docs proof-ledger\`). Set \`off\` to disable, \`T1\` to widen.
+
+## Property checks
+- **property_checks**: off
+- Name the project's property-test command with the catalog key property in the command list above. At this tier and above, \`goal draft\` needs an AC bound to \`"verify": { "key": "property" }\` (or \`propertyWaiver\`); a failing run shows its counterexample (\`ael docs property\`). Set \`T2\` to require it.
 `;
   writeContextFile(path.join(targetDir, 'verification.md'), verifyMd, { overwrite: overwriteCore });
 
@@ -943,7 +939,7 @@ function handleInit() {
   if (Number(process.versions.node.split('.')[0]) < wantedNode) log.warn(`! Node ${process.versions.node} is older than the supported ${wantedNode}; some commands may fail. FIX: install Node ${wantedNode}+.`);
 
   if (firstInitialization && ignoreProjectContextOnFirstInit(CWD)) {
-    log.dim('> .gitignore now ignores .ai-engineering-loop/. Commit it on its own so it stays out of your next change: git add .gitignore && git commit -m "Ignore AEL context"');
+    log.dim('> .gitignore now ignores .ai-engineering-loop/ except proofs.json (proven ACs, shared with your team and CI). Commit it on its own so it stays out of your next change: git add .gitignore && git commit -m "Ignore AEL context"');
   }
   generateContextFiles(CWD, discovery, trigger, impact, { overwriteCore });
 
@@ -951,7 +947,7 @@ function handleInit() {
   if (validation.valid) {
     log.success('\n✓ Successfully initialized .ai-engineering-loop/ with:');
     REQUIRED_FILES.forEach((f) => console.log(`  - .ai-engineering-loop/${f}`));
-    log.dim('\nProject context is private by default. Remove .ai-engineering-loop/ from .gitignore if you want to share it.');
+    log.dim('\nProject context is private by default; only proofs.json is tracked. Remove the .ai-engineering-loop/* line from .gitignore if you want to share the rest.');
     if (!agentSkillState().installed) log.warn(SETUP_HINT);
     offerFeatureMapScaffold();
   } else {
@@ -1026,6 +1022,15 @@ function statusJson() {
     }
   }
   return result;
+}
+
+// #223: measured certification of the hosts on this machine; never fails doctor.
+function doctorHostLevels() {
+  try {
+    return require('../lib/hosts/certification.js').detectedHostLevels({ home: homeDir(), env: process.env });
+  } catch {
+    return null;
+  }
 }
 
 function agentSkillState() {
@@ -1611,6 +1616,8 @@ function handleRunReopen() {
       ? require('../lib/workflow-runtime.js').reopenWorkflowRun(CWD, { runId: target.runId, ...options })
       : require('../lib/gates.js').reopenRun(CWD, target.runId, options);
     const { run } = result;
+    // C3 (#218): the reason for rework is a correction.
+    require('../lib/corrections.js').recordCorrection(CWD, { runId: run.runId, kind: 'reopen', by: options.actor, text: run.history.at(-1).reason, ref: `iteration ${run.iteration}` });
     appendRunLifecycle(CWD, run.runId, { type: 'PHASE_COMPLETED', phase: 'reopen', actor: options.actor, status: 'PASSED', message: `Run reopened for iteration ${run.iteration}: ${run.history.at(-1).reason}` });
     const next = `ai-engineering-loop gate maker --from-git --run ${run.runId}`;
     if (json) console.log(JSON.stringify({ ok: true, runId: run.runId, state: run.state, iteration: run.iteration, from: target.state, archived: result.archiveDir, moved: result.moved, next }));
@@ -1723,6 +1730,13 @@ function rejectUnknownRunFlags(runArgs) {
     if (valued.has(token)) {
       index += 1;
       continue;
+    }
+    if (['--without', '--without-section'].includes(token.split('=')[0])) {
+      throw Object.assign(new Error(`${token.split('=')[0]} is a bench flag; a real Run never drops a gate or skill text.`), {
+        code: 'BENCH_ONLY',
+        why: 'Ablation measures what a gate or a part of the skill is worth inside a throwaway bench repo. In a real Run it would ship work that skipped a check.',
+        fix: 'Measure it with ael bench --without-section <file#heading> (or --without <gate>), then edit skill-src/ by hand if the numbers say so.'
+      });
     }
     const known = [...RUN_FLAGS, ...RUN_VALUED].filter((flag) => flag.startsWith('--'));
     let suggestion = null;
@@ -2613,6 +2627,7 @@ function handleGate() {
       console.log(`- State: ${run.state}, iteration ${run.iteration}`);
       if (run.tier) console.log(`- Tier: ${run.tier.current}`);
       for (const warning of (run.history || []).at(-1)?.cleanStateWarnings || []) console.log(`! Clean state: ${warning}`);
+      for (const warning of (run.history || []).at(-1)?.ledgerWarnings || []) console.log(`! Ledger: ${warning}`);
       for (const item of require('../lib/run-dir-hygiene.js').strayArtifacts(CWD, run.runId).filter((entry) => !entry.template)) console.log(`! Run dir: ${item.warning}`);
       if (guardEvents.warn || guardEvents.block) {
         console.log(`- Guard: ${guardEvents.block} blocked, ${guardEvents.warn} warned (${guardEvents.rules.join(', ')}); see guard-events.json`);
@@ -3002,7 +3017,7 @@ function handleDoctor() {
   const skill = agentSkillState();
   const result = packageScope
     ? runDoctor(path.join(__dirname, '..'), { projectDir: CWD })
-    : require('../lib/doctor.js').machineChecks(path.join(__dirname, '..'), { projectDir: CWD, hostSkills: skill.hosts ? { installed: skill.installed, stale: skill.hosts.stale, staleFiles: skill.hosts.staleFiles } : null });
+    : require('../lib/doctor.js').machineChecks(path.join(__dirname, '..'), { projectDir: CWD, hostSkills: skill.hosts ? { installed: skill.installed, stale: skill.hosts.stale, staleFiles: skill.hosts.staleFiles } : null, hostLevels: doctorHostLevels() });
   if (json) console.log(JSON.stringify({ ...result, scope: packageScope ? 'package' : 'machine' }));
   else {
     const warned = result.checks.some((check) => !check.passed && check.level === 'warn');
@@ -3887,7 +3902,14 @@ function handleGoal() {
       if (process.argv.includes('--human')) {
         if (!result) throw Object.assign(new Error('No Goal draft yet'), { code: 'GOAL_DRAFT_MISSING', fix: '`scaffold goal`, fill it in, then `goal draft --file .ai-engineering-loop/drafts/goal.json --revision 0`.' });
         process.stdout.write(require('../lib/ste.js').renderHumanGoal(result.contract, { runId, revision: result.metadata?.revision }));
+        const ambiguityLib = require('../lib/goal-ambiguity.js');
+        const open = ambiguityLib.blockingAmbiguity(result.contract);
+        if (open.length) process.stdout.write(`\n## Ambiguous wording\n\n${open.map((hit) => `- ${ambiguityLib.formatHit(hit)}`).join('\n')}\n`);
         return;
+      }
+      if (result?.contract) {
+        const ambiguity = require('../lib/goal-ambiguity.js').goalAmbiguity(result.contract);
+        if (ambiguity.length) extra.ambiguity = ambiguity;
       }
       if (result?.contract?.designRef) extra.design = require('../lib/design-ref.js').designStatus(CWD, result.contract.designRef);
     } else if (action === 'draft') {
@@ -3951,6 +3973,46 @@ function handleGoal() {
           details: unbound
         });
       }
+      // #215: an AC with no check, rubric or waiver is unchecked, not proven.
+      const acBindingLib = require('../lib/ac-binding.js');
+      // Rows still holding <fill: ...> placeholders are refused at freeze anyway.
+      const placeholderAcs = new Set(require('../lib/design-ref.js').placeholderRows(draftGoal));
+      const unboundAcs = acBindingLib.unboundCriteria(draftGoal).filter((id) => !placeholderAcs.has(id));
+      if (unboundAcs.length && acBindingLib.acBindingApplies(CWD, loadRun(CWD, runId))) {
+        throw Object.assign(new Error(`Goal draft leaves ${unboundAcs.length} AC(s) with nothing to prove them (ac_binding: ${acBindingLib.acBindingTier(CWD)})`), {
+          code: 'GOAL_AC_UNBOUND',
+          why: 'verification.md sets ac_binding for this tier: an AC with no check, rubric or waiver can reach Judge PASS on prose alone. A frozen Goal cannot gain a binding later.',
+          fix: `${acBindingLib.FIX} Then rerun \`goal draft\`.`,
+          details: unboundAcs
+        });
+      }
+      // C5 (#217): wording a command cannot check. Warn at T0/T1; refuse at T2
+      // unless the AC accepts it with a reason.
+      const ambiguityLib = require('../lib/goal-ambiguity.js');
+      const ambiguity = ambiguityLib.goalAmbiguity(draftGoal);
+      if (ambiguity.length) {
+        const blocking = ambiguity.filter((hit) => !hit.accepted);
+        if (blocking.length && loadRun(CWD, runId).tier?.current === 'T2') {
+          throw Object.assign(new Error(`Goal draft has ${blocking.length} ambiguous phrase(s): ${blocking.map(ambiguityLib.formatHit).join('; ')}`), {
+            code: 'GOAL_AMBIGUOUS',
+            why: 'A T2 Goal is frozen for a risky change; a phrase that reads two ways lets the Maker build one reading and the human expect the other.',
+            fix: ambiguityLib.FIX,
+            details: blocking
+          });
+        }
+        extra.ambiguity = ambiguity;
+        if (!process.argv.includes('--json')) for (const hit of blocking) console.error(`! Ambiguous: ${ambiguityLib.formatHit(hit)}`);
+      }
+      // #224: property checks. Required only when verification.md sets
+      // property_checks for this tier; otherwise a hint at T2.
+      const propertyLib = require('../lib/property-checks.js');
+      const draftTier = loadRun(CWD, runId).tier?.current;
+      const propertyProblem = propertyLib.propertyRequirementProblem(CWD, draftGoal, draftTier);
+      if (propertyProblem) {
+        throw Object.assign(new Error(propertyProblem.message), { code: propertyProblem.code, why: propertyProblem.why, fix: propertyProblem.fix, details: propertyProblem.suggestions.map((id) => `${id} reads like a pure function or parser`) });
+      }
+      const propertyHints = draftTier === 'T2' ? propertyLib.propertySuggestions(draftGoal) : [];
+      if (propertyHints.length) extra.propertyHint = { acs: propertyHints, text: `${propertyHints.join(', ')} read${propertyHints.length === 1 ? 's' : ''} like a pure function or parser; a property check ("verify": { "key": "property" }) tries inputs nobody listed. Advisory.` };
       const draftFile = argValue('--file');
       if (draftFile && !path.resolve(CWD, draftFile).startsWith(path.join(CWD, '.ai-engineering-loop') + path.sep)) {
         extra.warning = `Goal draft file ${draftFile} is outside .ai-engineering-loop/, so it will show up in the Maker diff. Keep drafts in .ai-engineering-loop/drafts/.`;
@@ -4072,7 +4134,7 @@ function handleGoal() {
       const parsed = require('../lib/review-ingest.js').extractJsonWithArray(raw, 'items');
       if (!parsed) throw Object.assign(new Error('goal critic output has no JSON object with an "items" array'), { code: 'INVALID_CRITIC_OUTPUT', fix: 'Save the critic\'s JSON ({ "items": [...] }) to the file and retry.' });
       const revision = draft.metadata?.revision || 0;
-      const critic = { revision, items: parsed.items.slice(0, 5) };
+      const critic = { revision, items: require('../lib/goal-critic.js').normalizeCriticItems(parsed.items) };
       require('../lib/fsutil.js').writePrivateJson(path.join(runsDir(CWD), runId, 'goal-critic.json'), critic);
       result = { revision, items: critic.items.length };
       extra.usage = recordChildUsage(runId, 'reviewer');
@@ -4652,7 +4714,11 @@ async function handleVerify() {
       ...(c.reused ? { reused: true } : {}),
       ...(!recorded.passed && (c.exitCode !== 0 || c.timeoutStatus !== 'COMPLETED') ? {
         stdoutTail: commandOutputTail(c.stdout),
-        stderrTail: commandOutputTail(c.stderr)
+        stderrTail: commandOutputTail(c.stderr),
+        ...(() => {
+          const found = require('../lib/property-checks.js').counterexample(c.stdout, c.stderr);
+          return found ? { counterexample: found } : {};
+        })()
       } : {})
     }));
     if (!recorded.passed) {
@@ -4666,6 +4732,7 @@ async function handleVerify() {
         console.log(`- Evidence: .ai-engineering-loop/runs/${runId}/verification.json`);
         for (const c of commands) {
           console.log(`- ${c.command}: exit ${c.exitCode} (${c.timeoutStatus})`);
+          if (c.counterexample) console.log(`- counterexample:\n${c.counterexample}`);
           if (c.stderrTail) console.log(`- stderr:\n${c.stderrTail}`);
           if (c.stdoutTail) console.log(`- stdout:\n${c.stdoutTail}`);
         }
@@ -5288,8 +5355,10 @@ function handleDeliver() {
       state: next.state,
       approvedNodes: approved,
       humanApproved: delivery.humanApproved === true,
-      receipt: receipt && { path: receipt.path, markdown: receipt.markdownPath, digest: receipt.receipt.digest, missingEvidence: receipt.missing }
+      receipt: receipt && { path: receipt.path, markdown: receipt.markdownPath, digest: receipt.receipt.digest, missingEvidence: receipt.missing, tokens: require('../lib/receipt.js').usageLine(receipt.receipt.usage) }
     };
+    const ledgerWarnings = (next.history || []).at(-1)?.ledgerWarnings || [];
+    if (ledgerWarnings.length) result.ledgerWarnings = ledgerWarnings;
     if (next.state === 'DELIVERED') {
       try {
         const cleanup = require('../lib/run-isolation.js').cleanupAfterDeliver(CWD, runId, { remove: process.argv.includes('--remove-worktree') });
@@ -5321,7 +5390,9 @@ function handleDeliver() {
       console.log(`- State: ${next.state}`);
       if (approved.length) console.log(`- Approved: ${approved.join(', ')} by ${by}`);
       if (receipt) console.log(`- Receipt: ${receipt.path} (digest ${receipt.receipt.digest.slice(0, 12)}); paste ${receipt.markdownPath} into the PR/MR body`);
+      if (receipt) console.log(`- ${require('../lib/receipt.js').usageLine(receipt.receipt.usage)}`);
       if (receipt?.missing.length) console.log(`! Missing AC evidence (❌ in the receipt): ${receipt.missing.join(', ')}`);
+      for (const warning of ledgerWarnings) console.log(`! Ledger: ${warning}`);
       const copied = result.cleanup?.sync?.skipped === 'main-newer'
         ? `run ${runId} NOT copied: ${result.cleanup.mainCheckout} has a newer run with that id`
         : `run ${runId} copied to ${result.cleanup?.mainCheckout}`;
@@ -5392,10 +5463,44 @@ function handleBench() {
       }
       return;
     }
+    const skillAtoms = require('../lib/skill-atoms.js');
+    const skillDir = path.join(__dirname, '..', skillAtoms.SKILL_DIR);
+    const fileList = () => repeatedArg('--files').flatMap((value) => value.split(',')).map((value) => value.trim()).filter(Boolean);
+    if (rest[0] === 'audit-static') {
+      const unknown = rest.slice(1).find((arg) => arg !== '--json');
+      if (unknown) throw Object.assign(new Error(`Unknown argument for bench audit-static: ${unknown}`), { code: 'BENCH_USAGE' });
+      const audit = require('../lib/skill-sweep.js').auditStatic(CWD, skillDir);
+      if (json) console.log(JSON.stringify({ ok: true, ...audit }));
+      else {
+        console.log(`Read ${audit.benches} bench result(s); ${audit.namedSections.length} section(s) named by a violation.`);
+        console.log('Atoms in sections no violation names, largest first (candidates to measure, not to delete):');
+        for (const item of audit.candidates.slice(0, 40)) console.log(`- ${item.spec} ${item.file} § ${item.heading} (${item.chars} chars): ${item.preview}`);
+        if (audit.candidates.length > 40) console.log(`… ${audit.candidates.length - 40} more (--json for all)`);
+      }
+      return;
+    }
+    if (process.argv.includes('--list-atoms')) {
+      const listed = skillAtoms.listAtoms(skillDir, { files: fileList() });
+      if (json) console.log(JSON.stringify({ ok: true, files: listed }));
+      else {
+        for (const file of listed) {
+          console.log(`${file.file} (${file.rel})`);
+          for (const section of file.sections) {
+            console.log(`  # ${section.heading}`);
+            for (const atom of section.atoms) console.log(`    atom:${atom.id} ${atom.kind} ${atom.chars}c ${atom.preview}`);
+          }
+        }
+      }
+      return;
+    }
+    if (rest[0] === 'certify') {
+      handleBenchCertify(json);
+      return;
+    }
     const modeArg = argValue('--mode');
     const repeatArg = argValue('--repeat');
     const timeoutArg = argValue('--timeout');
-    const result = runBench({
+    const benchOptions = (extra = {}) => ({
       rootDir: CWD,
       home: homeDir(),
       realHome: os.homedir(),
@@ -5411,10 +5516,35 @@ function handleBench() {
       repeat: repeatArg == null ? 1 : parsePositiveIntegerArg('--repeat', repeatArg),
       timeoutMs: timeoutArg == null ? undefined : parseBenchTimeoutSeconds(timeoutArg),
       mode: modeArg == null ? 'ASSISTED' : normalizeMode(modeArg),
+      withoutSections: repeatedArg('--without-section').map((value) => value.trim()).filter(Boolean),
       args: rest,
       env: process.env,
-      aelVersion: VERSION
+      aelVersion: VERSION,
+      ...extra
     });
+    if (process.argv.includes('--sweep-sections')) {
+      const sweep = require('../lib/skill-sweep.js');
+      if (process.argv.includes('--control') || repeatedArg('--without-section').length) {
+        throw Object.assign(new Error('--sweep-sections chooses its own removals; drop --control and --without-section'), { code: 'BENCH_USAGE' });
+      }
+      const base = benchOptions();
+      const swept = sweep.runSweep({
+        rootDir: CWD,
+        skillDir,
+        files: fileList(),
+        level: argValue('--level') || 'section',
+        repeat: base.repeat,
+        key: { host: base.host, model: base.model, scenarios: base.scenarioIds, suite: base.suite, mode: base.mode, aelVersion: VERSION },
+        runOne: (targets) => {
+          const one = runBench({ ...base, repeat: 1, withoutSections: targets.map((target) => target.spec) });
+          return { complianceRate: one.summary.complianceRate, tokens: one.summary.tokens?.p50 ?? null };
+        }
+      });
+      if (json) console.log(JSON.stringify({ ok: true, ...swept }));
+      else process.stdout.write(sweep.formatSweep(swept));
+      return;
+    }
+    const result = runBench(benchOptions());
     const relativeDir = path.relative(CWD, result.directory).split(path.sep).join('/');
     if (json) {
       const { directory: _directory, ...body } = result;
@@ -5433,6 +5563,53 @@ function handleBench() {
   } catch (err) {
     stageJsonError(err, json, 'BENCH_FAILED');
   }
+}
+
+// #223: `bench certify --host <id> --model <m>` runs the certification
+// scenarios and prints how far the host got; --write ships the record to
+// lib/hosts/certification/<host>.json (refused for --fixture runs).
+function handleBenchCertify(json) {
+  const certification = require('../lib/hosts/certification.js');
+  if (!argValue('--host') || !argValue('--model')) {
+    throw Object.assign(new Error('bench certify needs --host <id> and --model <model>'), { code: 'BENCH_USAGE', fix: 'ael bench certify --host claude-code --model <model>' });
+  }
+  const fixture = process.argv.includes('--fixture');
+  const write = process.argv.includes('--write');
+  if (fixture && write) throw Object.assign(new Error('A fixture run is not a certification; drop --write or --fixture.'), { code: 'BENCH_USAGE' });
+  const repeatArg = argValue('--repeat');
+  const timeoutArg = argValue('--timeout');
+  const { record, directory } = certification.certifyHost({
+    rootDir: CWD,
+    home: homeDir(),
+    realHome: os.homedir(),
+    host: argValue('--host'),
+    model: argValue('--model'),
+    bin: argValue('--bin'),
+    sandboxHome: process.argv.includes('--sandbox-home'),
+    hostArgs: repeatedArg('--host-arg'),
+    scenarioIds: repeatedArg('--scenario'),
+    repeat: repeatArg == null ? 1 : parsePositiveIntegerArg('--repeat', repeatArg),
+    timeoutMs: timeoutArg == null ? undefined : parseBenchTimeoutSeconds(timeoutArg),
+    mode: 'ASSISTED',
+    fixture,
+    env: process.env,
+    aelVersion: VERSION
+  });
+  const written = write ? certification.writeCertification(record) : null;
+  const relativeDir = path.relative(CWD, directory).split(path.sep).join('/');
+  if (json) {
+    console.log(JSON.stringify({ ok: true, ...record, directory: relativeDir, written: written ? path.relative(CWD, written).split(path.sep).join('/') : null }));
+    return;
+  }
+  const headline = record.level === 'certified' ? 'Certified' : `Partial: stopped at ${record.failedStage}`;
+  log.success(`✓ certify ${record.host}/${record.model}: ${headline}${record.fixture ? ' (fixture run, not shippable)' : ''}`);
+  for (const stage of certification.STAGES) {
+    const counts = record.stages[stage.id];
+    console.log(`- ${counts.passed === counts.total ? '✓' : '✗'} ${stage.label}: ${counts.passed}/${counts.total}`);
+  }
+  console.log(`- Bench: ${relativeDir}/report.md`);
+  if (written) console.log(`- Wrote ${path.relative(CWD, written)}; run npm run build:hosts-table to update the README.`);
+  else if (!record.fixture) console.log('- Not written: add --write to ship this record with the package.');
 }
 
 // A child's usage recorded in the same call that ingests its output, so the
@@ -5942,15 +6119,27 @@ Commands:
                bench compare <benchIdA> <benchIdB> [--json]   read-only side-by-side table
                bench --control ...   same scenarios with no AEL in the repo (plain task prompt); scores hidden checks, scope, time, tokens
                bench headline <aelBenchId> <controlBenchId> [--json]   one-line with/without comparison (read-only)
+               bench ... --without-section <file|file#heading|atom:id>   drop skill text from the sandbox copy only (repeatable)
+               bench --list-atoms [--files <names>] [--json]   files, headings and atom ids of the skill (read-only)
+               bench audit-static [--json]   atoms in sections no recorded violation names, largest first (no host run)
+               bench ... --sweep-sections [--files <names>] [--level file|section|atom]   cached ablation sweep; advice only
+               bench certify --host <id> --model <m> [--repeat <n>] [--fixture] [--write] [--json]   measure how far a host gets through the loop (#223)
   outcome      record --run <id> --source mr-comment|revert|bug|incident --location <file[:line]> --summary <text> --by <name>
                a post-delivery problem traced to a Run (input for calibrate)
                repro --file <path> [--json]  pasted bug report -> one red-repro Goal, then the normal loop (read-only)
   calibrate    Compare recorded outcomes with each Run's Finding Ledger: DA misses, wrong dismissals, per reviewer prompt
   debt         Accepted trade-offs and L3 waivers recorded at delivery: list [--file <path>] | close <id> --by <name> [--note <text>]
+  corrections  Human corrections inside Runs (.ai-engineering-loop/corrections.jsonl): goal revise, reopen, cancel, dismissal, follow-up
+               [list] [--json]          the log and the corrections repeated in 2+ Runs
+               to-eval <C-id|K-id>      write a draft eval case under evals/cases/drafts/ for a human to finish
   proofs       Proven ACs that outlive their Run (.ai-engineering-loop/proofs.json, tracked; written by gate delivery)
                status [--check] [--json]   fresh | stale | missing per row, and rows never seen failing; --check exits 1 on stale
                cover <path> [--json]       the proofs that cover a file, or NO RULE
+               track [--json]              let git track proofs.json when .gitignore hides the whole folder
                retire <row> --reason <text> [--by <name>]   stop guarding code whose behaviour is gone
+  contract     The Run contract sealed at goal freeze (verification.md, rules.json, workflow.md, runtime-policy.json, proof rows)
+               status [--run <id>] [--json]   sealed | changed | unsealed; exits 1 when changed
+               reseal --run <id> --by <human> --reason <text>   a person accepts the changed contract (same check as goal freeze)
   next         Next unblocked feature from .ai-engineering-loop/features.json, VCR (verified/activated), evidence audit [--json]
   worktree     Clean up AEL worktrees: prune [--audit] [--include-scratch] [--yes] [--json] (never removes changed tracked files, open PRs or foreign worktrees)
   pr           Pull request after delivery. status [--run <id> | --branch <name> | --pr <n>] [--json] reads once and records merge.json when merged. babysit --run <id> [--json] polls with backoff, starts a T0 or T1 fix on that same branch when checks fail, and leaves the merge to you
@@ -6028,6 +6217,8 @@ Commands:
   docs         Print a packaged spec without needing the package source tree
                list [--json]
                <name> [--section <heading>] [--json]   e.g. docs grill-policy --section "When to grill"
+  try          A scripted Run in a throwaway temp repo: watch the gates refuse a skipped test, then deliver (no model, no tokens)
+               [--keep] [--json]
   step         The one next action for the current Run: do, command, artifact, ask_human (with buttons) or done
                [--run <id>] [--json]
   skills       Skills AEL ships but does not install, loaded on demand (read-only)

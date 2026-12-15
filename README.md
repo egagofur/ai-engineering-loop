@@ -4,9 +4,9 @@
 
 # AI Engineering Loop
 
-### Give your coding agent a goal and stop babysitting every command.
+### Your agent says done. ael makes it prove it.
 
-It plans, builds, tests its own claims, lets a Devil’s Advocate attack the result, and waits for your approval before anything ships. Your project and its evidence stay on your machine.
+Every task goes through the same gates: a Goal you freeze before code, real commands whose output is recorded, a Devil’s Advocate review and a Judge. Nothing ships until you approve, and the receipt shows what was proven. Your project and its evidence stay on your machine.
 
 [![npm](https://img.shields.io/npm/v/ai-engineering-loop?style=flat-square&color=28AD00)](https://www.npmjs.com/package/ai-engineering-loop)
 [![GitHub release](https://img.shields.io/github/v/release/egagofur/ai-engineering-loop?style=flat-square&color=28AD00)](https://github.com/egagofur/ai-engineering-loop/releases)
@@ -17,15 +17,23 @@ It plans, builds, tests its own claims, lets a Devil’s Advocate attack the res
 
 </div>
 
-## Fast agents lose the details
+## See it in 3 seconds
 
-Coding agents write a feature in minutes, then hand you the result with no trail behind it:
+```bash
+npx ai-engineering-loop try
+```
 
-- **“Done” without proof.** The agent reports success. Nothing shows which command ran or what it returned.
-- **Plans that vanish.** Scope and edge cases lived in a chat you already closed.
-- **Shipping on trust.** Code reaches a pull request because the agent said it was ready.
+No agent, no tokens, nothing written to your project. A scripted Run in a temp repo: the agent skips a test and claims done, a gate refuses it, the real fix goes in, and the Run delivers with a receipt you can verify.
 
-AI Engineering Loop puts every task on one gated path and keeps the receipts. You stay in charge of the product decisions; your agent handles the repetitive engineering ceremony.
+## With and without ael
+
+| | Agent alone | Agent with ael |
+|---|---|---|
+| A false “done” (skipped test, unproven claim) | reaches your PR | refused at a gate, with the reason |
+| Tokens per task | pending benchmark | pending benchmark |
+| Time per task | pending benchmark | pending benchmark |
+
+The first row is what `ael try` shows. The other rows fill in from the public benchmark results ([#221](https://github.com/egagofur/ai-engineering-loop/issues/221)) once they exist; until then this README states no number.
 
 ## Get started in a minute
 
@@ -56,7 +64,17 @@ npx ai-engineering-loop studio
 
 AEL Studio opens locally in your browser and shows every registered project's Run. Your project and run evidence stay on your machine.
 
-On first setup, `.ai-engineering-loop/` is added to your project’s `.gitignore` so plans and Run evidence stay private by default. Want to share that context with your team? Simply remove that line from `.gitignore`.
+On first setup, `.ai-engineering-loop/*` is added to your project’s `.gitignore` so plans and Run evidence stay private by default. One file is the exception: `proofs.json`, the ledger of proven acceptance criteria, is tracked so your team and CI get the same proofs. It holds commands, paths and hashes, never output. Want to share the rest of the context? Remove the `.ai-engineering-loop/*` line. Set up with an older version? `ael proofs track` updates the line for you.
+
+## Fast agents lose the details
+
+Coding agents write a feature in minutes, then hand you the result with no trail behind it:
+
+- **“Done” without proof.** The agent reports success. Nothing shows which command ran or what it returned.
+- **Plans that vanish.** Scope and edge cases lived in a chat you already closed.
+- **Shipping on trust.** Code reaches a pull request because the agent said it was ready.
+
+AI Engineering Loop puts every task on one gated path and keeps the receipts. You stay in charge of the product decisions; your agent handles the repetitive engineering ceremony.
 
 <a id="one-workspace-from-idea-to-delivery"></a>
 
@@ -103,30 +121,32 @@ AI Engineering Loop is designed to work with the tools developers already use:
 <summary>Works with Claude Code, Codex, Cursor, Kiro, and 16 more.</summary>
 
 <!-- hosts-table:start (generated from lib/hosts/registry.js; run npm run build:hosts-table) -->
-| Host | id | Certification | Guardrails | Skill folder | Reviewer agents | Detected by |
-|---|---|---|---|---|---|---|
-| Claude Code | `claude` | experimental | enforced | `~/.claude/skills` | `~/.claude/agents` | `~/.claude`, `claude` |
-| Codex CLI | `codex` | experimental | advisory | `~/.agents/skills` (shared) | `~/.codex/agents` | `~/.codex`, `codex` |
-| Gemini CLI | `gemini` | experimental | advisory | `~/.agents/skills` (shared) | `~/.gemini/agents` | `~/.gemini`, `gemini` |
-| Antigravity (IDE / 2.0) | `antigravity` | experimental | advisory | `~/.gemini/config/skills` | `~/.gemini/config/agents` | `~/.gemini/antigravity`, `antigravity` |
-| Antigravity CLI (agy) | `antigravity-cli` | experimental | advisory | `~/.gemini/antigravity-cli/skills` | `~/.gemini/config/agents` | `~/.gemini/antigravity-cli`, `agy` |
-| Grok CLI | `grok` | experimental | advisory | `~/.agents/skills` (shared) | `~/.grok/agents` | `~/.grok`, `grok` |
-| Cursor (editor + CLI) | `cursor` | experimental | advisory | `~/.agents/skills` (shared) | `~/.cursor/agents` | `~/.cursor`, `cursor-agent`, `cursor` |
-| GitHub Copilot (CLI / VS Code) | `copilot` | experimental | advisory | `~/.agents/skills` (shared) | `~/.copilot/agents` | `~/.copilot`, `copilot` |
-| OpenCode | `opencode` | experimental | advisory | `~/.agents/skills` (shared) | `~/.config/opencode/agents` | `~/.config/opencode`, `opencode` |
-| Windsurf / Devin Desktop | `windsurf` | instruction-only | advisory | `~/.agents/skills` (shared) | none (in-session review) | `~/.codeium/windsurf`, `~/.config/devin` |
-| Amp | `amp` | instruction-only | advisory | `~/.agents/skills` (shared) | none (in-session review) | `~/.config/amp`, `amp` |
-| Factory Droid | `factory` | experimental | advisory | `~/.agents/skills` (shared) | `~/.factory/droids` | `~/.factory`, `droid` |
-| Augment (Auggie) | `augment` | experimental | advisory | `~/.agents/skills` (shared) | `~/.augment/agents` | `~/.augment`, `auggie` |
-| Zed | `zed` | instruction-only | advisory | `~/.agents/skills` (shared) | none (in-session review) | `~/.config/zed`, `~/Library/Application Support/Zed`, `zed` |
-| Goose | `goose` | instruction-only | advisory | `~/.agents/skills` (shared) | none (in-session review) | `~/.config/goose`, `goose` |
-| Cline | `cline` | instruction-only | advisory | `~/.cline/skills` | none (in-session review) | `~/.cline`, `cline` |
-| Roo Code | `roo` | instruction-only | advisory | `~/.agents/skills` (shared) | none (in-session review) | `~/.roo` |
-| Kiro (IDE + CLI) | `kiro` | experimental | advisory | `~/.kiro/skills` | `~/.kiro/agents` | `~/.kiro`, `kiro-cli`, `kiro` |
-| Qwen Code | `qwen` | experimental | advisory | `~/.qwen/skills` | `~/.qwen/agents` | `~/.qwen`, `qwen` |
-| JetBrains Junie | `junie` | experimental | advisory | `~/.agents/skills` (shared) | `~/.junie/agents` | `~/.junie`, `junie` |
+| Host | id | Certification | Measured | Guardrails | Skill folder | Reviewer agents | Detected by |
+|---|---|---|---|---|---|---|---|
+| Claude Code | `claude` | experimental | Untested | enforced | `~/.claude/skills` | `~/.claude/agents` | `~/.claude`, `claude` |
+| Codex CLI | `codex` | experimental | Untested | advisory | `~/.agents/skills` (shared) | `~/.codex/agents` | `~/.codex`, `codex` |
+| Gemini CLI | `gemini` | experimental | Untested | advisory | `~/.agents/skills` (shared) | `~/.gemini/agents` | `~/.gemini`, `gemini` |
+| Antigravity (IDE / 2.0) | `antigravity` | experimental | Untested | advisory | `~/.gemini/config/skills` | `~/.gemini/config/agents` | `~/.gemini/antigravity`, `antigravity` |
+| Antigravity CLI (agy) | `antigravity-cli` | experimental | Untested | advisory | `~/.gemini/antigravity-cli/skills` | `~/.gemini/config/agents` | `~/.gemini/antigravity-cli`, `agy` |
+| Grok CLI | `grok` | experimental | Untested | advisory | `~/.agents/skills` (shared) | `~/.grok/agents` | `~/.grok`, `grok` |
+| Cursor (editor + CLI) | `cursor` | experimental | Untested | advisory | `~/.agents/skills` (shared) | `~/.cursor/agents` | `~/.cursor`, `cursor-agent`, `cursor` |
+| GitHub Copilot (CLI / VS Code) | `copilot` | experimental | Untested | advisory | `~/.agents/skills` (shared) | `~/.copilot/agents` | `~/.copilot`, `copilot` |
+| OpenCode | `opencode` | experimental | Untested | advisory | `~/.agents/skills` (shared) | `~/.config/opencode/agents` | `~/.config/opencode`, `opencode` |
+| Windsurf / Devin Desktop | `windsurf` | instruction-only | Untested | advisory | `~/.agents/skills` (shared) | none (in-session review) | `~/.codeium/windsurf`, `~/.config/devin` |
+| Amp | `amp` | instruction-only | Untested | advisory | `~/.agents/skills` (shared) | none (in-session review) | `~/.config/amp`, `amp` |
+| Factory Droid | `factory` | experimental | Untested | advisory | `~/.agents/skills` (shared) | `~/.factory/droids` | `~/.factory`, `droid` |
+| Augment (Auggie) | `augment` | experimental | Untested | advisory | `~/.agents/skills` (shared) | `~/.augment/agents` | `~/.augment`, `auggie` |
+| Zed | `zed` | instruction-only | Untested | advisory | `~/.agents/skills` (shared) | none (in-session review) | `~/.config/zed`, `~/Library/Application Support/Zed`, `zed` |
+| Goose | `goose` | instruction-only | Untested | advisory | `~/.agents/skills` (shared) | none (in-session review) | `~/.config/goose`, `goose` |
+| Cline | `cline` | instruction-only | Untested | advisory | `~/.cline/skills` | none (in-session review) | `~/.cline`, `cline` |
+| Roo Code | `roo` | instruction-only | Untested | advisory | `~/.agents/skills` (shared) | none (in-session review) | `~/.roo` |
+| Kiro (IDE + CLI) | `kiro` | experimental | Untested | advisory | `~/.kiro/skills` | `~/.kiro/agents` | `~/.kiro`, `kiro-cli`, `kiro` |
+| Qwen Code | `qwen` | experimental | Untested | advisory | `~/.qwen/skills` | `~/.qwen/agents` | `~/.qwen`, `qwen` |
+| JetBrains Junie | `junie` | experimental | Untested | advisory | `~/.agents/skills` (shared) | `~/.junie/agents` | `~/.junie`, `junie` |
 
 Certification: **full** = a real `default` recipe run with reviewer subagents and every gate is recorded for this host; **experimental** = reviewer subagents install, no recorded run; **instruction-only** = no subagents, review runs in-session (`CONTEXT_ISOLATION_ONLY`; compact digest: `npx ai-engineering-loop docs AGENTS`).
+
+Measured: what a recorded `npx ai-engineering-loop bench certify` run on this host showed (#223). **Certified** = every certification scenario reached delivery with a verified receipt; **Partial** = the first stage that not every run reached; **Untested** = no recorded run yet.
 
 Guardrails: **enforced** = `npx ai-engineering-loop hooks install` adds native pre-tool hooks that check scope and destructive commands; **advisory** = the host has no hook API, so the guardrail is the loop instructions only.
 
@@ -347,7 +367,7 @@ See the [`core/`](core/) documentation for the full runtime, evidence, recipe, s
 
 ## Works locally, delivers anywhere
 
-Your living project context and Run evidence are stored under `.ai-engineering-loop/` and kept out of normal commits by default. You can remove its `.gitignore` entry whenever you want to share that context. Delivery adapters support:
+Your living project context and Run evidence are stored under `.ai-engineering-loop/` and kept out of normal commits by default, except `proofs.json`, which is shared so proofs reach teammates and CI. You can remove the `.gitignore` entry whenever you want to share the rest. Delivery adapters support:
 
 - Standard Git
 - GitHub

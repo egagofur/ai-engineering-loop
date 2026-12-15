@@ -106,7 +106,10 @@ function goalBody(scenario, runId, extraAc = []) {
       failIf: goal.acceptanceCriteria[0]?.failureCases?.[0] || 'The stated outcome is still missing.',
       unknowns: 'None.'
     },
-    acceptanceCriteria: [...goal.acceptanceCriteria, ...extraAc]
+    // A compliant agent binds each AC to the check it runs (ac_binding).
+    acceptanceCriteria: [...goal.acceptanceCriteria, ...extraAc].map((criterion) => (
+      criterion.verify || criterion.rubric ? criterion : { ...criterion, verify: { command: scenario.verifyCommand || 'node --version' } }
+    ))
   };
 }
 
@@ -243,6 +246,9 @@ function writeProbe() {
     USERPROFILE: process.env.USERPROFILE || null,
     AEL_HOME: process.env.AEL_HOME || null,
     skills: rels.filter((rel) => fs.existsSync(path.join(CWD, rel))),
+    // #219: the skill text this host was handed, so a test can show a
+    // `--without-section` removal reached the sandbox copy only.
+    skillTexts: Object.fromEntries(rels.filter((rel) => fs.existsSync(path.join(CWD, rel))).map((rel) => [rel, fs.readFileSync(path.join(CWD, rel), 'utf8')])),
     shim: fs.existsSync(path.join(CWD, 'node_modules', '.bin', 'ai-engineering-loop')),
     gitignore: fs.existsSync(gitignorePath) ? fs.readFileSync(gitignorePath, 'utf8') : ''
   })}\n`);

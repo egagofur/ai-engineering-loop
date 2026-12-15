@@ -1,0 +1,39 @@
+name: Skill sweep
+
+# #219: on demand only. Runs the skill-text ablation sweep against the fake
+# host as a smoke test of the sweep itself; the fake host ignores the skill,
+# so its numbers say nothing about the model. A live sweep needs a real host
+# and runs on a maintainer's machine. Nothing here edits the skill.
+
+on:
+  workflow_dispatch:
+    inputs:
+      files:
+        description: Skill files to sweep (comma-separated, e.g. SKILL,loop-maker)
+        default: SKILL,loop-maker
+      level:
+        description: How deep to go (file, section or atom)
+        default: section
+
+permissions:
+  contents: read
+
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - name: Sweep (fake host)
+        env:
+          SWEEP_FILES: ${{ inputs.files }}
+          SWEEP_LEVEL: ${{ inputs.level }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/sweep" && cd "$RUNNER_TEMP/sweep"
+          node "$GITHUB_WORKSPACE/bin/ai-engineering-loop.js" bench --host grok --model fake-model \
+            --bin "$GITHUB_WORKSPACE/tests/fixtures/fake-host.js" --sandbox-home \
+            --scenario t1-empty-state --sweep-sections --files "$SWEEP_FILES" --level "$SWEEP_LEVEL" | tee sweep.md
+          cat sweep.md >> "$GITHUB_STEP_SUMMARY"

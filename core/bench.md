@@ -99,7 +99,23 @@ When the host reports model turns (Claude Code's `num_turns` in its result JSON)
 
 A live headline is manual evidence, like any live bench. Run each arm with `--repeat` of at least 3 before quoting a number; one run per arm says little.
 
+The public version of this comparison, with fixed scenarios, pinning, the pass definition and a results file the README table is generated from, is `npm run bench:public` in the ael repository; see `docs/benchmark.md` there.
+
 A live run against your own host is manual evidence for a change review. CI uses the fake host only.
+
+## Host certification (#223)
+
+The registry's certification (`full`, `experimental`, `instruction-only`) says what a host is built to do. `bench certify` measures what it does: it runs `t1-empty-state`, `t1-list-pagination` and `t2-auth-session` through the host (ASSISTED, the scripted approver freezes and approves) and counts, per run, how far the loop got.
+
+```bash
+npx ai-engineering-loop bench certify --host <host> --model <model> --repeat 3
+npx ai-engineering-loop bench certify --host <host> --model <model> --repeat 3 --write   # from a checkout of this repo
+npm run build:hosts-table
+```
+
+Stages, in order: `started` (a Run exists), `goal` (the Goal froze before any code edit), `verify`, `review`, `judge`, `deliver` (delivered with a verified receipt). A run that misses a stage misses every later one. **Certified** means every run reached `deliver`; otherwise the level is **Partial** and names the first stage not every run reached. A host binary that cannot start gives no record.
+
+`--write` stores the record in `lib/hosts/certification/<host>.json` (`schemas/host-certification.schema.json`), which ships with the package. The README host table's **Measured** column and `ael doctor` (one information line for the hosts it detects) read it; a host with no record is **Untested**. `--fixture` marks a fake-host run, which is never written. A certification is manual evidence from a live host, like any live bench.
 
 ## Ablation and the simplification log (C-08)
 
@@ -112,6 +128,25 @@ npx ai-engineering-loop bench compare <baselineId> <ablationId>
 ```
 
 `--without` accepts `integrity`, `comments`, `l3`, `l1`, `smoke`, `rules`, `proofs`, `ledger` (stale proof ledger rows, `docs proof-ledger`), `mutation` (the fail_once gate), `critic` (the goal-critic subagent before the freeze) (repeat or comma-separate). It only takes effect inside bench scenario repos: bench sets `AEL_ABLATE` and writes `.ai-engineering-loop/bench-ablation.json`; the gates honour the switch only when both are present together with `AEL_BENCH_MODE`, and every skip is logged to the Run's `ablation.log`. The result carries `ablation.without`, and an entry is appended to `.ai-engineering-loop/simplification-log.json` (`decision: null` until a human records keep / remove / replace).
+
+### Skill text ablation (#219)
+
+The skill text costs tokens on every turn. `--without-section` measures what a part of it is worth by removing it from the copy a bench host reads, never from `skill-src/` or the shipped skill:
+
+```bash
+npx ai-engineering-loop bench --list-atoms --files SKILL,loop-maker          # files, headings, atom ids
+npx ai-engineering-loop bench --host <host> --model <model> --without-section "SKILL#Host rules"
+npx ai-engineering-loop bench --host <host> --model <model> --without-section atom:a1478921c80
+npx ai-engineering-loop bench audit-static                                    # zero-token pre-filter
+npx ai-engineering-loop bench --host <host> --model <model> --repeat 3 --sweep-sections --files loop-maker --level atom
+```
+
+- **Targets:** `<file>` (`SKILL`, `loop-maker`, …), `<file>#<heading>`, or `atom:<id>`. An atom is one list item with its continuation lines, one paragraph, or one fenced block. Its id hashes the text with whitespace collapsed, so reflowing keeps the id and changing a word changes it. Unknown targets fail before any host run and list the known names.
+- **Where it applies:** only inside the bench sandbox. The result carries `ablation.withoutSections`, the report says "sandbox copy only", the marker and `simplification-log.json` record the removal, and `ael run --without-section` (or `--without`) is refused with `BENCH_ONLY`. `--control` cannot be combined with it.
+- **audit-static:** reads every `bench/<id>/results.json` and lists atoms in sections that no recorded instruction violation names, largest first. These are the cheapest candidates to measure, not to delete.
+- **Sweep:** removes each file, then each section inside files whose removal moved compliance, then each atom inside sections that moved it (`--level` sets how deep). A target stops after two repeats that both match the baseline. Each cell is cached in `.ai-engineering-loop/bench/sweep-cache.json`, keyed by the hash of the removed text, the scenarios, host, model, AEL version and repeat index, so a release re-runs only what changed. Rows where compliance held and tokens fell are ranked first as prune candidates; the rest are ranked most harmful first.
+
+Nothing edits the skill automatically. Read the scenarios a removal touched, then edit `skill-src/` by hand and run `npm run build:skills`. The `Skill sweep` workflow (`workflow_dispatch`, off unless started by hand) runs a sweep against the fake host as a smoke test of the sweep itself; the fake host ignores the skill, so its rows read "no effect measured". A live sweep needs a real host and runs on a maintainer's machine.
 
 `doctor --harness` audits harness debt in the project: entry-file size (50-200 lines) and structure (only headings, lists, tables and code count, so keywords in prose cannot game it), learnings not seen in the last 10 Runs, rules without provenance or older than 90 days, and, inside the AEL repo, T1 skill-context headroom from `scripts/measure.js`.
 
