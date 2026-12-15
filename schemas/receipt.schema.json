@@ -92,6 +92,21 @@
         }
       }
     },
+    "usage": {
+      "description": "#220: token usage recorded for the Run at delivery. source unavailable means nothing was recorded, never zero.",
+      "type": "object",
+      "required": ["source"],
+      "properties": {
+        "source": { "enum": ["recorded", "transcript", "unavailable"] },
+        "reason": { "type": "string" },
+        "input": { "type": "integer", "minimum": 0 },
+        "output": { "type": "integer", "minimum": 0 },
+        "cacheRead": { "type": "integer", "minimum": 0 },
+        "total": { "type": "integer", "minimum": 0 },
+        "byRole": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 0 } },
+        "partial": { "type": "boolean" }
+      }
+    },
     "digest": { "$ref": "#/$defs/sha256" },
     "signature": { "description": "Optional detached signature of digest (not produced yet)", "type": "string" }
   },

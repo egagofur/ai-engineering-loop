@@ -9,7 +9,7 @@
 - A bug report already drafted by `run --from-issue` or `outcome repro` has one red-repro AC. Show it and wait for freeze (`docs root-cause-analysis`).
 - AC is a failure table: each row has a statement, required evidence, and failure cases. Do not freeze sunny-path-only. T0 may use 1-3 rows that still list failure cases.
 - Boundary-crossing AC (UI-API, service-DB, queue, IPC): `crossComponent: true`; needs L3.
-- Per AC `verify.command` or `verify.waiveFailOnce: "<reason>"`, required by `fail_once`. Optional: `rubric`, `featureId`, `flow`; show the flow table (`docs goal-contract`).
+- Per AC `verify.command`/`key`/`layer`, a `rubric`, or `verify.waiveBinding` reason (`ac_binding`). Optional: `featureId`, `flow`; show the flow table (`docs goal-contract`).
 - Write `.ai-engineering-loop/drafts/goal.json`, then `npx ai-engineering-loop goal draft --json --run <runId> --file <file> --revision <currentRevision>`. Show `goal show --run <runId> --human` and `impactPreview`.
 - Write `objective`, AC `statement` and `failureCases` in STE style (`docs goal-contract`): short, active, testable. Fix `readability` warnings before asking for the freeze.
 - If `goal draft` returns `diagramOptions`, offer the recommended view or freeze; render only the pick (`goal diagram --view <v>`), then ask: freeze, another view, or add AC for `?`/side effects.
