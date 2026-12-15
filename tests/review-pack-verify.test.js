@@ -73,6 +73,8 @@ test('review-pack keeps diff-hunks.json valid when the diff and notes contain JS
     ''
   ].join('\n'));
   ok(cli('verify', '--run', run.runId, '--cmd', 'node --version', '--json'), 'verify');
+  // review-pack needs a ready claimed-vs-reality.md.
+  fs.writeFileSync(path.join(repo, '.ai-engineering-loop/tasks/claimed-vs-reality.md'), '| AC | Claimed | Reality from command log | Layer |\n|---|---|---|---|\n| AC-1 | done | `node --version` exit 0 | L2 |\n');
   const pack = JSON.parse(ok(cli('review-pack', '--run', run.runId, '--json'), 'review-pack').stdout);
   const file = fs.readFileSync(path.join(repo, pack.packPath), 'utf8');
   const parsed = JSON.parse(file);

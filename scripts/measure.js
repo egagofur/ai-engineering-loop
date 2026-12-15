@@ -3,19 +3,27 @@
 
 // Usage: node scripts/measure.js [--json]
 // Drives three fixture scenarios (T0 docs, T1 small feature, T2 auth) through
-// the real CLI in temporary repositories with a sandboxed HOME and reports, per
-// scenario: parent context characters loaded, parent tool calls, subagents, and
-// child context. Subagent outputs are simulated (no model is called);
-// everything else is the real gated flow. Issue #35.
+// the real CLI in temporary repositories with a sandboxed HOME, the way the
+// skill tells an agent to: follow each output's `next`, call `step --json`
+// only when there is none, read only the docs a step names. Reports, per
+// scenario: parent context characters loaded (skill + references + specs),
+// host-specific reads (loop-hosts sections, outside the budget), CLI output
+// characters the parent reads, parent tool calls (one model turn
+// each), `step` calls, human stops, subagents and child context. Subagent
+// outputs are simulated (no model is called); everything else is the real
+// gated flow. Issue #35.
 
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync, execFileSync } = require('child_process');
+const { readDoc } = require('../lib/docs.js');
 
 const ROOT = path.join(__dirname, '..');
 const CLI = path.join(ROOT, 'bin', 'ai-engineering-loop.js');
 const SKILL_DIR = '.claude/skills/ael';
+const HUMAN = 'human';
+const HOST_SECTIONS = Object.freeze(['Claude Code (and Kiro-backed strict proxies)', 'Asking the human']);
 
 // Pre-#25 baseline (v1.13.0, Claude Code, ASSISTED, one iteration) from the
 // Pareto analysis: SKILL.md + command (12,960) + mandatory reads runtime-safety,
@@ -41,6 +49,8 @@ const SCENARIOS = Object.freeze([
   }
 ]);
 
+const CLAIMED = '.ai-engineering-loop/tasks/claimed-vs-reality.md';
+
 function size(file) {
   try {
     return fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n').length;
@@ -49,45 +59,80 @@ function size(file) {
   }
 }
 
+function docSize(name, section = null) {
+  try {
+    return readDoc(name, { section }).text.replace(/\r\n/g, '\n').length;
+  } catch {
+    return 0;
+  }
+}
+
+// `npx ai-engineering-loop goal freeze --run X --by "<their name>"` -> argv.
+function argvOf(command) {
+  const text = String(command).replace(/^npx ai-engineering-loop\s+/, '').replace(/<their name>/g, HUMAN);
+  return (text.match(/"[^"]*"|\S+/g) || []).map((part) => part.replace(/^"|"$/g, ''));
+}
+
+function lastJson(stdout) {
+  const text = String(stdout || '').trim();
+  try {
+    return JSON.parse(text);
+  } catch {
+    const start = text.search(/^\{/m);
+    return start >= 0 ? JSON.parse(text.slice(start)) : {};
+  }
+}
+
 function measureScenario(scenario) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ael-measure-home-'));
   const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'ael-measure-'));
-  const env = { ...process.env, HOME: home, USERPROFILE: home, AEL_HOME: home, AEL_NO_AUTO_UPDATE: '1', AEL_GOAL_FREEZE_OK: '1' };
+  const env = { ...process.env, HOME: home, USERPROFILE: home, AEL_HOME: home, AEL_NO_AUTO_UPDATE: '1', AEL_NO_SETUP_HINT: '1' };
   const git = (...args) => execFileSync('git', args, { cwd: repo, stdio: 'pipe', encoding: 'utf8' });
   const commitWork = () => {
     git('add', '-A');
     git('-c', 'user.email=m@e.t', '-c', 'user.name=m', 'commit', '-qm', 'work', '--allow-empty');
   };
   const calls = [];
+  const read = new Set();
   let parentChars = 0;
+  let hostChars = 0;
   let projectChars = 0;
+  let cliOutputChars = 0;
   let childChars = 0;
   let subagents = 0;
 
-  const cli = (label, ...args) => {
+  const cli = (label, args) => {
     calls.push(`cli:${label}`);
     const result = spawnSync(process.execPath, [CLI, ...args], { cwd: repo, env, encoding: 'utf8' });
+    cliOutputChars += String(result.stdout || '').length + String(result.stderr || '').length;
     if (result.status !== 0) throw new Error(`${scenario.id} ${label} failed: ${result.stdout}\n${result.stderr}`);
-    return result.stdout;
+    return lastJson(result.stdout);
   };
   const write = (label, rel, content) => {
     calls.push(`write:${label}`);
     fs.mkdirSync(path.dirname(path.join(repo, rel)), { recursive: true });
     fs.writeFileSync(path.join(repo, rel), content);
   };
-  const readRef = (name) => {
-    calls.push(`read:${name}`);
-    parentChars += size(path.join(ROOT, SKILL_DIR, 'references', `${name}.md`));
+  // Each doc is read once per Run, as the skill asks ("read the docs a step names").
+  const readOnce = (key, chars, host = false) => {
+    if (!key || read.has(key)) return;
+    read.add(key);
+    calls.push(`read:${key}`);
+    if (host) hostChars += chars;
+    else parentChars += chars;
   };
-  const readDoc = (name, rel) => {
-    calls.push(`read:docs ${name}`);
-    parentChars += size(path.join(ROOT, rel));
+  const readDocOnce = (name) => readOnce(name, docSize(name));
+  // Host-specific reads (spawn mechanics, the ask tool) are reported apart
+  // from the skill+spec budget, like the project's own context.
+  const readHost = () => {
+    for (const section of HOST_SECTIONS) readOnce(`loop-hosts#${section}`, docSize('loop-hosts', section), true);
   };
   const readProject = (rel) => {
     calls.push(`read:${rel}`);
     projectChars += size(path.join(repo, rel));
   };
   const spawn = (agent, extraChars) => {
+    readHost();
     calls.push(`spawn:${agent}`);
     subagents += 1;
     childChars += size(path.join(ROOT, `agents/shared/${agent}.body.md`)) + extraChars;
@@ -112,9 +157,10 @@ function measureScenario(scenario) {
   parentChars += size(path.join(ROOT, SKILL_DIR, 'SKILL.md'));
 
   // `quick start` is the entry for every task: T0 gets a derived Goal; other
-  // tiers get a plain Run and continue with the normal loop.
-  const run = JSON.parse(cli('quick start', 'quick', 'start', scenario.task, '--json'));
-  const runDir = path.join('.ai-engineering-loop/runs', run.runId);
+  // tiers get a plain Run and its first step as `next`.
+  const start = cli('quick start', ['quick', 'start', scenario.task, '--json']);
+  const runId = start.runId;
+  const runDir = path.join('.ai-engineering-loop/runs', runId);
   readProject('.ai-engineering-loop/glossary.md');
   readProject('.ai-engineering-loop/workflow.md');
   const state = () => JSON.parse(fs.readFileSync(path.join(repo, runDir, 'state.json'), 'utf8'));
@@ -127,85 +173,102 @@ function measureScenario(scenario) {
     // excluded the project's own living context.
     parentContextChars: parentChars,
     parentTokens: Math.round(parentChars / 4),
+    // loop-hosts sections for this host (Claude Code); not in the 50% budget.
+    hostContextChars: hostChars,
     projectContextChars: projectChars,
+    // What the CLI printed back to the parent; every later turn re-sends it.
+    cliOutputChars,
     parentCalls: calls.filter((c) => !c.startsWith('human:')).length,
+    stepCalls: calls.filter((c) => c === 'cli:step').length,
     humanStops: calls.filter((c) => c.startsWith('human:')).length,
     subagents,
     childContextChars: childChars,
     calls
   });
 
-  if (run.quick) {
+  let next = null;
+  if (start.quick) {
     // The code edit itself is task work, not orchestration.
     fs.writeFileSync(path.join(repo, scenario.file), scenario.after);
-    cli('quick finish', 'quick', 'finish', '--run', run.runId, '--cmd', 'node --version', '--json');
-    readRef('loop-deliver');
+    cli('quick finish', ['quick', 'finish', '--run', runId, '--cmd', 'node --version', '--json']);
+    readDocOnce('loop-deliver');
     calls.push('human:approve delivery');
     commitWork();
-    cli('deliver', 'deliver', '--no-follow-ups', 'none in this test', '--run', run.runId, '--destination', 'pr', '--summary', scenario.task, '--approve', '--by', 'human', '--json');
-    return result();
+    next = cli('deliver', ['deliver', '--no-follow-ups', 'none in this test', '--run', runId, '--destination', 'pr', '--summary', scenario.task, '--approve', '--by', HUMAN, '--json']).next;
+  } else {
+    next = start.next;
+    if (tier() === 'T2') {
+      readDocOnce('loop-risky');
+      readDocOnce('grill-policy');
+    }
   }
 
-  readRef('loop-goal');
-  if (run.tier === 'T2') {
-    readRef('loop-risky');
-    readDoc('grill-policy', 'core/grill-policy.md');
-  }
-  const goal = {
-    schemaVersion: 1,
-    runId: run.runId,
-    objective: scenario.task,
-    restatement: {
-      problem: scenario.task,
-      doneWhen: scenario.task,
-      failIf: 'The existing behaviour regresses.',
-      unknowns: 'None.'
-    },
-    acceptanceCriteria: [{ id: 'AC-1', statement: scenario.task, evidenceRequired: 'node --version exit 0', failureCases: ['regression in existing behavior'], verify: { command: 'node --version' } }]
+  const goalDraft = () => {
+    const probe = JSON.parse(fs.readFileSync(path.join(repo, runDir, 'probe.json'), 'utf8'));
+    return {
+      schemaVersion: 1,
+      runId,
+      objective: scenario.task,
+      restatement: { problem: scenario.task, doneWhen: scenario.task, failIf: 'The existing behaviour regresses.', unknowns: 'None.' },
+      acceptanceCriteria: [{ id: 'AC-1', statement: scenario.task, evidenceRequired: 'node --version exit 0', failureCases: ['regression in existing behavior'], verify: { command: 'node --version' } }],
+      probeAnswers: Object.fromEntries((probe.rows || []).map((row) => [row.id, { kind: 'out_of_scope', reason: 'not touched by this change' }]))
+    };
   };
-  {
-    write('goal draft file', '.ai-engineering-loop/goal-draft.json', JSON.stringify(goal));
-    cli('goal draft', 'goal', 'draft', '--json', '--run', run.runId, '--file', '.ai-engineering-loop/goal-draft.json', '--revision', '0');
-    calls.push('human:freeze');
-    cli('goal freeze --latest --confirm-impact', 'goal', 'freeze', '--json', '--latest', '--run', run.runId, '--by', 'human', '--confirm-impact');
+
+  for (let guard = 0; guard < 40; guard += 1) {
+    if (!next) next = cli('step', ['step', '--run', runId, '--json']).step;
+    const current = next;
+    next = null;
+    if (current.kind === 'done') break;
+    readDocOnce(current.docs);
+    if (current.stage === 'maker' && tier() !== 'T0') readDocOnce('tdd-policy');
+    if (current.kind === 'ask_human') {
+      readHost();
+      calls.push(`human:${current.stage}`);
+      const args = argvOf(current.onYes);
+      if (current.stage === 'deliver') args.push('--json');
+      next = cli(`${args[0]} ${args[1]}`, args).next;
+    } else if (current.stage === 'deliver' && current.kind === 'do') {
+      // Approval already recorded: commit, then finish delivery.
+      commitWork();
+      const args = argvOf(current.command).map((part) => ({ '<pr|mr|local>': 'pr', '<one line>': scenario.task, '<reason>': 'none in this test' }[part] || part));
+      next = cli('deliver (finish)', args).next;
+    } else if (current.stage === 'goal' && current.kind === 'artifact') {
+      write('goal draft file', '.ai-engineering-loop/drafts/goal.json', JSON.stringify(goalDraft()));
+      next = cli('goal draft', argvOf(current.command)).next;
+    } else if (current.stage === 'goal' && current.kind === 'do') {
+      spawn('goal-critic', size(path.join(repo, '.ai-engineering-loop/drafts/goal.json')) + size(path.join(repo, runDir, 'probe.json')));
+      write('critic output', '.ai-engineering-loop/critic-output.md', '```json\n{"items":[]}\n```\n');
+      next = cli('goal critic', argvOf(current.command.replace('<output>', '.ai-engineering-loop/critic-output.md'))).next;
+    } else if (current.stage === 'maker') {
+      // The code edit itself is task work, not orchestration.
+      fs.writeFileSync(path.join(repo, scenario.file), scenario.after);
+      next = cli('gate maker --from-git', argvOf(current.command)).next;
+    } else if (current.stage === 'review' && (current.kind === 'artifact' || current.kind === 'do')) {
+      // An unready claimed-vs-reality step leads straight to the pack.
+      if (current.kind === 'artifact') write('claimed-vs-reality.md', CLAIMED, `| AC | Claimed | Reality from command log | Layer |\n|---|---|---|---|\n| AC-1 | done | \`node --version\` exit 0 | L2${tier() === 'T2' ? '; L3 waived: fixture has no runtime' : ''} |\n`);
+      if (current.kind === 'artifact') readDocOnce('loop-review');
+      const pack = cli('review-pack', argvOf(current.command));
+      spawn('devil-advocate', size(path.join(repo, pack.packPath)) + size(path.join(repo, CLAIMED)));
+      write('da-output.md', '.ai-engineering-loop/da-output.md', '```json\n{"findings":[]}\n```\n');
+      next = cli('review ingest', argvOf(current.then.replace('<id>', 'da-measure').replace('<output>', '.ai-engineering-loop/da-output.md'))).next;
+    } else if (current.stage === 'judge' && current.kind === 'do') {
+      cli('escalation', ['escalation', '--run', runId, '--json']);
+      spawn('judge', ['run-summary.md', 'verification-summary.json', 'findings.json'].reduce((n, f) => n + size(path.join(repo, runDir, f)), 0));
+      cli('budget record', ['budget', 'record', '--unavailable', '--run', runId]);
+      write('verdict.json', current.artifact, JSON.stringify({ schemaVersion: 1, runId, verdict: 'PASS', reason: 'no open findings', action: 'deliver', modelTier: 'STRONG_MODEL' }));
+      if (tier() === 'T2') cli('safety record', ['safety', 'record', '--run', runId, '--fact', 'the change only adds a guarded code path', '--cmd', 'node --version']);
+      next = cli('gate judge', argvOf(current.command)).next;
+    } else if (current.stage === 'follow-ups') {
+      write('follow-ups.json', current.artifact, JSON.stringify({ items: [], reason: 'none in this test' }));
+    } else if (current.command) {
+      const args = argvOf(current.command);
+      if (args[0] === 'verify') args.push('--cmd', 'node --version');
+      next = cli(`${args[0]} ${args[1]}`, args).next;
+    } else {
+      throw new Error(`${scenario.id}: measure has no driver for step ${JSON.stringify(current)}`);
+    }
   }
-
-  // The code edit itself is task work, not orchestration.
-  readRef('loop-maker');
-  if (run.tier !== 'T0') readDoc('tdd-policy', 'policies/tdd-policy.md');
-  fs.writeFileSync(path.join(repo, scenario.file), scenario.after);
-  cli('gate maker --from-git', 'gate', 'maker', '--from-git');
-
-  readRef('loop-verify');
-  cli('verify --related', 'verify', '--related', '--run', run.runId, '--cmd', 'node --version', '--json');
-  write('claimed-vs-reality.md', '.ai-engineering-loop/tasks/claimed-vs-reality.md', '| AC | Claimed | Reality from command log | Layer |\n|---|---|---|---|\n| AC-1 | done | manual flow ok | L2+L3 |\n');
-
-  if (tier() !== 'T0') {
-    readRef('loop-review');
-    const pack = JSON.parse(cli('review-pack', 'review-pack', '--run', run.runId, '--json'));
-    spawn('devil-advocate', size(path.join(repo, pack.packPath)) + size(path.join(repo, '.ai-engineering-loop/tasks/claimed-vs-reality.md')));
-    cli('budget record', 'budget', 'record', '--unavailable', '--run', run.runId);
-    write('da-output.md', '.ai-engineering-loop/da-output.md', '```json\n{"findings":[]}\n```\n');
-  }
-  const review = tier() !== 'T0'
-    ? JSON.parse(cli('review ingest', 'review', 'ingest', '--run', run.runId, '--child-id', 'da-measure', '--file', '.ai-engineering-loop/da-output.md', '--json'))
-    : JSON.parse(cli('gate review', 'gate', 'review', '--json'));
-  if (review.judgeRequired) {
-    readRef('loop-judge');
-    cli('escalation', 'escalation', '--run', run.runId, '--json');
-    spawn('judge', ['run-summary.md', 'verification-summary.json', 'findings.json'].reduce((n, f) => n + size(path.join(repo, runDir, f)), 0));
-    cli('budget record', 'budget', 'record', '--unavailable', '--run', run.runId);
-    write('verdict.json', path.join(runDir, 'verdict.json'), JSON.stringify({ schemaVersion: 1, runId: run.runId, verdict: 'PASS', reason: 'no open findings', action: 'deliver', modelTier: 'STRONG_MODEL' }));
-    if (tier() === 'T2') cli('safety record', 'safety', 'record', '--run', run.runId, '--fact', 'the change only adds a guarded code path', '--cmd', 'node --version');
-  }
-  if (state().state !== 'JUDGED_PASS') cli('gate judge', 'gate', 'judge');
-
-  readRef('loop-deliver');
-  cli('verify --final', 'verify', '--final', '--run', run.runId, '--cmd', 'node --version', '--json');
-  calls.push('human:approve delivery');
-  commitWork();
-  cli('deliver', 'deliver', '--no-follow-ups', 'none in this test', '--run', run.runId, '--destination', 'pr', '--summary', scenario.task, '--approve', '--by', 'human', '--json');
-
   return result();
 }
 
@@ -223,10 +286,10 @@ function main() {
     console.log(JSON.stringify(report, null, 2));
     return;
   }
-  console.log('| Scenario | Tier | Final state | Skill+spec chars (~tokens) | Project ctx chars | Parent calls | Human stops | Subagents | Child chars |');
-  console.log('|---|---|---|---|---|---|---|---|---|');
+  console.log('| Scenario | Tier | Final state | Skill+spec chars (~tokens) | Host chars | CLI output chars | Project ctx chars | Parent calls | step calls | Human stops | Subagents | Child chars |');
+  console.log('|---|---|---|---|---|---|---|---|---|---|---|---|');
   for (const r of report.results) {
-    console.log(`| ${r.id} | ${r.tier} | ${r.finalState} | ${r.parentContextChars} (~${r.parentTokens}) | ${r.projectContextChars} | ${r.parentCalls} | ${r.humanStops} | ${r.subagents} | ${r.childContextChars} |`);
+    console.log(`| ${r.id} | ${r.tier} | ${r.finalState} | ${r.parentContextChars} (~${r.parentTokens}) | ${r.hostContextChars} | ${r.cliOutputChars} | ${r.projectContextChars} | ${r.parentCalls} | ${r.stepCalls} | ${r.humanStops} | ${r.subagents} | ${r.childContextChars} |`);
   }
   const t1 = report.results.find((r) => r.id === 'T1-feature');
   console.log(`\nT1 vs pre-#25 baseline: skill+spec context ${BASELINE.parentContextChars} -> ${t1.parentContextChars} chars (${pct(t1.parentContextChars, BASELINE.parentContextChars)}), parent calls ${BASELINE.parentCalls} -> ${t1.parentCalls} (${pct(t1.parentCalls, BASELINE.parentCalls)}), subagents ${BASELINE.subagents} -> ${t1.subagents}.`);

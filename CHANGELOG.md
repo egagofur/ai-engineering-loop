@@ -7,6 +7,24 @@ All notable changes to this project are documented here. Versions follow [Semant
 ### Fixed
 - **No unbound AC at T1 (#215).** An AC with no `verify.command`, `key` or `layer` had status `unbound`, which `AC_NOT_PROVEN` ignored, so at T1 (where `fail_once` is off by default) an AC could reach Judge PASS with nothing checked. `ael init` now writes `- **ac_binding**: T1`: every AC at that tier and up needs a check, a `rubric`, or a written waiver (`verify.waiveBinding`, or `verify.waiveFailOnce`). `goal draft` and `goal freeze` refuse with `GOAL_AC_UNBOUND`; the rule is recorded at freeze and `gate judge` refuses PASS with `AC_UNBOUND`. Existing projects without the line, and Runs frozen before it, are unchanged. `scaffold goal` now includes a `verify.command` slot. See `ael docs ac_binding`.
 
+## 4.3.1 - 2026-12-14
+
+### Fixed
+- **`refresh` no longer writes `verification.md.ael-new`.** Discovery guesses commands (`npm test` for a Gradle app, dropping custom `dbml`/`e2e` lines), so a `.ael-new` beside an edited `verification.md` proposed worse commands. Refresh now merges in place: your command section, every `**key**: value` setting you changed (such as `fail_once`) and sections only you wrote are kept, the protocol text is updated, and the old file is copied to `.ai-engineering-loop/.ael-backup/`. `refresh --json` lists it under `merged`.
+
+## 4.3.0 - 2026-12-14
+
+Fewer model turns per Run. A T1 Run on the step path now needs no `step` call, one human stop less, and two fewer bookkeeping calls; `npm run measure` counts the path the skill really prescribes.
+
+### Changed
+- **Every stage command returns the next step.** `goal probe|draft|freeze|critic`, `impact confirm|skip`, `verify` (and `--final`), `review ingest`, `deliver` and `quick start` (T1/T2) carry `next`, the same object `ael step` returns. The skill follows `next` and calls `step --json` only when an output has none. `review ingest` no longer points past `verify --final` straight to delivery.
+- **Goal and blast radius in one question.** The freeze question from `step` shows the Goal with its `impactPreview` and runs `goal freeze ... --confirm-impact`. If that confirm fails, the Goal stays frozen and `step` asks the separate impact question.
+- **Child usage recorded with its output.** `review ingest` takes `--unavailable` or `--input <n> --output <n> [--model <id>]`; new `goal critic --run <id> --file <output>` writes `goal-critic.json` bound to the draft revision and records the critic's usage in one call. No separate `budget record` for these children.
+- **`review-pack` refuses an unready claimed-vs-reality.md** (`CLAIMED_VS_REALITY_INCOMPLETE`, rows to fix in `details`), and the `step` for an unready file names those problems and leads straight to `review-pack`.
+- **A recorded delivery approval is not asked again.** After `deliver --approve --by <name>`, `next` (and `step`) is the finish command for that person; a delivered Run whose `deliver --no-follow-ups`/`--follow-up` already recorded follow-ups is done without a second follow-ups file.
+- **Measurement.** `npm run measure` drives the real step path (probe, goal critic, follow `next`), and reports `step` calls, CLI output characters and host-specific `loop-hosts` reads (outside the 50% skill budget). `ael bench` records model turns when the host reports them (`num_turns`, "Turns p50/p90"); `budget record --from-transcript` stores `turns` per session. `bench --without critic` ablates the goal critic.
+- **Skill text.** The loop follows `next`; `loop-hosts` drops two rules already in the always-loaded skill; delivery long form and `pr babysit` moved to `loop-commands`.
+
 ## 4.2.0 - 2026-12-14
 
 Less looping for low-reasoning models: the fail_once gate now catches a missing proof binding at `goal draft`, and gate errors name the next command.

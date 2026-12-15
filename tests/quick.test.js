@@ -65,7 +65,9 @@ test('quick start hands a non-trivial task to the normal loop', () => {
   const start = json(cli('quick', 'start', 'Add pagination to the list endpoint', '--json'), 'quick start');
   assert.strictEqual(start.tier, 'T1');
   assert.strictEqual(start.quick, false);
-  assert.match(start.next, /normal loop/);
+  assert.match(start.note, /normal loop/);
+  assert.strictEqual(start.next.kind, 'command');
+  assert.match(start.next.command, /goal probe/);
 });
 
 test('quick finish stops when the diff raises the tier', () => {

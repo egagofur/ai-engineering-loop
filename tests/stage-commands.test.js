@@ -100,6 +100,9 @@ function drive({ repo, cli }, combined) {
   if (combined === 'early') {
     const early = JSON.parse(ok(cli('deliver', '--run', run.runId, '--approve', '--by', 'human', '--json'), 'deliver approval only').stdout);
     assert.strictEqual(early.approvalRecorded, true);
+    // The recorded yes is not asked again: next finishes delivery as that person.
+    assert.strictEqual(early.next.kind, 'do');
+    assert.match(early.next.command, /deliver --run .* --approve --by "human" --destination/);
     assert.deepStrictEqual(early.approvedNodes, ['delivery-approval']);
     assert.strictEqual(early.state, 'JUDGED_PASS');
     const flow = JSON.parse(fs.readFileSync(path.join(runDir, 'workflow-state.json'), 'utf8'));

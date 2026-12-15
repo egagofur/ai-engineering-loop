@@ -20,8 +20,8 @@ test('goal critic runs before the freeze question when needed, then the freeze l
   const spawn = computeStep(run('T2'), drafted);
   assert.strictEqual(spawn.kind, 'do');
   assert.match(spawn.text, /goal-critic/);
-  assert.match(spawn.text, /"revision": 2/);
-  assert.match(spawn.artifact, /goal-critic\.json$/);
+  // `goal critic` binds the revision and records usage in one call.
+  assert.match(spawn.command, /goal critic --run R1 --file <output> --unavailable --json/);
   const ask = computeStep(run('T2'), { ...drafted, criticDone: true, criticItems: 3 });
   assert.strictEqual(ask.kind, 'ask_human');
   assert.match(ask.text, /goal-critic's 3 item/);
