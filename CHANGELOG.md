@@ -5,6 +5,8 @@ All notable changes to this project are documented here. Versions follow [Semant
 ## Unreleased
 
 ### Added
+- **Property checks with counterexamples (#224).** A failing `property` (or `fuzz`) command now carries its shrunk input: `verify` prints `- counterexample:` and `--json` has `commands[].counterexample`, read from fast-check, Hypothesis, proptest and Go fuzz output. New `- **property_checks**: off|T0|T1|T2` in `verification.md` (default `off`): at or above that tier `goal draft` refuses a Goal with no AC bound to `"verify": { "key": "property" }` or `fuzz` (`GOAL_PROPERTY_MISSING`), unless the Goal sets `propertyWaiver`. Left off, a T2 draft answers `propertyHint` with the ACs that read like pure functions. Examples per language in `ael docs verification-loop`.
+
 - **Token receipt (#220).** `receipt.json` gains a `usage` block (input, output, cache reads, total and per role) read from the usage ledger, and `receipt.md` and `deliver` print one line such as `Tokens: 182k (maker 120k · reviewer 50k · judge 12k)`. A Run with nothing recorded says `Tokens: not recorded`, never zero. The digest covers the block as it stood at delivery; older receipts still verify.
 
 - **Human corrections inside a Run are recorded (#218).** A freeze question answered with changes, an unfrozen Goal, `run --reopen`, a cancel, a human finding dismissal and a delivery follow-up each write one redacted line to `.ai-engineering-loop/corrections.jsonl`. `ael corrections` lists them; the same correction in 2+ Runs becomes a `correction` proposal, and `ael corrections to-eval <id>` writes a draft eval case under `evals/cases/drafts/` for a human to finish.
