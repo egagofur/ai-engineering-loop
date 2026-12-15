@@ -1,6 +1,6 @@
 # Step: one next action
 
-`npx ai-engineering-loop step [--run <id>] [--json]` reads the Run's state and artifacts and returns exactly one next action. The skill loop is: `run --json`, then repeat `step --json`, do it, call `step` again. `run --json` and `gate --json` (pass or fail) carry the same step as `next`.
+`npx ai-engineering-loop step [--run <id>] [--json]` reads the Run's state and artifacts and returns exactly one next action. Every stage command's `--json` output carries the same step as `next`: `run`, `gate` (pass or fail), `goal probe|draft|freeze`, `impact confirm|skip`, `verify` (and `--final`), `review ingest` and `deliver`. The skill loop is: `run --json`, do its `next`, repeat. Call `step --json` only when the last output had no `next` (a new session, or after writing an artifact or spawning a subagent). Each skipped `step` call is one model turn less.
 
 | kind | Meaning | Fields |
 |---|---|---|

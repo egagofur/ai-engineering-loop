@@ -303,7 +303,7 @@ test('README keeps the 8-stage map; the skill drives stages through step', () =>
   ]) {
     const text = readRepo(rel);
     // R-03 (4.0): the skill drives the stages through `step`; the 8-stage map stays in README.
-    assert.match(text, /then loop: `step --json`, do exactly that step, repeat/, rel);
+    assert.match(text, /then loop: do exactly the output's `next` step, repeat; `step --json` only when an output has no `next`/, rel);
     assert.match(text, /`ask_human`: ask its `question` with its `buttons`/, rel);
     assert.match(text, /Do not skip Goal Contract, verification, Devil's Advocate, or Judge/, rel);
   }

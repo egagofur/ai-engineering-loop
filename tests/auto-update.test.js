@@ -344,3 +344,38 @@ test('update notice: package manager detection, highlights, global and major wor
   assert.strictEqual(notice.noticeDue(shown, '/p', new Date('2026-10-11T00:00:01Z')), true);
   assert.strictEqual(notice.noticeDue(shown, '/q', now), true);
 });
+
+test('refresh merges an edited verification.md in place: the user commands and settings win, no .ael-new', () => {
+  const { home, env } = sandbox();
+  const dir = project(home);
+  const quiet = { ...env, AEL_NO_AUTO_UPDATE: '1' };
+  assert.strictEqual(cli(dir, quiet, 'init').status, 0);
+  const ctx = path.join(dir, '.ai-engineering-loop');
+  const file = path.join(ctx, 'verification.md');
+  // The user replaced the discovered commands, changed a setting, added a section.
+  const edited = fs.readFileSync(file, 'utf8')
+    .replace(/## Discovered Verification Commands\n[\s\S]*?\n## /, '## Discovered Verification Commands\n- **build**: `./gradlew :app:assembleDebug`\n- **test_unit**: `./gradlew :app:testDebugUnitTest`\n\n## ')
+    .replace(/- \*\*fail_once\*\*: \S+/, '- **fail_once**: T1')
+    .concat('\n## Team notes\n- Run the emulator before e2e.\n');
+  fs.writeFileSync(file, edited);
+  // Discovery now guesses different commands.
+  const pkg = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'));
+  pkg.scripts = { test: 'vitest', lint: 'eslint .' };
+  fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify(pkg));
+  const r = cli(dir, quiet, 'refresh', '--non-destructive', '--json');
+  assert.strictEqual(r.status, 0, r.stdout + r.stderr);
+  const report = JSON.parse(r.stdout);
+  assert.ok(!fs.existsSync(`${file}.ael-new`), 'no verification.md.ael-new');
+  assert.ok(!report.aelNew.includes('verification.md.ael-new'), JSON.stringify(report));
+  const merged = fs.readFileSync(file, 'utf8');
+  assert.match(merged, /\*\*test_unit\*\*: `\.\/gradlew :app:testDebugUnitTest`/);
+  assert.doesNotMatch(merged, /vitest|eslint/);
+  assert.match(merged, /\*\*fail_once\*\*: T1/);
+  assert.match(merged, /## Team notes\n- Run the emulator before e2e\./);
+  assert.match(merged, /## Verification Protocol/);
+  // A second refresh is a no-op.
+  const again = JSON.parse(cli(dir, quiet, 'refresh', '--non-destructive', '--json').stdout);
+  assert.ok(again.unchanged.includes('verification.md') || !again.updated.includes('verification.md'), JSON.stringify(again));
+  assert.strictEqual(fs.readFileSync(file, 'utf8'), merged);
+  assert.ok(!fs.existsSync(`${file}.ael-new`));
+});

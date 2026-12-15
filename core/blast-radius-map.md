@@ -18,6 +18,8 @@ The scan is deterministic (`generator: heuristic-v1`): no model call and no call
 
 ## Lifecycle
 
+`step` asks once: the freeze question shows the Goal with the `impactPreview` from `goal draft`, and its Freeze runs `goal freeze ... --confirm-impact`, which freezes the Goal and confirms the map in one human stop. If that confirm fails, the map stays DRAFT and `step` asks the separate impact question below.
+
 ```bash
 npx ai-engineering-loop goal freeze --latest --run <id> --by human   # writes impact-map.json (DRAFT)
 npx ai-engineering-loop impact show --run <id>
