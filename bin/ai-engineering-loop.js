@@ -5320,7 +5320,7 @@ function handleDeliver() {
       state: next.state,
       approvedNodes: approved,
       humanApproved: delivery.humanApproved === true,
-      receipt: receipt && { path: receipt.path, markdown: receipt.markdownPath, digest: receipt.receipt.digest, missingEvidence: receipt.missing }
+      receipt: receipt && { path: receipt.path, markdown: receipt.markdownPath, digest: receipt.receipt.digest, missingEvidence: receipt.missing, tokens: require('../lib/receipt.js').usageLine(receipt.receipt.usage) }
     };
     const ledgerWarnings = (next.history || []).at(-1)?.ledgerWarnings || [];
     if (ledgerWarnings.length) result.ledgerWarnings = ledgerWarnings;
@@ -5355,6 +5355,7 @@ function handleDeliver() {
       console.log(`- State: ${next.state}`);
       if (approved.length) console.log(`- Approved: ${approved.join(', ')} by ${by}`);
       if (receipt) console.log(`- Receipt: ${receipt.path} (digest ${receipt.receipt.digest.slice(0, 12)}); paste ${receipt.markdownPath} into the PR/MR body`);
+      if (receipt) console.log(`- ${require('../lib/receipt.js').usageLine(receipt.receipt.usage)}`);
       if (receipt?.missing.length) console.log(`! Missing AC evidence (❌ in the receipt): ${receipt.missing.join(', ')}`);
       for (const warning of ledgerWarnings) console.log(`! Ledger: ${warning}`);
       const copied = result.cleanup?.sync?.skipped === 'main-newer'
