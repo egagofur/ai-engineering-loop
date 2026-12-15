@@ -5,6 +5,9 @@ All notable changes to this project are documented here. Versions follow [Semant
 ## Unreleased
 
 ### Added
+
+- `ael bench certify --host <id> --model <m>` measures how far a host gets through the loop on three certification scenarios: started, Goal frozen before edits, verify, review, Judge, delivery with a verified receipt. The record (`schemas/host-certification.schema.json`) goes to `lib/hosts/certification/<host>.json` with `--write`; fixture runs and hosts that could not start are never recorded. The README host table gains a **Measured** column (Certified, Partial at a named stage, or Untested) and `ael doctor` prints the measured level of each detected host as information (#223).
+
 - **Public with/without-ael benchmark protocol (#221).** `docs/benchmark.md` fixes the scenarios (the four with hidden checks), host and model pinning, at least 3 repeats per arm, the pass definition (hidden checks only, never the agent's claim), the token source and one-command reproduction. `npm run bench:public -- run --host <id> --model <id>` runs both arms and writes `bench/results/<date>-<host>-<model>.json` (`schemas/bench-public-result.schema.json`) with the table beside it; `table --readme` writes the README table between markers from the newest published file; `check` validates every file and that the README table matches, and runs in CI. The whole pipeline runs on the fake host in tests with zero tokens; no published run is included.
 
 - **`ael try` (#222).** A scripted Run in a throwaway temp repo, about three seconds, no model and no tokens. A canned agent skips the test for its acceptance criterion and claims it passed; the real integrity scan and Judge gate refuse it; the fixed second iteration delivers with a receipt that `verify-receipt` checks. `--keep` leaves the repo, `--json` prints the stages. The README quick start mentions it first.

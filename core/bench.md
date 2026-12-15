@@ -103,6 +103,20 @@ The public version of this comparison, with fixed scenarios, pinning, the pass d
 
 A live run against your own host is manual evidence for a change review. CI uses the fake host only.
 
+## Host certification (#223)
+
+The registry's certification (`full`, `experimental`, `instruction-only`) says what a host is built to do. `bench certify` measures what it does: it runs `t1-empty-state`, `t1-list-pagination` and `t2-auth-session` through the host (ASSISTED, the scripted approver freezes and approves) and counts, per run, how far the loop got.
+
+```bash
+npx ai-engineering-loop bench certify --host <host> --model <model> --repeat 3
+npx ai-engineering-loop bench certify --host <host> --model <model> --repeat 3 --write   # from a checkout of this repo
+npm run build:hosts-table
+```
+
+Stages, in order: `started` (a Run exists), `goal` (the Goal froze before any code edit), `verify`, `review`, `judge`, `deliver` (delivered with a verified receipt). A run that misses a stage misses every later one. **Certified** means every run reached `deliver`; otherwise the level is **Partial** and names the first stage not every run reached. A host binary that cannot start gives no record.
+
+`--write` stores the record in `lib/hosts/certification/<host>.json` (`schemas/host-certification.schema.json`), which ships with the package. The README host table's **Measured** column and `ael doctor` (one information line for the hosts it detects) read it; a host with no record is **Untested**. `--fixture` marks a fake-host run, which is never written. A certification is manual evidence from a live host, like any live bench.
+
 ## Ablation and the simplification log (C-08)
 
 Every harness component encodes an assumption about what the model cannot do alone; as models improve, some assumptions go stale. Measure instead of guessing:
