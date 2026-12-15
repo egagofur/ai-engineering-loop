@@ -238,6 +238,11 @@
         "type": "string",
         "minLength": 1
       }
+    },
+    "propertyWaiver": {
+      "description": "Optional (#224). Why no AC binds a property check when verification.md sets property_checks for this tier.",
+      "type": "string",
+      "minLength": 1
     }
   },
   "additionalProperties": true

@@ -724,6 +724,10 @@ ${discovery.scripts.testRelated ? `- **test_related**: \`${discovery.scripts.tes
 ## Fail-once proof
 - **fail_once**: T2
 - At this tier and above, Judge PASS needs \`ael verify mutate\`: each AC command must fail with the change reverted, and planted bugs on the changed lines must be caught (\`ael docs proof-ledger\`). Set \`off\` to disable, \`T1\` to widen.
+
+## Property checks
+- **property_checks**: off
+- Name the project's property-test command with the catalog key property in the command list above. At this tier and above, \`goal draft\` needs an AC bound to \`"verify": { "key": "property" }\` (or \`propertyWaiver\`); a failing run shows its counterexample (\`ael docs property\`). Set \`T2\` to require it.
 `;
   writeContextFile(path.join(targetDir, 'verification.md'), verifyMd, { overwrite: overwriteCore });
 
@@ -3951,6 +3955,16 @@ function handleGoal() {
           details: unbound
         });
       }
+      // #224: property checks. Required only when verification.md sets
+      // property_checks for this tier; otherwise a hint at T2.
+      const propertyLib = require('../lib/property-checks.js');
+      const draftTier = loadRun(CWD, runId).tier?.current;
+      const propertyProblem = propertyLib.propertyRequirementProblem(CWD, draftGoal, draftTier);
+      if (propertyProblem) {
+        throw Object.assign(new Error(propertyProblem.message), { code: propertyProblem.code, why: propertyProblem.why, fix: propertyProblem.fix, details: propertyProblem.suggestions.map((id) => `${id} reads like a pure function or parser`) });
+      }
+      const propertyHints = draftTier === 'T2' ? propertyLib.propertySuggestions(draftGoal) : [];
+      if (propertyHints.length) extra.propertyHint = { acs: propertyHints, text: `${propertyHints.join(', ')} read${propertyHints.length === 1 ? 's' : ''} like a pure function or parser; a property check ("verify": { "key": "property" }) tries inputs nobody listed. Advisory.` };
       const draftFile = argValue('--file');
       if (draftFile && !path.resolve(CWD, draftFile).startsWith(path.join(CWD, '.ai-engineering-loop') + path.sep)) {
         extra.warning = `Goal draft file ${draftFile} is outside .ai-engineering-loop/, so it will show up in the Maker diff. Keep drafts in .ai-engineering-loop/drafts/.`;
@@ -4652,7 +4666,11 @@ async function handleVerify() {
       ...(c.reused ? { reused: true } : {}),
       ...(!recorded.passed && (c.exitCode !== 0 || c.timeoutStatus !== 'COMPLETED') ? {
         stdoutTail: commandOutputTail(c.stdout),
-        stderrTail: commandOutputTail(c.stderr)
+        stderrTail: commandOutputTail(c.stderr),
+        ...(() => {
+          const found = require('../lib/property-checks.js').counterexample(c.stdout, c.stderr);
+          return found ? { counterexample: found } : {};
+        })()
       } : {})
     }));
     if (!recorded.passed) {
@@ -4666,6 +4684,7 @@ async function handleVerify() {
         console.log(`- Evidence: .ai-engineering-loop/runs/${runId}/verification.json`);
         for (const c of commands) {
           console.log(`- ${c.command}: exit ${c.exitCode} (${c.timeoutStatus})`);
+          if (c.counterexample) console.log(`- counterexample:\n${c.counterexample}`);
           if (c.stderrTail) console.log(`- stderr:\n${c.stderrTail}`);
           if (c.stdoutTail) console.log(`- stdout:\n${c.stdoutTail}`);
         }

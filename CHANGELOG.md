@@ -4,6 +4,9 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 ## Unreleased
 
+### Added
+- **Property checks with counterexamples (#224).** A failing `property` (or `fuzz`) command now carries its shrunk input: `verify` prints `- counterexample:` and `--json` has `commands[].counterexample`, read from fast-check, Hypothesis, proptest and Go fuzz output. New `- **property_checks**: off|T0|T1|T2` in `verification.md` (default `off`): at or above that tier `goal draft` refuses a Goal with no AC bound to `"verify": { "key": "property" }` or `fuzz` (`GOAL_PROPERTY_MISSING`), unless the Goal sets `propertyWaiver`. Left off, a T2 draft answers `propertyHint` with the ACs that read like pure functions. Examples per language in `ael docs verification-loop`.
+
 ## 4.3.1 - 2026-12-14
 
 ### Fixed

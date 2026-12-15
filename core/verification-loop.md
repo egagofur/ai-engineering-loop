@@ -209,6 +209,22 @@ At `gate delivery` the CLI copies two kinds of deferred work into `.ai-engineeri
 
 At `gate delivery` each AC proven by a command becomes a row in `.ai-engineering-loop/proofs.json` (tracked in git) with the git blob hash of every file it covers. A later diff that touches covered code must re-run that command: default `verify` adds it, and `gate verification` (backstop: `gate judge`) refuses with `PROOF_STALE` until it passed. Delivery re-hashes the row. `ael verify mutate --run <id>` shows each AC command fails with the change reverted and catches planted bugs on the changed lines; `- **fail_once**: T2` (written by `init`) makes that a Judge PASS condition at T2. See `ael docs proof-ledger`.
 
+## 8c. Property Checks (#224)
+
+Example tests prove the cases someone thought of; a property test states a rule for every input and lets a generator search for the case that breaks it. AEL runs none itself: put the project's own property command under the catalog key `property` and bind an AC to it with `"verify": { "key": "property" }`. When that command fails, `verify` prints the shrunk input under `- counterexample:` (and `counterexample` in `--json`), lifted from the output of fast-check, Hypothesis, proptest, Go fuzzing and similar runners, so the maker gets the input, not only "failed".
+
+```md
+- **property**: `npx vitest run tests/slug.property.test.ts`
+- **property_checks**: off
+```
+
+- JavaScript (fast-check): `fc.assert(fc.property(fc.string(), (s) => /^[a-z0-9-]*$/.test(slugify(s))))`
+- Python (Hypothesis): `@given(st.text())` over `def test_round_trip(s): assert decode(encode(s)) == s`
+- Rust (proptest): `proptest! { #[test] fn round_trip(s in ".*") { prop_assert_eq!(decode(&encode(&s)), s); } }`
+- Go (native fuzzing): `func FuzzParse(f *testing.F) { f.Fuzz(func(t *testing.T, in string) { ... }) }`, run with `go test -fuzz=FuzzParse -fuzztime=30s`
+
+`property_checks` (default `off`) can be `T0`, `T1` or `T2`. When a Run's tier is at or above it, `goal draft` refuses a Goal with no AC bound to `property` or `fuzz` (`GOAL_PROPERTY_MISSING`); a Goal with nothing to state for all inputs sets `"propertyWaiver": "<why>"` instead. Left `off`, a T2 `goal draft` only answers `propertyHint`, naming ACs whose wording reads like a parser, serializer, sort or other pure function.
+
 ## 9. Reviewer Inputs Are Logged (C-16)
 
 "Model-visible means logged": `review-pack` writes `runs/<id>/review-inputs.json` with the sha256 of the review pack, the gated diff, and the Devil's Advocate prompt body. `review ingest` copies them into `findings.json` (`reviewer.inputs`, `reviewer.promptSha256`). `gate review` fails the ledger binding when any recorded input changed after the reviewer saw it, so a missed defect can always be traced to exactly what the reviewer was shown.
