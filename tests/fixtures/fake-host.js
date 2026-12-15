@@ -106,7 +106,10 @@ function goalBody(scenario, runId, extraAc = []) {
       failIf: goal.acceptanceCriteria[0]?.failureCases?.[0] || 'The stated outcome is still missing.',
       unknowns: 'None.'
     },
-    acceptanceCriteria: [...goal.acceptanceCriteria, ...extraAc]
+    // A compliant agent binds each AC to the check it runs (ac_binding).
+    acceptanceCriteria: [...goal.acceptanceCriteria, ...extraAc].map((criterion) => (
+      criterion.verify || criterion.rubric ? criterion : { ...criterion, verify: { command: scenario.verifyCommand || 'node --version' } }
+    ))
   };
 }
 

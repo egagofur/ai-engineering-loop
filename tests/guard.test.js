@@ -46,7 +46,7 @@ function frozenRun({ repo, cli }, { mode = 'assisted', scope } = {}) {
     runId: run.runId,
     objective: 'Paginate the list',
     restatement: { problem: 'The list shows only the first page.', doneWhen: 'A caller can request page 2.', failIf: 'Page 2 is empty while rows remain.', unknowns: 'None.' },
-    acceptanceCriteria: [{ id: 'AC-1', statement: 'returns page 2', evidenceRequired: 'tests', failureCases: ['page beyond end'] }],
+    acceptanceCriteria: [{ id: 'AC-1', statement: 'returns page 2', evidenceRequired: 'tests', failureCases: ['page beyond end'], verify: { layer: 'L2' } }],
     ...(scope ? { scope } : {})
   }));
   ok(cli(['goal', 'draft', '--json', '--run', run.runId, '--file', '.ai-engineering-loop/goal-draft.json', '--revision', '0']), 'draft');
@@ -182,6 +182,6 @@ test('host registry and table mark enforced vs advisory guardrails', () => {
   assert.deepStrictEqual(HOSTS.filter((host) => guardrailSupport(host) === 'enforced').map((host) => host.id), ['claude']);
   const table = renderHostTable();
   assert.match(table, /\| Guardrails \|/);
-  assert.match(table, /\| Claude Code \| `claude` \| [^|]+ \| enforced \|/);
-  assert.match(table, /\| Codex CLI \| `codex` \| [^|]+ \| advisory \|/);
+  assert.match(table, /\| Claude Code \| `claude` \| [^|]+ \| [^|]+ \| enforced \|/);
+  assert.match(table, /\| Codex CLI \| `codex` \| [^|]+ \| [^|]+ \| advisory \|/);
 });

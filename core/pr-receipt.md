@@ -24,7 +24,10 @@ npx ai-engineering-loop verify-receipt --run <id> --head <pr-head-sha>      # or
 | `impact`, `guard` | blast-radius drift (#71) and guardrail warn/block counts (#59) when present |
 | `base`, `head`, `host` | Run start revision, `HEAD` (or `--head`), host id and model |
 | `artifacts[]` | sha256 of the Goal, diff, verification, findings, verdict, impact map/drift, guard events and claimed-vs-reality |
+| `usage` | tokens the Run cost at delivery, from the usage ledger (`budget record`, `--from-transcript`): input, output, cache reads, total and per role. `source: unavailable` with a reason when nothing was recorded; never a zero |
 | `digest` | sha256 of the canonical receipt body |
+
+The Markdown receipt and `deliver` print the cost as one line, for example `Tokens: 182k (maker 120k · reviewer 50k · judge 12k)`, or `Tokens: not recorded (no usage recorded)`. The digest covers `usage` as it stood at delivery: usage recorded later does not change the receipt, and receipts written before this block existed still verify.
 
 An AC is `PASS` only when it has a filled claimed-vs-reality row and every recorded verification command passed. Missing evidence is an explicit ❌; it is never dropped. `deliver` still finishes (the human approved it) but prints the missing AC ids.
 
