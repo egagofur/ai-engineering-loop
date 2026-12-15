@@ -96,7 +96,7 @@ test('C-50 scaffold goal, edit, goal draft and goal freeze work with no hand-wri
   assert.strictEqual(template.runId, run.runId);
   const refused = cli('goal', 'draft', '--run', run.runId, '--file', scaffold.path, '--revision', '0', '--json');
   assert.strictEqual(lastJson(refused).code, 'TEMPLATE_ONLY');
-  const filled = { ...template, acceptanceCriteria: [{ id: 'AC-1', statement: 'Export downloads a CSV of the filtered rows', evidenceRequired: 'unit test output', failureCases: ['CSV ignores the filter'] }], outOfScope: ['PDF export'] };
+  const filled = { ...template, acceptanceCriteria: [{ id: 'AC-1', statement: 'Export downloads a CSV of the filtered rows', evidenceRequired: 'unit test output', failureCases: ['CSV ignores the filter'], verify: { layer: 'L2' } }], outOfScope: ['PDF export'] };
   delete filled._templateOnly;
   delete filled._howTo;
   fs.writeFileSync(file, JSON.stringify(filled));

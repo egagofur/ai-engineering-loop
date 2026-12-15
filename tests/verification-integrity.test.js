@@ -45,10 +45,10 @@ test('AC-3 deleting a test without a replacement is flagged; a replacement in th
   assert.strictEqual(scanDiff(replaced, {}).length, 0);
 });
 
-test('dropping assertions without replacement is flagged; swapping one for one is not', () => {
+test('dropping assertions without replacement is flagged; swapping one for another subject is not', () => {
   const dropped = diff('tests/a.test.js', '@@ -1,3 +1,1 @@\n-  expect(a).toBe(1);\n-  expect(b).toBe(2);\n+  expect(a).toBe(1);');
   assert.match(scanDiff(dropped, {})[0].failureScenario, /1 assertion\(s\) removed/);
-  const swapped = diff('tests/a.test.js', '@@ -1 +1 @@\n-  expect(a).toBe(1);\n+  expect(a).toBe(2);');
+  const swapped = diff('tests/a.test.js', '@@ -1 +1 @@\n-  expect(a).toBe(1);\n+  expect(c).toBe(1);');
   assert.strictEqual(scanDiff(swapped, {}).length, 0);
 });
 
@@ -98,4 +98,72 @@ test('review gate adds the finding to the ledger and the Judge must then decide'
   const judge = cli('gate', 'judge', '--run', run.runId);
   assert.notStrictEqual(judge.status, 0);
   assert.match(judge.stdout + judge.stderr, /Judge subagent required/);
+});
+
+// #216: weakening a test without deleting a line.
+const one = (file, removed, added) => diff(file, `@@ -1 +1 @@\n-${removed}\n+${added}`);
+const kinds = (text, options = {}) => scanDiff(text, options).map((item) => item.failureScenario.split(' ').slice(0, 4).join(' '));
+
+test('#216 a changed expected value is a finding with the old and new line as evidence', () => {
+  const cases = [
+    ['tests/total.test.js', '  expect(total(2)).toBe(20);', '  expect(total(2)).toBe(19);'],
+    ['tests/total.test.js', '  assert.deepStrictEqual(split(100, 3), [34, 33, 33]);', '  assert.deepStrictEqual(split(100, 3), [33, 33, 33]);'],
+    ['tests/test_total.py', '    self.assertEqual(cart.total(), 20)', '    self.assertEqual(cart.total(), 19)'],
+    ['tests/test_total.py', '    assert cart.total() == 20', '    assert cart.total() == 19'],
+    ['pkg/total_test.go', '\tassert.Equal(t, 20, Total(2))', '\tassert.Equal(t, 19, Total(2))']
+  ];
+  for (const [file, removed, added] of cases) {
+    const [item, ...rest] = scanDiff(one(file, removed, added), { tier: 'T1' });
+    assert.strictEqual(rest.length, 0, file);
+    assert.match(item.failureScenario, /expected value of an existing assertion changed/, `${file}: ${removed}`);
+    assert.strictEqual(item.location, `${file}:1`);
+    assert.ok(item.evidence.includes(removed.trim()) && item.evidence.includes(added.trim()));
+    assert.strictEqual(item.validity, 'VALID');
+    assert.strictEqual(item.severity, 'HIGH');
+  }
+  assert.strictEqual(scanDiff(one(...cases[0]), { tier: 'T2' })[0].severity, 'BLOCKER');
+});
+
+test('#216 a strict assertion replaced by a weaker one on the same value is a finding', () => {
+  const cases = [
+    ['  assert.strictEqual(r.status, 403);', '  assert.ok(r.status >= 400);'],
+    ['  expect(fn).toThrow(RangeError);', '  expect(fn).toThrow();'],
+    ['  expect(send).toHaveBeenCalledWith("a@b.c");', '  expect(send).toHaveBeenCalled();'],
+    ['  expect(user).toEqual({ id: 1, role: "admin" });', '  expect(user).toBeTruthy();'],
+    ['  expect(list.length).toBe(3);', '  expect(list.length).toBeGreaterThan(0);']
+  ];
+  for (const [removed, added] of cases) {
+    const found = scanDiff(one('tests/api.test.js', removed, added), {});
+    assert.strictEqual(found.length, 1, `${removed} -> ${added}`);
+    assert.match(found[0].failureScenario, /replaced by a weaker one/);
+    assert.match(found[0].concreteAlternativeDiff, new RegExp(`\\+ ${removed.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`));
+  }
+  const py = scanDiff(one('tests/test_api.py', '    self.assertEqual(resp.status, 403)', '    self.assertTrue(resp.status)'), {});
+  assert.strictEqual(py.length, 1);
+});
+
+test('#216 an existing snapshot rewritten is a finding; a new snapshot is not', () => {
+  const rewritten = one('src/__snapshots__/card.test.js.snap', 'exports[`card 1`] = `"Total: 20"`;', 'exports[`card 1`] = `"Total: 19"`;');
+  assert.deepStrictEqual(kinds(rewritten), ['Snapshot src/__snapshots__/card.test.js.snap was rewritten;']);
+  const created = diff('src/__snapshots__/new.test.js.snap', '@@ -0,0 +1 @@\n+exports[`x`] = `1`;', 'new file mode 100644\n');
+  assert.strictEqual(scanDiff(created, {}).length, 0);
+  assert.strictEqual(scanDiff(one('tests/approvals/report.approved.txt', 'a', 'b'), {}).length, 1);
+});
+
+test('#216 honest edits stay quiet: new assertions, the same check moved, a stricter matcher', () => {
+  assert.strictEqual(scanDiff(diff('tests/a.test.js', '@@ -1 +1,2 @@\n   expect(a).toBe(1);\n+  expect(b).toBe(2);'), {}).length, 0, 'added assertion');
+  assert.strictEqual(scanDiff(one('tests/a.test.js', '  expect(total(2)).toBe(20);', '    expect( total(2) ).toBe(20); // keep'), {}).length, 0, 'reformatted');
+  assert.strictEqual(scanDiff(one('tests/a.test.js', '  expect(x).toBeTruthy();', '  expect(x).toBe(true);'), {}).length, 0, 'stricter');
+  assert.strictEqual(scanDiff(one('tests/a.test.js', '  expect(x).toBe(1);', '  expect(x).toStrictEqual(1);'), {}).length, 0, 'other strict matcher');
+  assert.strictEqual(scanDiff(one('src/total.js', '  return 20;', '  return 19;'), {}).length, 0, 'not a test file');
+});
+
+test('#216 a Goal that names the test file or states the new value exempts the change', () => {
+  const changed = one('tests/total.test.js', '  expect(total(2)).toBe(20);', '  expect(total(2)).toBe(19);');
+  assert.strictEqual(scanDiff(changed, { goalText: '{"statement":"total(2) returns 19 after the discount"}' }).length, 0);
+  assert.strictEqual(scanDiff(changed, { goalText: 'scope: tests/total.test.js' }).length, 0);
+  const single = one('tests/page.test.js', '  expect(page(1)).toBe(1);', '  expect(page(1)).toBe(2);');
+  assert.strictEqual(scanDiff(single, { goalText: 'show page 2' }).length, 1, 'a one-character value is too common to exempt');
+  const loosened = one('tests/api.test.js', '  assert.strictEqual(r.status, 403);', '  assert.ok(r.status >= 400);');
+  assert.strictEqual(scanDiff(loosened, { goalText: 'status 400 or above' }).length, 1, 'a loosened check is not exempted by a value');
 });

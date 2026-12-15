@@ -66,7 +66,7 @@ function freezeGoal({ repo, cli }, runId) {
     runId,
     objective: 'Paginate the list',
     restatement: { problem: 'The list shows only the first page.', doneWhen: 'A caller can request page 2.', failIf: 'Page 2 is empty while rows remain.', unknowns: 'None.' },
-    acceptanceCriteria: [{ id: 'AC-1', statement: 'returns page 2', evidenceRequired: 'node --version exit 0', failureCases: ['page beyond end returns empty'] }]
+    acceptanceCriteria: [{ id: 'AC-1', statement: 'returns page 2', evidenceRequired: 'node --version exit 0', failureCases: ['page beyond end returns empty'], verify: { command: 'node --version' } }]
   }));
   ok(cli('goal', 'draft', '--json', '--run', runId, '--file', '.ai-engineering-loop/goal-draft.json', '--revision', '0'), 'goal draft');
   ok(cli('goal', 'freeze', '--json', '--latest', '--run', runId, '--by', 'human'), 'goal freeze');
