@@ -4,9 +4,9 @@
 
 # AI Engineering Loop
 
-### Give your coding agent a goal and stop babysitting every command.
+### Your agent says done. ael makes it prove it.
 
-It plans, builds, tests its own claims, lets a Devil’s Advocate attack the result, and waits for your approval before anything ships. Your project and its evidence stay on your machine.
+Every task goes through the same gates: a Goal you freeze before code, real commands whose output is recorded, a Devil’s Advocate review and a Judge. Nothing ships until you approve, and the receipt shows what was proven. Your project and its evidence stay on your machine.
 
 [![npm](https://img.shields.io/npm/v/ai-engineering-loop?style=flat-square&color=28AD00)](https://www.npmjs.com/package/ai-engineering-loop)
 [![GitHub release](https://img.shields.io/github/v/release/egagofur/ai-engineering-loop?style=flat-square&color=28AD00)](https://github.com/egagofur/ai-engineering-loop/releases)
@@ -17,25 +17,27 @@ It plans, builds, tests its own claims, lets a Devil’s Advocate attack the res
 
 </div>
 
-## Fast agents lose the details
+## See it in 3 seconds
 
-Coding agents write a feature in minutes, then hand you the result with no trail behind it:
+```bash
+npx ai-engineering-loop try
+```
 
-- **“Done” without proof.** The agent reports success. Nothing shows which command ran or what it returned.
-- **Plans that vanish.** Scope and edge cases lived in a chat you already closed.
-- **Shipping on trust.** Code reaches a pull request because the agent said it was ready.
+No agent, no tokens, nothing written to your project. A scripted Run in a temp repo: the agent skips a test and claims done, a gate refuses it, the real fix goes in, and the Run delivers with a receipt you can verify.
 
-AI Engineering Loop puts every task on one gated path and keeps the receipts. You stay in charge of the product decisions; your agent handles the repetitive engineering ceremony.
+## With and without ael
+
+| | Agent alone | Agent with ael |
+|---|---|---|
+| A false “done” (skipped test, unproven claim) | reaches your PR | refused at a gate, with the reason |
+| Tokens per task | pending benchmark | pending benchmark |
+| Time per task | pending benchmark | pending benchmark |
+
+The first row is what `ael try` shows. The other rows fill in from the public benchmark results ([#221](https://github.com/egagofur/ai-engineering-loop/issues/221)) once they exist; until then this README states no number.
 
 ## Get started in a minute
 
-See it first, with no agent, no tokens and nothing written to your project:
-
-```bash
-npx ai-engineering-loop try   # ~3 s: a scripted Run in a temp repo; a gate refuses a skipped test, then it delivers with a receipt
-```
-
-Then, in any project:
+In any project:
 
 ```bash
 npm i -g ai-engineering-loop && ael setup   # Node 18+ and git; installs the ael skill into your coding agents
@@ -63,6 +65,16 @@ npx ai-engineering-loop studio
 AEL Studio opens locally in your browser and shows every registered project's Run. Your project and run evidence stay on your machine.
 
 On first setup, `.ai-engineering-loop/` is added to your project’s `.gitignore` so plans and Run evidence stay private by default. Want to share that context with your team? Simply remove that line from `.gitignore`.
+
+## Fast agents lose the details
+
+Coding agents write a feature in minutes, then hand you the result with no trail behind it:
+
+- **“Done” without proof.** The agent reports success. Nothing shows which command ran or what it returned.
+- **Plans that vanish.** Scope and edge cases lived in a chat you already closed.
+- **Shipping on trust.** Code reaches a pull request because the agent said it was ready.
+
+AI Engineering Loop puts every task on one gated path and keeps the receipts. You stay in charge of the product decisions; your agent handles the repetitive engineering ceremony.
 
 <a id="one-workspace-from-idea-to-delivery"></a>
 
