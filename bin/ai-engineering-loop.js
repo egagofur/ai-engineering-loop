@@ -1603,6 +1603,8 @@ function handleRunReopen() {
       ? require('../lib/workflow-runtime.js').reopenWorkflowRun(CWD, { runId: target.runId, ...options })
       : require('../lib/gates.js').reopenRun(CWD, target.runId, options);
     const { run } = result;
+    // C3 (#218): the reason for rework is a correction.
+    require('../lib/corrections.js').recordCorrection(CWD, { runId: run.runId, kind: 'reopen', by: options.actor, text: run.history.at(-1).reason, ref: `iteration ${run.iteration}` });
     appendRunLifecycle(CWD, run.runId, { type: 'PHASE_COMPLETED', phase: 'reopen', actor: options.actor, status: 'PASSED', message: `Run reopened for iteration ${run.iteration}: ${run.history.at(-1).reason}` });
     const next = `ai-engineering-loop gate maker --from-git --run ${run.runId}`;
     if (json) console.log(JSON.stringify({ ok: true, runId: run.runId, state: run.state, iteration: run.iteration, from: target.state, archived: result.archiveDir, moved: result.moved, next }));
@@ -5980,6 +5982,9 @@ Commands:
                repro --file <path> [--json]  pasted bug report -> one red-repro Goal, then the normal loop (read-only)
   calibrate    Compare recorded outcomes with each Run's Finding Ledger: DA misses, wrong dismissals, per reviewer prompt
   debt         Accepted trade-offs and L3 waivers recorded at delivery: list [--file <path>] | close <id> --by <name> [--note <text>]
+  corrections  Human corrections inside Runs (.ai-engineering-loop/corrections.jsonl): goal revise, reopen, cancel, dismissal, follow-up
+               [list] [--json]          the log and the corrections repeated in 2+ Runs
+               to-eval <C-id|K-id>      write a draft eval case under evals/cases/drafts/ for a human to finish
   proofs       Proven ACs that outlive their Run (.ai-engineering-loop/proofs.json, tracked; written by gate delivery)
                status [--check] [--json]   fresh | stale | missing per row, and rows never seen failing; --check exits 1 on stale
                cover <path> [--json]       the proofs that cover a file, or NO RULE

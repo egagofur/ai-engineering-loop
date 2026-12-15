@@ -5,6 +5,9 @@ All notable changes to this project are documented here. Versions follow [Semant
 ## Unreleased
 
 ### Added
+- **Human corrections inside a Run are recorded (#218).** A freeze question answered with changes, an unfrozen Goal, `run --reopen`, a cancel, a human finding dismissal and a delivery follow-up each write one redacted line to `.ai-engineering-loop/corrections.jsonl`. `ael corrections` lists them; the same correction in 2+ Runs becomes a `correction` proposal, and `ael corrections to-eval <id>` writes a draft eval case under `evals/cases/drafts/` for a human to finish.
+- **Delivery runs `learn`.** ASSISTED delivery mines the Run's findings into `learnings.json`, so `learningIds` fill without a manual step. A failure is a warning in the history and never blocks delivery.
+
 - **The Goal Contract is checked for wording that reads two ways (#217).** `goal draft` lints AC statements and failure cases for vague words (`properly`, `user-friendly`, `dengan benar`), speed or size words with no number (`fast`, `cepat`), bare comparatives, open lists (`etc.`, `dll`) and `and/or`, and names a rewrite for each. It warns at T0/T1 and refuses at T2 (`GOAL_AMBIGUOUS`) unless the AC carries `ambiguityAccepted: "<reason>"`. `goal show` lists the hits.
 - **The goal-critic names ambiguous sentences and conflicting ACs.** New kinds `ambiguous` (with two concrete readings) and `conflict` (naming both ACs). At T2, `goal freeze` now needs the critic's output for the revision being frozen (`GOAL_CRITIC_MISSING`); T0/T1 are unchanged.
 
