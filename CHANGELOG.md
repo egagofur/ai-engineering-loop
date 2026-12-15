@@ -8,6 +8,8 @@ All notable changes to this project are documented here. Versions follow [Semant
 - **`proofs.json` is shared by default (#214).** `core/proof-ledger.md` said the proof ledger is tracked, but `ael init` ignored the whole `.ai-engineering-loop/` folder, so teammates, CI and fresh clones never got a row and `PROOF_STALE` never fired for them. New projects get `.ai-engineering-loop/*` plus `!.ai-engineering-loop/proofs.json`. `ael doctor` warns when git ignores `proofs.json`, and `ael proofs track` rewrites an older ignore line in place (other lines untouched, symlinked `.gitignore` refused).
 - **Ledger write failures at delivery are no longer silent.** A failed write to `proofs.json`, `features.json` or `debt.json` still delivers the Run, but it is kept in the Run history (`ledgerWarnings`) and printed by `deliver` and `gate delivery`.
 
+- **The Run contract is sealed at Goal freeze (#213).** `verification.md`, `rules.json`, `workflow.md`, `runtime-policy.json` and the proof ledger rows are outside the Run diff, so an agent could weaken a check, delete a rule or drop a proof row mid-Run and still reach PASS. `goal freeze` now records their hashes; `gate verification`, `review`, `judge` and `delivery` refuse with `CONTRACT_CHANGED` and name each change. A human accepts a change with `ael contract reseal --run <id> --by "<name>" --reason "<why>"` (same approval as freeze; agent names refused). `ael contract status` shows the state. Runs frozen before this release have no seal and are not refused. See `ael docs contract-seal`.
+
 ## 4.3.1 - 2026-12-14
 
 ### Fixed

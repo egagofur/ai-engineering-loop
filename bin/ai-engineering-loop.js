@@ -5944,6 +5944,9 @@ Commands:
                cover <path> [--json]       the proofs that cover a file, or NO RULE
                track [--json]              let git track proofs.json when .gitignore hides the whole folder
                retire <row> --reason <text> [--by <name>]   stop guarding code whose behaviour is gone
+  contract     The Run contract sealed at goal freeze (verification.md, rules.json, workflow.md, runtime-policy.json, proof rows)
+               status [--run <id>] [--json]   sealed | changed | unsealed; exits 1 when changed
+               reseal --run <id> --by <human> --reason <text>   a person accepts the changed contract (same check as goal freeze)
   next         Next unblocked feature from .ai-engineering-loop/features.json, VCR (verified/activated), evidence audit [--json]
   worktree     Clean up AEL worktrees: prune [--audit] [--include-scratch] [--yes] [--json] (never removes changed tracked files, open PRs or foreign worktrees)
   pr           Pull request after delivery. status [--run <id> | --branch <name> | --pr <n>] [--json] reads once and records merge.json when merged. babysit --run <id> [--json] polls with backoff, starts a T0 or T1 fix on that same branch when checks fail, and leaves the merge to you

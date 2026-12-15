@@ -93,6 +93,11 @@ Each AC is one row that can **fail**. Happy path alone is not a contract (`polic
    - Agents never type the strict code and never set `AEL_GOAL_FREEZE_OK` (the test suite and bench harness only).
    - A cancelled or unanswered question is not agreement. Stop and wait. Do not freeze.
    - `goal draft` returns `repoRoot`, the git toplevel. Draft only when that path is the project the human named.
+5. **The Run contract is sealed at freeze** (`ael docs contract-seal`):
+   - `goal freeze` records a sha256 of `verification.md`, `rules.json`, `workflow.md` and `runtime-policy.json` (without the kill switch), plus the ids of the rows in `proofs.json`. A missing file is recorded as missing.
+   - `gate verification`, `gate review`, `gate judge` and `gate delivery` compare the current files with the seal. A changed, created or deleted file, or a proof row removed without `proofs retire`, refuses the gate with `CONTRACT_CHANGED` and names each change. These files are outside the Run diff, so this is the only check that sees them.
+   - `ael contract status [--run <id>] [--json]` shows `sealed`, `changed` or `unsealed` (a Run frozen before seals existed; it is not refused).
+   - Only a human accepts a change: `ael contract reseal --run <id> --by "<their name>" --reason "<why>"`. It uses the same approval channel and name check as `goal freeze`, keeps the previous seal in the Run history, and is refused for agent or model names. Agents never reseal to get past the gate.
 
 ---
 
