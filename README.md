@@ -64,7 +64,7 @@ npx ai-engineering-loop studio
 
 AEL Studio opens locally in your browser and shows every registered project's Run. Your project and run evidence stay on your machine.
 
-On first setup, `.ai-engineering-loop/` is added to your project’s `.gitignore` so plans and Run evidence stay private by default. Want to share that context with your team? Simply remove that line from `.gitignore`.
+On first setup, `.ai-engineering-loop/*` is added to your project’s `.gitignore` so plans and Run evidence stay private by default. One file is the exception: `proofs.json`, the ledger of proven acceptance criteria, is tracked so your team and CI get the same proofs. It holds commands, paths and hashes, never output. Want to share the rest of the context? Remove the `.ai-engineering-loop/*` line. Set up with an older version? `ael proofs track` updates the line for you.
 
 ## Fast agents lose the details
 
@@ -365,7 +365,7 @@ See the [`core/`](core/) documentation for the full runtime, evidence, recipe, s
 
 ## Works locally, delivers anywhere
 
-Your living project context and Run evidence are stored under `.ai-engineering-loop/` and kept out of normal commits by default. You can remove its `.gitignore` entry whenever you want to share that context. Delivery adapters support:
+Your living project context and Run evidence are stored under `.ai-engineering-loop/` and kept out of normal commits by default, except `proofs.json`, which is shared so proofs reach teammates and CI. You can remove the `.gitignore` entry whenever you want to share the rest. Delivery adapters support:
 
 - Standard Git
 - GitHub

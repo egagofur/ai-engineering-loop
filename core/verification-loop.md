@@ -96,6 +96,9 @@ At `gate review` the CLI scans the gated diff and adds `source: "verification-in
 - a skip/only/todo marker added in a test file (`it.skip`, `xit`, `fit`, `@Disabled`, `pytest.mark.skip`, `t.Skip`, ...);
 - a test file deleted without a replacement test in the same directory;
 - assertions removed from a test file without replacement;
+- an existing assertion whose expected value changed (`toBe(20)` → `toBe(19)`, `assertEqual(x, 20)` → `assertEqual(x, 19)`, `assert x == 20` → `assert x == 19`), unless the Goal Contract names the test file or states the new value (2+ characters);
+- a strict assertion replaced by a weaker one on the same subject (`strictEqual` → `ok`, `toEqual` → `toBeTruthy`, `toBe(3)` → `toBeGreaterThan(0)`, `toThrow(RangeError)` → `toThrow()`, `toHaveBeenCalledWith(x)` → `toHaveBeenCalled()`), unless the Goal names the test file;
+- an existing snapshot or approval file rewritten (`__snapshots__/`, `*.snap`, `*.ambr`, `*.approved.*`), unless the Goal names it. New snapshots are not flagged.
 - a change to verification config (`.ai-engineering-loop/verification.md`, jest/vitest/playwright/cypress config, `pytest.ini`, coverage config) that the frozen Goal Contract does not name.
 
 These findings cannot be dropped or downgraded by the reviewer. Only a human dismissal (`dismissal: {by, evidence}`) can downgrade them; otherwise the review gate fails.
@@ -208,6 +211,22 @@ At `gate delivery` the CLI copies two kinds of deferred work into `.ai-engineeri
 ## 8b. Proof Ledger and Fail-Once Proof (P-01..P-04)
 
 At `gate delivery` each AC proven by a command becomes a row in `.ai-engineering-loop/proofs.json` (tracked in git) with the git blob hash of every file it covers. A later diff that touches covered code must re-run that command: default `verify` adds it, and `gate verification` (backstop: `gate judge`) refuses with `PROOF_STALE` until it passed. Delivery re-hashes the row. `ael verify mutate --run <id>` shows each AC command fails with the change reverted and catches planted bugs on the changed lines; `- **fail_once**: T2` (written by `init`) makes that a Judge PASS condition at T2. See `ael docs proof-ledger`.
+
+## 8c. Property Checks (#224)
+
+Example tests prove the cases someone thought of; a property test states a rule for every input and lets a generator search for the case that breaks it. AEL runs none itself: put the project's own property command under the catalog key `property` and bind an AC to it with `"verify": { "key": "property" }`. When that command fails, `verify` prints the shrunk input under `- counterexample:` (and `counterexample` in `--json`), lifted from the output of fast-check, Hypothesis, proptest, Go fuzzing and similar runners, so the maker gets the input, not only "failed".
+
+```md
+- **property**: `npx vitest run tests/slug.property.test.ts`
+- **property_checks**: off
+```
+
+- JavaScript (fast-check): `fc.assert(fc.property(fc.string(), (s) => /^[a-z0-9-]*$/.test(slugify(s))))`
+- Python (Hypothesis): `@given(st.text())` over `def test_round_trip(s): assert decode(encode(s)) == s`
+- Rust (proptest): `proptest! { #[test] fn round_trip(s in ".*") { prop_assert_eq!(decode(&encode(&s)), s); } }`
+- Go (native fuzzing): `func FuzzParse(f *testing.F) { f.Fuzz(func(t *testing.T, in string) { ... }) }`, run with `go test -fuzz=FuzzParse -fuzztime=30s`
+
+`property_checks` (default `off`) can be `T0`, `T1` or `T2`. When a Run's tier is at or above it, `goal draft` refuses a Goal with no AC bound to `property` or `fuzz` (`GOAL_PROPERTY_MISSING`); a Goal with nothing to state for all inputs sets `"propertyWaiver": "<why>"` instead. Left `off`, a T2 `goal draft` only answers `propertyHint`, naming ACs whose wording reads like a parser, serializer, sort or other pure function.
 
 ## 9. Reviewer Inputs Are Logged (C-16)
 
