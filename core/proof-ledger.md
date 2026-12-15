@@ -16,13 +16,16 @@ A proven acceptance criterion should stay proven after its Run ends, and a check
 
 Covered files are the AC's `covers` globs when the Goal sets them, else the non-test files of the gated diff. Test files, fixtures and `.ai-engineering-loop/` are never covered code.
 
-The file is tracked in git, like `debt.json` and `features.json`. It holds commands, paths and hashes, never command output. Only the CLI writes rows; no command marks a row fresh by hand.
+The file is tracked in git: `ael init` writes `.ai-engineering-loop/*` and `!.ai-engineering-loop/proofs.json` to the project `.gitignore`, so the rest of the folder (including `debt.json` and `features.json`) stays private while teammates and CI see the proofs. A directory ignore (`.ai-engineering-loop/`) hides the file, because git cannot re-include a file inside an ignored folder; `ael doctor` warns about it and `ael proofs track` rewrites that line in place. It holds commands, paths and hashes, never command output. Only the CLI writes rows; no command marks a row fresh by hand.
+
+When `gate delivery` cannot write a ledger (`proofs.json`, `features.json`, `debt.json`), the Run is still delivered, but the failure is kept in the Run history as `ledgerWarnings` and printed (`! Ledger: ...`, and `ledgerWarnings` in `deliver --json`).
 
 ```bash
 npx ai-engineering-loop proofs status            # fresh | stale | missing, and rows never seen failing
 npx ai-engineering-loop proofs status --check    # exit 1 when a row is stale or missing (CI)
 npx ai-engineering-loop proofs cover src/split.js   # the proofs that guard a file, or NO RULE
 npx ai-engineering-loop proofs retire <row> --reason "<why the behaviour is gone>"
+npx ai-engineering-loop proofs track            # let git track proofs.json when .gitignore hides the whole folder
 ```
 
 `NO RULE` means no delivered proof covers that file: a change there should state its AC and prove it with a command.
