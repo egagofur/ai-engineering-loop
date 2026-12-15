@@ -5,6 +5,8 @@ All notable changes to this project are documented here. Versions follow [Semant
 ## Unreleased
 
 ### Added
+- **Skill text ablation in bench (#219).** `bench --without-section <file|file#heading|atom:id>` removes that text from the sandbox skill copy only; `bench --list-atoms` names files, headings and stable atom ids; `bench audit-static` lists atoms in sections no recorded violation names (no host run); `bench --sweep-sections` runs a staged, cached sweep (file, then section, then atom) with early stop and ranks prune candidates. Advice only: nothing edits `skill-src/`. A real `ael run` refuses `--without-section` and `--without` with `BENCH_ONLY`.
+
 
 - `ael bench certify --host <id> --model <m>` measures how far a host gets through the loop on three certification scenarios: started, Goal frozen before edits, verify, review, Judge, delivery with a verified receipt. The record (`schemas/host-certification.schema.json`) goes to `lib/hosts/certification/<host>.json` with `--write`; fixture runs and hosts that could not start are never recorded. The README host table gains a **Measured** column (Certified, Partial at a named stage, or Untested) and `ael doctor` prints the measured level of each detected host as information (#223).
 

@@ -129,5 +129,24 @@ npx ai-engineering-loop bench compare <baselineId> <ablationId>
 
 `--without` accepts `integrity`, `comments`, `l3`, `l1`, `smoke`, `rules`, `proofs`, `ledger` (stale proof ledger rows, `docs proof-ledger`), `mutation` (the fail_once gate), `critic` (the goal-critic subagent before the freeze) (repeat or comma-separate). It only takes effect inside bench scenario repos: bench sets `AEL_ABLATE` and writes `.ai-engineering-loop/bench-ablation.json`; the gates honour the switch only when both are present together with `AEL_BENCH_MODE`, and every skip is logged to the Run's `ablation.log`. The result carries `ablation.without`, and an entry is appended to `.ai-engineering-loop/simplification-log.json` (`decision: null` until a human records keep / remove / replace).
 
+### Skill text ablation (#219)
+
+The skill text costs tokens on every turn. `--without-section` measures what a part of it is worth by removing it from the copy a bench host reads, never from `skill-src/` or the shipped skill:
+
+```bash
+npx ai-engineering-loop bench --list-atoms --files SKILL,loop-maker          # files, headings, atom ids
+npx ai-engineering-loop bench --host <host> --model <model> --without-section "SKILL#Host rules"
+npx ai-engineering-loop bench --host <host> --model <model> --without-section atom:a1478921c80
+npx ai-engineering-loop bench audit-static                                    # zero-token pre-filter
+npx ai-engineering-loop bench --host <host> --model <model> --repeat 3 --sweep-sections --files loop-maker --level atom
+```
+
+- **Targets:** `<file>` (`SKILL`, `loop-maker`, …), `<file>#<heading>`, or `atom:<id>`. An atom is one list item with its continuation lines, one paragraph, or one fenced block. Its id hashes the text with whitespace collapsed, so reflowing keeps the id and changing a word changes it. Unknown targets fail before any host run and list the known names.
+- **Where it applies:** only inside the bench sandbox. The result carries `ablation.withoutSections`, the report says "sandbox copy only", the marker and `simplification-log.json` record the removal, and `ael run --without-section` (or `--without`) is refused with `BENCH_ONLY`. `--control` cannot be combined with it.
+- **audit-static:** reads every `bench/<id>/results.json` and lists atoms in sections that no recorded instruction violation names, largest first. These are the cheapest candidates to measure, not to delete.
+- **Sweep:** removes each file, then each section inside files whose removal moved compliance, then each atom inside sections that moved it (`--level` sets how deep). A target stops after two repeats that both match the baseline. Each cell is cached in `.ai-engineering-loop/bench/sweep-cache.json`, keyed by the hash of the removed text, the scenarios, host, model, AEL version and repeat index, so a release re-runs only what changed. Rows where compliance held and tokens fell are ranked first as prune candidates; the rest are ranked most harmful first.
+
+Nothing edits the skill automatically. Read the scenarios a removal touched, then edit `skill-src/` by hand and run `npm run build:skills`. The `Skill sweep` workflow (`workflow_dispatch`, off unless started by hand) runs a sweep against the fake host as a smoke test of the sweep itself; the fake host ignores the skill, so its rows read "no effect measured". A live sweep needs a real host and runs on a maintainer's machine.
+
 `doctor --harness` audits harness debt in the project: entry-file size (50-200 lines) and structure (only headings, lists, tables and code count, so keywords in prose cannot game it), learnings not seen in the last 10 Runs, rules without provenance or older than 90 days, and, inside the AEL repo, T1 skill-context headroom from `scripts/measure.js`.
 
