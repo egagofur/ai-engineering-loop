@@ -44,7 +44,7 @@ test('first init privately ignores project context without overriding the user l
   execFileSync('node', [CLI, 'init'], { cwd: dir, encoding: 'utf8' });
   assert.strictEqual(
     fs.readFileSync(projectIgnore, 'utf8'),
-    'node_modules/\n.ai-engineering-loop/\n'
+    'node_modules/\n.ai-engineering-loop/*\n!.ai-engineering-loop/proofs.json\n'
   );
 
   fs.writeFileSync(projectIgnore, 'node_modules/\n');

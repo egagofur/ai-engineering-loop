@@ -96,6 +96,9 @@ At `gate review` the CLI scans the gated diff and adds `source: "verification-in
 - a skip/only/todo marker added in a test file (`it.skip`, `xit`, `fit`, `@Disabled`, `pytest.mark.skip`, `t.Skip`, ...);
 - a test file deleted without a replacement test in the same directory;
 - assertions removed from a test file without replacement;
+- an existing assertion whose expected value changed (`toBe(20)` → `toBe(19)`, `assertEqual(x, 20)` → `assertEqual(x, 19)`, `assert x == 20` → `assert x == 19`), unless the Goal Contract names the test file or states the new value (2+ characters);
+- a strict assertion replaced by a weaker one on the same subject (`strictEqual` → `ok`, `toEqual` → `toBeTruthy`, `toBe(3)` → `toBeGreaterThan(0)`, `toThrow(RangeError)` → `toThrow()`, `toHaveBeenCalledWith(x)` → `toHaveBeenCalled()`), unless the Goal names the test file;
+- an existing snapshot or approval file rewritten (`__snapshots__/`, `*.snap`, `*.ambr`, `*.approved.*`), unless the Goal names it. New snapshots are not flagged.
 - a change to verification config (`.ai-engineering-loop/verification.md`, jest/vitest/playwright/cypress config, `pytest.ini`, coverage config) that the frozen Goal Contract does not name.
 
 These findings cannot be dropped or downgraded by the reviewer. Only a human dismissal (`dismissal: {by, evidence}`) can downgrade them; otherwise the review gate fails.

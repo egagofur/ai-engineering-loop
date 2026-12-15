@@ -24,7 +24,7 @@ test('STE checks flag long, passive, vague and multi-action sentences, and pass 
 test('the human Goal reads as plain sections and keeps every AC, proof and failure case', () => {
   const goal = {
     runId: 'r1', objective: 'Users export the filtered report as CSV.',
-    acceptanceCriteria: [{ id: 'AC-1', statement: 'Export saves only the filtered rows.', evidenceRequired: 'unit test output', failureCases: ['The CSV ignores the active filter.'] }],
+    acceptanceCriteria: [{ id: 'AC-1', statement: 'Export saves only the filtered rows.', evidenceRequired: 'unit test output', failureCases: ['The CSV ignores the active filter.'], verify: { layer: 'L2' } }],
     outOfScope: ['PDF export'],
     statements: [{ text: 'Exports stay under 10k rows', kind: 'assumption' }]
   };
@@ -53,7 +53,7 @@ test('goal draft writes goal.md and readability warnings; goal show --human prin
   fs.writeFileSync(path.join(dir, '.ai-engineering-loop', 'drafts', 'goal.json'), JSON.stringify({
     schemaVersion: 1, runId, objective: 'The export should be fast and work properly.',
     restatement: RESTATE,
-    acceptanceCriteria: [{ id: 'AC-1', statement: 'The filtered rows are exported by the button.', evidenceRequired: 'unit test', failureCases: ['CSV ignores the filter'] }]
+    acceptanceCriteria: [{ id: 'AC-1', statement: 'The filtered rows are exported by the button.', evidenceRequired: 'unit test', failureCases: ['CSV ignores the filter'], verify: { layer: 'L2' } }]
   }));
   const draft = cli('goal', 'draft', '--json', '--run', runId, '--file', '.ai-engineering-loop/drafts/goal.json', '--revision', '0');
   assert.strictEqual(draft.status, 0, draft.stdout + draft.stderr);
@@ -88,7 +88,7 @@ test('goal.md opens with a Restate block of the problem, not a later acceptance 
     runId: 'r1',
     objective: 'Use PapaParse in src/export.js so users export the filtered report as CSV.',
     restatement: RESTATE,
-    acceptanceCriteria: [{ id: 'AC-1', statement: 'Export saves only the filtered rows.', evidenceRequired: 'unit test output', failureCases: ['The CSV ignores the active filter.'] }]
+    acceptanceCriteria: [{ id: 'AC-1', statement: 'Export saves only the filtered rows.', evidenceRequired: 'unit test output', failureCases: ['The CSV ignores the active filter.'], verify: { layer: 'L2' } }]
   }, { revision: 1 });
   assert.match(md, /## Restate\n\nProblem: People cannot take the filtered rows out of the report\.\n\nDone when: Export saves a CSV of only the filtered rows\.\n\nFail if: The CSV still contains rows the filter hid\.\n\nUnknowns: None\./);
   const restate = md.slice(md.indexOf('## Restate'), md.indexOf('## What changes'));
@@ -132,7 +132,7 @@ test('goal draft refuses a missing or blank restatement', () => {
     schemaVersion: 1,
     runId,
     objective: 'Export the filtered report as CSV.',
-    acceptanceCriteria: [{ id: 'AC-1', statement: 'Export saves only the filtered rows.', evidenceRequired: 'unit test', failureCases: ['The CSV ignores the filter.'] }]
+    acceptanceCriteria: [{ id: 'AC-1', statement: 'Export saves only the filtered rows.', evidenceRequired: 'unit test', failureCases: ['The CSV ignores the filter.'], verify: { layer: 'L2' } }]
   };
   fs.writeFileSync(file, JSON.stringify(goal));
   const missing = cli('goal', 'draft', '--json', '--run', runId, '--file', '.ai-engineering-loop/drafts/goal.json', '--revision', '0');

@@ -26,7 +26,7 @@ function setup(goalExtra = {}) {
     runId: run.runId,
     objective: 'Cancel orders',
     restatement: { problem: 'A paid order cannot be cancelled.', doneWhen: 'Cancel moves a paid order to Cancelled.', failIf: 'A shipped order can still be cancelled.', unknowns: 'None.' },
-    acceptanceCriteria: [{ id: 'AC-1', statement: 'cancel works', evidenceRequired: 'test', failureCases: ['shipped order cancels'] }],
+    acceptanceCriteria: [{ id: 'AC-1', statement: 'cancel works', evidenceRequired: 'test', failureCases: ['shipped order cancels'], verify: { layer: 'L2' } }],
     flowSubject: 'order',
     flow: [
       { from: 'Paid', event: 'cancel', to: 'Cancelled', effects: [{ text: 'refund', ac: 'AC-1' }, { text: 'points?' }] },
