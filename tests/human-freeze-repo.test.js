@@ -26,7 +26,8 @@ function contract(runId) {
       id: 'AC-1',
       statement: 'The local transition is authenticated',
       evidenceRequired: 'API test',
-      failureCases: ['unauthenticated requests are rejected']
+      failureCases: ['unauthenticated requests are rejected'],
+      verify: { layer: 'L2' }
     }]
   };
 }
@@ -97,7 +98,7 @@ test('strict mode: a script cannot freeze, whatever --by is; the hatch still ref
     runId,
     objective: 'Export the filtered report as CSV.',
     restatement: RESTATE,
-    acceptanceCriteria: [{ id: 'AC-1', statement: 'Export saves only the filtered rows.', evidenceRequired: 'unit test', failureCases: ['The CSV ignores the filter.'] }]
+    acceptanceCriteria: [{ id: 'AC-1', statement: 'Export saves only the filtered rows.', evidenceRequired: 'unit test', failureCases: ['The CSV ignores the filter.'], verify: { layer: 'L2' } }]
   };
   fs.mkdirSync(path.join(root, '.ai-engineering-loop', 'drafts'), { recursive: true });
   fs.writeFileSync(path.join(root, '.ai-engineering-loop', 'drafts', 'goal.json'), JSON.stringify(goal));
@@ -225,7 +226,7 @@ test('goal draft prints the git toplevel, including when the command runs from a
     runId,
     objective: 'Export the filtered report as CSV.',
     restatement: RESTATE,
-    acceptanceCriteria: [{ id: 'AC-1', statement: 'Export saves only the filtered rows.', evidenceRequired: 'unit test', failureCases: ['The CSV ignores the filter.'] }]
+    acceptanceCriteria: [{ id: 'AC-1', statement: 'Export saves only the filtered rows.', evidenceRequired: 'unit test', failureCases: ['The CSV ignores the filter.'], verify: { layer: 'L2' } }]
   };
   fs.mkdirSync(path.join(app, '.ai-engineering-loop', 'drafts'), { recursive: true });
   fs.writeFileSync(path.join(app, '.ai-engineering-loop', 'drafts', 'goal.json'), JSON.stringify(goal));
@@ -261,7 +262,7 @@ test('an approved freeze accepts a display name with spaces and unicode letters'
     runId,
     objective: 'Export the filtered report as CSV.',
     restatement: RESTATE,
-    acceptanceCriteria: [{ id: 'AC-1', statement: 'Export saves only the filtered rows.', evidenceRequired: 'unit test', failureCases: ['The CSV ignores the filter.'] }]
+    acceptanceCriteria: [{ id: 'AC-1', statement: 'Export saves only the filtered rows.', evidenceRequired: 'unit test', failureCases: ['The CSV ignores the filter.'], verify: { layer: 'L2' } }]
   };
   fs.mkdirSync(path.join(root, '.ai-engineering-loop', 'drafts'), { recursive: true });
   fs.writeFileSync(path.join(root, '.ai-engineering-loop', 'drafts', 'goal.json'), JSON.stringify(goal));
@@ -327,7 +328,7 @@ test('#170 default host-question mode: a non-interactive freeze by a human name 
   fs.mkdirSync(path.join(root, '.ai-engineering-loop', 'drafts'), { recursive: true });
   fs.writeFileSync(path.join(root, '.ai-engineering-loop', 'drafts', 'goal.json'), JSON.stringify({
     schemaVersion: 1, runId, objective: 'Export the filtered report as CSV.', restatement: RESTATE,
-    acceptanceCriteria: [{ id: 'AC-1', statement: 'Export saves only the filtered rows.', evidenceRequired: 'unit test', failureCases: ['The CSV ignores the filter.'] }]
+    acceptanceCriteria: [{ id: 'AC-1', statement: 'Export saves only the filtered rows.', evidenceRequired: 'unit test', failureCases: ['The CSV ignores the filter.'], verify: { layer: 'L2' } }]
   }));
   assert.strictEqual(agent.cli('goal', 'draft', '--json', '--run', runId, '--file', '.ai-engineering-loop/drafts/goal.json', '--revision', '0').status, 0);
   for (const actor of ['ael-agent', 'scripted-approver', 'claude-sonnet']) {
