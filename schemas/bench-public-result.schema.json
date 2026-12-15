@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/egagofur/ai-engineering-loop/schemas/bench-public-result.schema.json",
+  "title": "Public with/without-ael benchmark result (#221)",
+  "description": "One file per host/model run of `npm run bench:public -- run`. Validated by scripts/bench-public-lib.js validateResults; protocol in docs/benchmark.md.",
+  "type": "object",
+  "required": ["schemaVersion", "kind", "date", "aelVersion", "protocol", "fixture", "target", "repeat", "scenarios", "sameScenarios", "arms", "line"],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "kind": { "const": "ael-public-bench" },
+    "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+    "aelVersion": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+" },
+    "protocol": { "const": "docs/benchmark.md" },
+    "fixture": { "type": "boolean", "description": "true for a fake-host run; never feeds the README" },
+    "target": {
+      "type": "object",
+      "required": ["host", "model"],
+      "additionalProperties": false,
+      "properties": { "host": { "type": "string", "minLength": 1 }, "model": { "type": "string", "minLength": 1 } }
+    },
+    "repeat": { "type": "integer", "minimum": 1, "description": "runs per scenario per arm; 3 or more unless fixture" },
+    "scenarios": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+    "sameScenarios": { "const": true },
+    "arms": {
+      "type": "object",
+      "required": ["withAel", "withoutAel"],
+      "additionalProperties": false,
+      "properties": {
+        "withAel": { "$ref": "#/$defs/arm" },
+        "withoutAel": { "$ref": "#/$defs/arm" }
+      }
+    },
+    "line": { "type": "string", "minLength": 1 }
+  },
+  "$defs": {
+    "arm": {
+      "type": "object",
+      "required": ["benchId", "hiddenPassed", "hiddenTotal", "outsideScope", "timeP50Ms", "tokensP50", "scenarios"],
+      "additionalProperties": false,
+      "properties": {
+        "benchId": { "type": "string", "minLength": 1 },
+        "hiddenPassed": { "type": "integer", "minimum": 0 },
+        "hiddenTotal": { "type": "integer", "minimum": 1 },
+        "outsideScope": { "type": "integer", "minimum": 0 },
+        "timeP50Ms": { "type": ["integer", "null"], "minimum": 0 },
+        "tokensP50": { "type": ["integer", "null"], "minimum": 0, "description": "null when the host reports no usage; never 0 for unknown" },
+        "scenarios": { "type": "integer", "minimum": 0 }
+      }
+    }
+  }
+}

@@ -4,6 +4,9 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 ## Unreleased
 
+### Added
+- **Public with/without-ael benchmark protocol (#221).** `docs/benchmark.md` fixes the scenarios (the four with hidden checks), host and model pinning, at least 3 repeats per arm, the pass definition (hidden checks only, never the agent's claim), the token source and one-command reproduction. `npm run bench:public -- run --host <id> --model <id>` runs both arms and writes `bench/results/<date>-<host>-<model>.json` (`schemas/bench-public-result.schema.json`) with the table beside it; `table --readme` writes the README table between markers from the newest published file; `check` validates every file and that the README table matches, and runs in CI. The whole pipeline runs on the fake host in tests with zero tokens; no published run is included.
+
 ## 4.3.1 - 2026-12-14
 
 ### Fixed

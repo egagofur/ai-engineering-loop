@@ -99,6 +99,8 @@ When the host reports model turns (Claude Code's `num_turns` in its result JSON)
 
 A live headline is manual evidence, like any live bench. Run each arm with `--repeat` of at least 3 before quoting a number; one run per arm says little.
 
+The public version of this comparison, with fixed scenarios, pinning, the pass definition and a results file the README table is generated from, is `npm run bench:public` in the ael repository; see `docs/benchmark.md` there.
+
 A live run against your own host is manual evidence for a change review. CI uses the fake host only.
 
 ## Ablation and the simplification log (C-08)
