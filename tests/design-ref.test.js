@@ -120,7 +120,7 @@ test('CLI: --from-design drafts, freeze refuses placeholders, and show reports a
   const filled = {
     objective: 'Webhook delivery',
     restatement: { problem: 'Events do not reach subscribers.', doneWhen: 'Each event is delivered once on 200.', failIf: 'A 200 is delivered twice.', unknowns: 'None.' },
-    acceptanceCriteria: [{ id: 'AC-1', statement: 'Delivers once on 200', evidenceRequired: 'test/deliver.test.js', failureCases: ['double delivery'] }]
+    acceptanceCriteria: [{ id: 'AC-1', statement: 'Delivers once on 200', evidenceRequired: 'test/deliver.test.js', failureCases: ['double delivery'], verify: { layer: 'L2' } }]
   };
   fs.writeFileSync(path.join(repo, 'goal.json'), JSON.stringify(filled));
   const withFile = cli('goal', 'draft', '--json', '--run', runId, '--from-design', 'docs/designs/webhooks.md', '--file', 'goal.json', '--revision', '1');

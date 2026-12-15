@@ -47,7 +47,7 @@ test('review-pack keeps diff-hunks.json valid when the diff and notes contain JS
       failIf: 'The filter returns widgets whose name does not match.',
       unknowns: 'None.'
     },
-    acceptanceCriteria: [{ id: 'AC-1', statement: 'A name filter returns matching widgets.', evidenceRequired: 'node --version exit 0', failureCases: ['an empty name returns every widget'] }]
+    acceptanceCriteria: [{ id: 'AC-1', statement: 'A name filter returns matching widgets.', evidenceRequired: 'node --version exit 0', failureCases: ['an empty name returns every widget'], verify: { command: 'node --version' } }]
   };
   fs.writeFileSync(path.join(repo, '.ai-engineering-loop/goal-draft.json'), JSON.stringify(goal));
   ok(cli('goal', 'draft', '--json', '--run', run.runId, '--file', '.ai-engineering-loop/goal-draft.json', '--revision', '0'), 'draft');
@@ -98,7 +98,7 @@ test('verify prints a bounded stderr tail and the exit code when a command fails
       failIf: 'The filter returns widgets whose name does not match.',
       unknowns: 'None.'
     },
-    acceptanceCriteria: [{ id: 'AC-1', statement: 'A name filter returns matching widgets.', evidenceRequired: 'node --version exit 0', failureCases: ['an empty name returns every widget'] }]
+    acceptanceCriteria: [{ id: 'AC-1', statement: 'A name filter returns matching widgets.', evidenceRequired: 'node --version exit 0', failureCases: ['an empty name returns every widget'], verify: { command: 'node --version' } }]
   };
   fs.writeFileSync(path.join(repo, '.ai-engineering-loop/goal-draft.json'), JSON.stringify(goal));
   ok(cli('goal', 'draft', '--json', '--run', run.runId, '--file', '.ai-engineering-loop/goal-draft.json', '--revision', '0'), 'draft');

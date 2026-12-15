@@ -206,11 +206,12 @@ test('a later diff touching covered code cannot pass verification until the proo
 test('Judge PASS is refused when a stale proof slipped past verification', () => {
   const ctx = setupRepo();
   const first = deliverSplit(ctx);
-  const second = startRun(ctx, { task: 'Rename a local in the split helper', verify: { command: 'node --version' } });
   // The ledger row lands after this Run's verification (e.g. another branch merged).
+  // Remove it before the freeze: the contract seal allows rows added mid-Run, never removed ones.
   const ledgerFile = path.join(ctx.repo, '.ai-engineering-loop/proofs.json');
   const saved = fs.readFileSync(ledgerFile, 'utf8');
   fs.rmSync(ledgerFile);
+  const second = startRun(ctx, { task: 'Rename a local in the split helper', verify: { command: 'node --version' } });
   fs.writeFileSync(path.join(ctx.repo, 'src/split.js'), SPLIT_GOOD.replace(/rest/g, 'remainder'));
   makeAndReview(ctx, second.runId, second.runDir, ['node --version']);
   fs.writeFileSync(ledgerFile, saved);
@@ -449,9 +450,15 @@ test('goal draft refuses an AC with no proof binding when fail_once applies; a w
 
 test('fail_once gate: an AC with no proof binding blocks Judge PASS instead of passing silently', () => {
   const ctx = setupRepo();
+  // This test is about fail_once alone; ac_binding would refuse the draft first.
+  const vmd = path.join(ctx.repo, '.ai-engineering-loop/verification.md');
+  fs.writeFileSync(vmd, fs.readFileSync(vmd, 'utf8').replace(/- \*\*ac_binding\*\*: \S+/, '- **ac_binding**: off'));
+  ctx.commit('ac_binding off');
   const { runId, runDir } = startRun(ctx, { verify: {} });
   setFailOnce(ctx, 'T0');
   ctx.commit('fail once after the freeze');
+  // A person changed verification.md after the freeze, so that person reseals the contract.
+  ok(ctx.cli('contract', 'reseal', '--run', runId, '--by', 'Test Human', '--reason', 'turn on fail_once'), 'contract reseal');
   fs.writeFileSync(path.join(ctx.repo, 'src/split.js'), SPLIT_GOOD);
   fs.writeFileSync(path.join(ctx.repo, 'test/split.test.js'), STRONG_TEST);
   makeAndReview(ctx, runId, runDir);

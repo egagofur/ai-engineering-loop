@@ -22,3 +22,28 @@ npx ai-engineering-loop learn --prune [--max-age-runs 20]
 ## In context packs
 
 `context maker|devil-advocate` packs and the `review-pack` diff-hunk pack add up to 5 `learnings`: entries whose locations match the pack's files first (same file, then same directory), then lessons seen in 2+ Runs. They use at most 10% of the stage's token budget and never push the pack past it (`learningTokens` is counted in `estimatedTokens`). Judge packs get none.
+
+## At delivery
+
+`gate delivery` runs `learn` for ASSISTED Runs, so the Run's VALID findings become learnings (and the Run's `learningIds` in the workflow history fill) without a manual call. It is best-effort: a failure is kept as `learnWarning` in the delivery history entry and never blocks delivery.
+
+## Human corrections (`ael corrections`)
+
+Corrections a human makes inside a Run are logged, one redacted line each, in `.ai-engineering-loop/corrections.jsonl` (runtime, not tracked): `{ id, at, runId, kind, by, text, ref }`. Five paths write it:
+
+| kind | written when | text |
+|---|---|---|
+| `goal-revise` | a freeze question is answered with changes (not a plain yes), or a frozen Goal is unfrozen | the answer, or the unfreeze reason |
+| `reopen` | `run --reopen` | the reason |
+| `cancel` | `run --abandon` or a Studio cancel | the reason |
+| `dismissal` | `gate review` passes with a finding that has `dismissal.by` | `dismissal.evidence` |
+| `follow-up` | `gate delivery` passes with follow-ups | `title: evidence` |
+
+The same correction recorded twice (same Run, kind, ref and text) is stored once. A log failure never blocks the command.
+
+```bash
+npx ai-engineering-loop corrections [--json]          # the log, and corrections repeated in 2+ Runs
+npx ai-engineering-loop corrections to-eval <C-id|K-id>  # draft eval case in evals/cases/drafts/
+```
+
+When the same kind of correction with similar words (Jaccard ≥ 0.5) appears in 2+ Runs, `ael proposals` raises a `correction` item. Its apply command writes a draft eval case under `evals/cases/drafts/` with the corrections as evidence; a human writes the task and the oracle and moves it to `evals/cases/`. `eval` does not load drafts. Nothing is promoted on its own, and `skill-src/` is never touched; a rule still goes through `learn promote` on a learning, or a line in `lessons.md`.
