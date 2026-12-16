@@ -81,7 +81,9 @@ test('the repository index leaves out a git submodule instead of failing', () =>
   assert.strictEqual(index.skipped, undefined, 'a submodule is not reported as a skipped file');
 });
 
-test('a tracked entry that is not a file is skipped with a reason, not fatal', () => {
+// Windows needs extra privileges to create symlinks, and git there may check
+// them out as plain files.
+test('a tracked entry that is not a file is skipped with a reason, not fatal', { skip: process.platform === 'win32' }, () => {
   const { repo } = setupRepoWithSubmodule();
   // A tracked symlink that points at a directory resolves to a non-file.
   fs.symlinkSync('src', path.join(repo, 'src-link'));
