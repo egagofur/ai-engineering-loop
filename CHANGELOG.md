@@ -4,6 +4,9 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 ## Unreleased
 
+### Fixed
+- **Personal workflows installed before 4.4.1 are migrated.** A recipe that accepted the `impact-confirm-t2` proposal (or used `conditionalSkip`) still carried `when: run.iteration > 0`, so that node kept asking at every tier after the 4.4.1 fix. The first read of the recipe rewrites that exact condition to `run.tier matchesAny [T2, T3]`, raises the recipe version and keeps the previous version in `workflow/.history/<version>.json`. Recipes without it are read unchanged and nothing is written.
+
 ## 4.4.1 - 2026-12-16
 
 ### Fixed
