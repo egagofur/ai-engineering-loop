@@ -2476,9 +2476,39 @@ function closeFreezeQuestions(runId, actor) {
 function impactPreview(runId, goal) {
   try {
     const map = impactMap.buildImpactMap(CWD, { run: loadRun(CWD, runId), goal });
-    return { files: (map.files || []).map((file) => file.path), tests: (map.tests || []).map((t) => t.path || t) };
+    return {
+      files: (map.files || []).map((file) => file.path),
+      tests: (map.tests || []).map((t) => t.path || t),
+      // Why the preview may be empty (a skipped submodule, no keyword match):
+      // the person freezing it must see this, not just an empty list.
+      ...(map.warnings?.length ? { warnings: map.warnings } : {})
+    };
   } catch (err) {
     return { error: err.message };
+  }
+}
+
+// A recipe approval that asks the human to confirm the impact map (e.g. the
+// suggested impact-confirm-t2 node) is the same decision as confirming the map:
+// when the map is confirmed, the same person approves that node too, so the
+// human is not asked twice. Best effort: a failure leaves the node for \`step\`.
+function approveImpactConfirmNodes(runId, by) {
+  try {
+    const run = loadRun(CWD, runId);
+    if (!run.workflow) return [];
+    const workflow = workflowStatus(CWD, { runId });
+    const approved = [];
+    for (const node of workflow.plan.nodes) {
+      if (node.type !== 'approval' || !/^impact-confirm/.test(node.id)) continue;
+      if (workflow.state.nodes[node.id]?.status !== 'READY') continue;
+      approveWorkflowNode(CWD, node.id, { runId, approvedBy: by });
+      appendRunLifecycle(CWD, runId, { type: 'NODE_COMPLETED', nodeId: node.id, phase: node.id, actor: by, message: `Node ${node.id} approved with the impact map` });
+      approved.push(node.id);
+    }
+    return approved;
+  } catch (err) {
+    console.error(`! impact approval node left for \`step\`: ${err.message}`);
+    return [];
   }
 }
 
@@ -2488,7 +2518,7 @@ function ensureImpactMap(runId) {
   try {
     if (impactMap.loadImpactMap(CWD, runId)) return null;
     const result = impactMap.generateImpactMap(CWD, { runId });
-    console.error(`- Impact map: ${result.path} (DRAFT; review it with \`impact show\`, then \`impact confirm --by <name>\` or \`impact skip --reason <text>\`)`);
+    console.error(`- Impact map: ${result.path} (DRAFT; review it with \`impact show\`, then \`impact confirm --by <name>\` or \`impact skip --by <name> --reason <text>\`)`);
     return result;
   } catch (err) {
     console.error(`! impact map not written: ${err.message}`);
@@ -4117,9 +4147,10 @@ function handleGoal() {
           // leaves the separate impact question (`step`) instead of failing.
           try {
             const confirmed = impactMap.confirmImpactMap(CWD, { runId, by: human });
-            extra.impact = { status: confirmed.map ? confirmed.map.status : 'CONFIRMED' };
+            const approvedNodes = approveImpactConfirmNodes(runId, human);
+            extra.impact = { status: confirmed.map ? confirmed.map.status : 'CONFIRMED', ...(approvedNodes.length ? { approvedNodes } : {}) };
           } catch (err) {
-            extra.impact = { status: 'DRAFT', error: err.message };
+            extra.impact = { status: 'DRAFT', error: err.message, ...(err.code ? { code: err.code } : {}) };
           }
         }
       }
@@ -4159,7 +4190,11 @@ function handleGoal() {
         console.log('');
       }
       if (action === 'draft') console.log(`- Repo: ${extra.repoRoot || 'unresolved'}`);
-      if (extra.impactPreview) console.log(`- Impact preview: ${JSON.stringify(extra.impactPreview).slice(0, 200)}`);
+      if (extra.impactPreview) {
+        const { warnings: previewWarnings, ...preview } = extra.impactPreview;
+        console.log(`- Impact preview: ${JSON.stringify(preview).slice(0, 200)}`);
+        for (const warning of previewWarnings || []) console.log(`! Impact preview: ${warning}`);
+      }
       if (extra.warning) console.log(`! ${extra.warning}`);
       console.log(action === 'draft' ? `- Next: ask the human to run \`goal freeze --latest --run ${runId} --by "<their name>"\` in their own terminal and type the confirmation. Agents: add --json. Do not freeze from this shell.` : '- Next: Maker (implement), then `gate maker --from-git`. Agents: add --json.');
       return;
@@ -5093,8 +5128,10 @@ function handleImpact() {
         allow: repeatedArg('--allow'),
         remove: repeatedArg('--remove')
       });
+      approveImpactConfirmNodes(result.map.runId, argValue('--by'));
     } else if (action === 'skip') {
       result = impactMap.skipImpactMap(CWD, { runId, by: argValue('--by'), reason: argValue('--reason') });
+      approveImpactConfirmNodes(result.map.runId, argValue('--by'));
     } else if (action === 'show') {
       const map = impactMap.loadImpactMap(CWD, runId);
       if (!map) throw Object.assign(new Error('No impact map yet. Run `impact map` first.'), { code: 'IMPACT_MAP_MISSING' });

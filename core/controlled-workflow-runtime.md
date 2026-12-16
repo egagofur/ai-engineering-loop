@@ -23,7 +23,8 @@ Additional outcomes are `FAILED`, `SKIPPED`, and `BLOCKED`.
 - A node becomes `READY` only after every dependency is `PASSED` or conditionally `SKIPPED`.
 - A failed dependency makes descendants `BLOCKED`.
 - `retry` returns a failed or interrupted custom node to `READY` and recalculates descendants.
-- Structured conditions read only allowlisted run metadata.
+- Structured conditions read only allowlisted run metadata: `run.mode`, `run.state`, `run.iteration`, `run.task` and `run.tier` (the current tier, `T0`..`T3`). `run.iteration` starts at 1, so `run.iteration greaterThan 0` is always true; use `run.tier` to ask only at a given tier.
+- An approval node takes the approver as `--by <name>`: a person's name (letters, digits, spaces; at most 64 characters), the same names `goal freeze --by` accepts.
 - Legacy gates execute atomically under the workflow lock and mark their corresponding node passed only after existing artifact validation succeeds.
 - Judge `ITERATE` resets Maker and its descendants while preserving upstream analysis.
 - On `ITERATE` the CLI moves that iteration's `verification.json`, `verification-summary.json` and `final-verification.json` to `runs/<id>/iterations/<n>/` and clears the gated-verification marker, so `verify` records fresh evidence for the next Maker diff. Within one iteration, gated evidence stays immutable.
