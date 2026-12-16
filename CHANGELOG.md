@@ -4,6 +4,8 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 ## Unreleased
 
+## 4.4.1 - 2026-12-16
+
 ### Fixed
 - **A git submodule no longer empties the impact map.** `git ls-files` lists a submodule as one entry (mode `160000`), and reading it as a file failed the whole repository index, so the impact map came out empty and `goal freeze --confirm-impact` still confirmed it. The index now leaves submodules out, and skips (and names in `warnings`) any other tracked entry that is not a regular file instead of failing.
 - **An empty impact map is never confirmed without anyone noticing.** The map says why it is empty in `warnings`, and `goal draft` shows them in `impactPreview.warnings`. `impact confirm` refuses an empty map with `IMPACT_MAP_EMPTY` unless `--allow <glob>` names files; `goal freeze --confirm-impact` freezes the Goal and leaves the map DRAFT, and `step` asks the human which files the change may touch (or to skip the map).
