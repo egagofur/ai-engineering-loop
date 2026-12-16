@@ -19,6 +19,8 @@ npx ai-engineering-loop workflow accept --proposal <id> --by <name>
 npx ai-engineering-loop workflow reject --proposal <id> --by <name>
 ```
 
+`propose` also takes `"conditionalSkip": ["<node id>"]`: the named node (for example `plan-approval` from `extraApproval: yes`) runs only at T2 and T3 and is skipped at T0 and T1 (`when: run.tier matchesAny [T2, T3]`). A name that matches no node is refused with `CONDITIONAL_SKIP_UNKNOWN_NODE`, a node that already has a condition (such as `delivery-approval`, asked only in ASSISTED) with `CONDITIONAL_SKIP_CONFLICT`, and a required safety node with `BACKBONE_CONDITIONAL_SKIP`.
+
 `interview` fills each answer from the last 20 run summaries when at least 80% of them agree, and cites the run ids and counts it used. With no history it returns plain defaults (T1, ASSISTED, no extra approvals, `maker_intern: none`).
 
 ## Where it lives

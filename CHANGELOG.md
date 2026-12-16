@@ -4,6 +4,14 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 ## Unreleased
 
+### Fixed
+- **A git submodule no longer empties the impact map.** `git ls-files` lists a submodule as one entry (mode `160000`), and reading it as a file failed the whole repository index, so the impact map came out empty and `goal freeze --confirm-impact` still confirmed it. The index now leaves submodules out, and skips (and names in `warnings`) any other tracked entry that is not a regular file instead of failing.
+- **An empty impact map is never confirmed without anyone noticing.** The map says why it is empty in `warnings`, and `goal draft` shows them in `impactPreview.warnings`. `impact confirm` refuses an empty map with `IMPACT_MAP_EMPTY` unless `--allow <glob>` names files; `goal freeze --confirm-impact` freezes the Goal and leaves the map DRAFT, and `step` asks the human which files the change may touch (or to skip the map).
+- **The suggested `impact-confirm-t2` approval asks only at T2 and T3, and in the same stop as the freeze.** `workflow suggest` wrote it with `when: run.iteration > 0`, which is always true, and the agent found it only when `gate maker` returned `NODE_NOT_READY`. Workflow conditions can now read `run.tier`; the node uses `run.tier matchesAny [T2, T3]`. Confirming or skipping the map (`goal freeze --confirm-impact`, `impact confirm`, `impact skip`) approves an `impact-confirm*` node by the same person, and `step` asks any other approval node that is READY before the Maker starts.
+- **`--by` takes a person's name with a space everywhere `step` asks for one.** `deliver --approve`, `node approve`, `workflow accept|reject`, `run --abandon` and `run --reopen` refused `--by "Jane Doe"` (`INVALID_APPROVER` / `INVALID_RUN_ACTOR`) while `goal freeze` and `impact confirm` accepted it.
+- **`workflow propose` applies `conditionalSkip`.** The answer gave its node the always-true condition `run.iteration > 0` and was read before `extraApproval`, `headsUp` and the extra steps added their nodes, so it did nothing. The named node now runs only at T2 and T3; an unknown node (`CONDITIONAL_SKIP_UNKNOWN_NODE`) or one that already has a condition (`CONDITIONAL_SKIP_CONFLICT`) is refused instead of ignored.
+- **`step` no longer sends `verify --related` to a project without a `test_related` command** (it only failed with `NO_RELATED_COMMAND`); it falls back to `verify`.
+
 ## 4.4.0 - 2026-12-15
 
 ### Added
