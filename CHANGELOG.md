@@ -4,6 +4,13 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 ## Unreleased
 
+### Fixed
+- **Reopens that changed no code no longer burn iterations.** Runs reached the iteration ceiling mostly through `run --reopen` calls made only to record evidence or tidy the diff, so the person was asked to approve iteration 4 or more for work that was already done.
+  - `verify` without `--cmd`, and `verify --related`, now also run each AC's own `verify.command`. One call proves the ACs.
+  - The verification gate refuses an AC whose command never ran (`AC_NOT_PROVEN`) while evidence is still open. Before, the Judge found it after the bundle was sealed.
+  - After the verification gate, `verify --cmd "<AC command>"` records into `ac-proof.json`, bound to the gated diff, instead of failing with `VERIFICATION_ALREADY_GATED`. Any other command is still refused.
+  - `gate maker --from-git` re-captures the diff in the same iteration until the verification gate passes, for example after removing a flagged comment or regenerating a file. Evidence recorded for the old diff moves to `superseded/<time>/`.
+
 ## 4.4.2 - 2026-12-16
 
 ### Fixed

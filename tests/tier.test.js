@@ -221,19 +221,20 @@ test('#110 T2 review gate refuses L2-only evidence, accepts L3 or a reasoned wai
   applyGate(root, 'review');
 });
 
-test('C-07 Judge PASS is refused until an AC verify command passed on the gated diff', () => {
+test('C-07 an AC verify command must pass on the gated diff: the verification gate refuses it while evidence is open', () => {
   const root = tempRepo('Add pagination to the list endpoint');
   const contract = goal();
   contract.acceptanceCriteria[0].verify = { command: 'node --test test/list.test.js' };
-  const diffHash = advanceToVerified(root, CODE_DIFF, contract);
+  assert.throws(() => advanceToVerified(root, CODE_DIFF, contract), (err) => /AC_NOT_PROVEN/.test(err.message)
+    && err.details.some((d) => d.includes('AC-1') && d.includes('pending')) && /verify --run/.test(err.fix));
+  const diffHash = hashFile(artifactPath(root, 'run-001', 'diff.patch'));
+  const bundle = verification(root, diffHash);
+  bundle.commands.push({ ...bundle.commands[0], command: 'node --test test/list.test.js' });
+  writeArtifact(root, 'verification.json', bundle);
+  applyGate(root, 'verification');
   claimedVsReality(root);
   writeArtifact(root, 'findings.json', { schemaVersion: 1, runId: 'run-001', diffHash, findings: [] });
   applyGate(root, 'review');
-  assert.throws(() => applyGate(root, 'judge'), (err) => /AC_NOT_PROVEN/.test(err.message)
-    && err.details.some((d) => d.includes('AC-1') && d.includes('pending')) && /verify --run/.test(err.fix));
-  const finalPath = artifactPath(root, 'run-001', 'final-verification.json');
-  const record = { ...verification(root, diffHash).commands[0], command: 'node --test test/list.test.js' };
-  fs.writeFileSync(finalPath, JSON.stringify({ commands: [record] }));
   assert.strictEqual(applyGate(root, 'judge').state, RUN_STATES.JUDGED_PASS);
 });
 

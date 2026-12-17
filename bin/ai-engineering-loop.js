@@ -4556,6 +4556,26 @@ function defaultVerificationCommand() {
   return match ? match[1].trim() : null;
 }
 
+// The frozen Goal's own AC commands (`verify.command`), as plan steps. The
+// default plan and the related lane run them, so the first `verify` already
+// proves each AC; recording one after the verification gate used to need a
+// reopen (a whole iteration) though no code changed.
+function acCommandSteps(runId) {
+  let goal;
+  try {
+    goal = require('../lib/claimed-vs-reality.js').loadFrozenGoal(CWD, loadRun(CWD, runId));
+  } catch {
+    return [];
+  }
+  const lanes = require('../lib/verification-lanes.js');
+  const texts = [...new Set((goal?.acceptanceCriteria || []).map((criterion) => String(criterion.verify?.command || '').trim()).filter(Boolean))];
+  return texts.map((text) => ({
+    layer: lanes.layerOfCommand(CWD, text) || 'L2',
+    text,
+    ...(/[|&;<>()$`"'\\*?]/.test(text) ? { shell: true } : {})
+  }));
+}
+
 function splitCommand(text, shell) {
   const value = String(text || '').trim();
   if (!value) throw Object.assign(new Error('Empty verification command'), { code: 'INVALID_COMMAND' });
@@ -4621,6 +4641,9 @@ async function handleVerify() {
     if (related && texts.length === 0) {
       const target = loadRun(CWD, runId);
       commandsToRun = [{ ...lanes.relatedCommand(CWD, target, { split: splitCommand, shell }), layer: 'L2' }];
+      for (const step of acCommandSteps(runId)) {
+        commandsToRun.push({ ...splitCommand(step.text, shell || Boolean(step.shell)), layer: step.layer });
+      }
     } else if (texts.length === 0) {
       // C-02: no --cmd runs the cheapest-first plan (L1 build/typecheck/lint,
       // then L2 test_unit) and stops at the first failure.
@@ -4650,6 +4673,9 @@ async function handleVerify() {
           }
         } catch {
           // No frozen Goal yet; nothing extra to run.
+        }
+        for (const step of acCommandSteps(runId)) {
+          if (!plan.some((existing) => existing.text === step.text)) plan.push(step);
         }
       }
       // P-02: proofs from earlier Runs whose covered code this diff touches run again.
@@ -4728,6 +4754,51 @@ async function handleVerify() {
       if (json) console.log(JSON.stringify(result));
       else if (result.ok) log.success(`✓ final verification ${recordedFinal ? 'passed' : `not needed (${status.reason})`}; deliver next`);
       else log.error('Final verification failed; fix it before delivery.');
+      if (!result.ok) process.exitCode = 1;
+      return;
+    }
+    // AC proof after the verification gate: the gated bundle stays sealed and
+    // the AC command lands in ac-proof.json, bound to the same diff, so the
+    // Judge's AC_NOT_PROVEN fix works without a reopen.
+    const gatedTarget = loadRun(CWD, runId);
+    if (texts.length && gatedTarget.artifacts?.verification && ['VERIFIED', 'REVIEWED'].includes(gatedTarget.state)) {
+      const acStatusLib = require('../lib/ac-status.js');
+      let goal = null;
+      try {
+        goal = require('../lib/claimed-vs-reality.js').loadFrozenGoal(CWD, gatedTarget);
+      } catch {
+        goal = null;
+      }
+      const notAc = texts.filter((text) => !acStatusLib.isAcCommand(CWD, goal, text));
+      if (notAc.length) {
+        throw Object.assign(new Error(`Verification has already passed its gate; only an AC's own verify command can still be recorded (not: ${notAc.join(', ')}).`), {
+          code: 'VERIFICATION_ALREADY_GATED',
+          why: 'Gated evidence is sealed. AC commands go to ac-proof.json; anything else is new evidence for a new iteration.',
+          fix: `Pass only the AC commands \`gate judge\` lists, or, if the code must change, \`ai-engineering-loop run --reopen --run ${runId} --reason "<what changed>"\`.`
+        });
+      }
+      const proof = await recordVerificationCommands(CWD, {
+        runId,
+        commands: commandsToRun,
+        target: 'ac-proof',
+        fresh: process.argv.includes('--fresh'),
+        serial: process.argv.includes('--serial'),
+        ...(timeoutValue == null ? {} : { timeoutMs: parsePositiveIntegerArg('--timeout-ms', timeoutValue) })
+      });
+      const acStatus = goal ? acStatusLib.runAcStatuses(CWD, loadRun(CWD, runId), goal) : [];
+      const result = {
+        ok: proof.passed,
+        runId,
+        acProof: { path: proof.path, commands: proof.commands.map((c) => ({ command: c.command, exitCode: c.exitCode, reused: Boolean(c.reused) })) },
+        acStatus,
+        next: nextStepFor(runId)
+      };
+      if (json) console.log(JSON.stringify(result));
+      else if (result.ok) log.success(`✓ AC proof recorded in ${proof.path}; retry the gate that asked for it`);
+      else {
+        log.error('AC command failed on the gated diff; fix the change (run --reopen) or ESCALATE.');
+        for (const c of proof.commands) console.log(`- ${c.command}: exit ${c.exitCode}`);
+      }
       if (!result.ok) process.exitCode = 1;
       return;
     }
