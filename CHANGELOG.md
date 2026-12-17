@@ -4,6 +4,8 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 ## Unreleased
 
+## 4.4.3 - 2026-12-17
+
 ### Fixed
 - **Reopens that changed no code no longer burn iterations.** Runs reached the iteration ceiling mostly through `run --reopen` calls made only to record evidence or tidy the diff, so the person was asked to approve iteration 4 or more for work that was already done.
   - `verify` without `--cmd`, and `verify --related`, now also run each AC's own `verify.command`. One call proves the ACs.

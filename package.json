@@ -1,6 +1,6 @@
 {
   "name": "ai-engineering-loop",
-  "version": "4.4.2",
+  "version": "4.4.3",
   "description": "A visual workspace that helps AI coding agents plan, build, review, and ship reliable software.",
   "main": "bin/ai-engineering-loop.js",
   "bin": {
