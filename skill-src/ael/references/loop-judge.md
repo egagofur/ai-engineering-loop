@@ -7,6 +7,7 @@ Read when `gate review` says `judgeRequired`, on T2, or when acting on findings.
 - Spawn a fresh sibling Judge, wait, `budget record`, write `RUN_DIR/verdict.json` with `modelTier` and any `judgeFindings`, then `gate judge`. A gate failure overrides optimistic prose.
 - ITERATE under the recipe cap: fix in the parent, re-verify, spawn a **new** DA (never resume the previous child). At the cap or NO_PROGRESS, ESCALATE to the human and stop: `run --reopen` is refused there until the person approves (`escalation approve --by <person>`, then `run --reopen ... --by <person> --human-approved`).
 - Code changed after PASS (DA fixes, test fixes): `run --reopen --run <runId> --reason <what>` starts a new iteration; `gate maker` refuses to overwrite a judged diff (`docs iteration-policy`).
+- Reopen only when code must change. `AC_NOT_PROVEN`: `verify --cmd "<AC command>"` (no reopen). Before the verification gate, `gate maker --from-git` re-captures in the same iteration.
 
 ## Acting on findings (DA during ITERATE, or human MR/PR comments)
 
