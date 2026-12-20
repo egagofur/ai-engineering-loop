@@ -37,7 +37,18 @@
           "failedOnce": { "enum": ["yes", "no", "waived", "unknown"], "description": "From RUN_DIR/mutation.json: yes = the command failed with the change reverted." },
           "createdAt": { "type": "string", "format": "date-time" },
           "syncedAt": { "type": "string", "format": "date-time" },
-          "syncedRunId": { "type": "string", "minLength": 1 }
+          "syncedRunId": { "type": "string", "minLength": 1 },
+          "formal": {
+            "description": "Prove stage: rows proven by `ael prove run`. The model and its property files are also in covers, so the row goes stale when the code or the model changes.",
+            "type": "object",
+            "required": ["engine", "model", "properties"],
+            "additionalProperties": false,
+            "properties": {
+              "engine": { "enum": ["tla", "quint", "lean", "kani", "dafny", "lemmascript", "rattle", "external"] },
+              "model": { "type": "string", "minLength": 1 },
+              "properties": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+            }
+          }
         }
       }
     },

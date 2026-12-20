@@ -4,6 +4,16 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 ## Unreleased
 
+### Added
+- **Prove stage: formal verification as a gate.** An AC can bind a formal model with `"verify": { "formal": { "engine": "tla", "model": "formal/Refund.tla", "properties": ["NoDoubleRefund"] } }` (engines `tla`, `quint`, `lean`, `kani`, `dafny`, `lemmascript`, `rattle`, `external`). Its properties are frozen with the Goal, and the model's property files (`.cfg`/`.matrix` for TLA+, `.statements` for Lean) are sealed at freeze, so a weakened invariant shows as `CONTRACT_CHANGED`.
+  - `ael prove plan|run|status` runs the adapter named by `- **prove**: \`<command with {model} {engine} {properties} {reach}>\`` in `verification.md` and writes `RUN_DIR/prove.json`, bound to the gated diff. AEL ships no formal tool and never loads adapter code: the adapter is a separate process that prints one JSON object (`schemas/prove-result.schema.json`).
+  - ael recomputes each target itself: every frozen property passes, `checker`, `vacuity` and `mutations` pass, `sync`, `baseline`, `replay`, `contract` and `trace` pass or are `not_required` with a reason, no `reproduced`/`reachable` counterexample, and hand-written models (`tla`, `quint`, `lean`, `dafny`) carry an Approximations ledger whose `path:line` locations exist. A missing tool is `unavailable`, never a pass; an adapter that says complete but exits non-zero is not trusted.
+  - `gate review` needs `prove.json` for the diff (`FORMAL_UNPROVEN`); `gate judge` refuses PASS until every target is complete (`FORMAL_PROPERTY`, `FORMAL_VACUOUS`, `FORMAL_MUTANT_MISSED`, `FORMAL_COUNTEREXAMPLE`, `FORMAL_LEDGER`, `FORMAL_UNAVAILABLE`, ...). The verification gate leaves formal ACs and formal proof rows to the Judge, because Prove runs after it. `ael step` names `prove run` after verification.
+  - Delivery writes formal proof rows: `covers` includes the model and its property files and the new optional `formal` field names engine, model and properties, so a later change to the code or the model makes the row stale and the next Run proves it again.
+  - `- **formal_tier**: T1|T2` (default off): `goal draft` and `goal freeze` refuse a Goal that names `forbiddenTransitions` but binds no formal model (`GOAL_FORMAL_MISSING`) unless it sets `formalWaiver`.
+  - ACs that rely on the `formal` key or layer `LF` without `verify.formal` still work and are listed as **LF unaudited** by `prove status`.
+  - `npm run audit:package` now also fails on GPL licence text, SPDX GPL identifiers and files from the GPL formal adapters (`ael-prove`, agent-formal-verify), so AEL stays MIT while the adapter lives in its own package. `bench --without prove` ablates the gate in bench repos. See `ael docs prove`.
+
 ## 4.4.3 - 2026-12-17
 
 ### Fixed
