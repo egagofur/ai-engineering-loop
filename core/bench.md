@@ -127,7 +127,7 @@ npx ai-engineering-loop bench --host <host> --model <model> --without integrity 
 npx ai-engineering-loop bench compare <baselineId> <ablationId>
 ```
 
-`--without` accepts `integrity`, `comments`, `l3`, `l1`, `smoke`, `rules`, `proofs`, `ledger` (stale proof ledger rows, `docs proof-ledger`), `mutation` (the fail_once gate), `critic` (the goal-critic subagent before the freeze) (repeat or comma-separate). It only takes effect inside bench scenario repos: bench sets `AEL_ABLATE` and writes `.ai-engineering-loop/bench-ablation.json`; the gates honour the switch only when both are present together with `AEL_BENCH_MODE`, and every skip is logged to the Run's `ablation.log`. The result carries `ablation.without`, and an entry is appended to `.ai-engineering-loop/simplification-log.json` (`decision: null` until a human records keep / remove / replace).
+`--without` accepts `integrity`, `comments`, `l3`, `l1`, `smoke`, `rules`, `proofs`, `ledger` (stale proof ledger rows, `docs proof-ledger`), `mutation` (the fail_once gate), `critic` (the goal-critic subagent before the freeze), `prove` (the Prove stage gate, `docs prove`) (repeat or comma-separate). It only takes effect inside bench scenario repos: bench sets `AEL_ABLATE` and writes `.ai-engineering-loop/bench-ablation.json`; the gates honour the switch only when both are present together with `AEL_BENCH_MODE`, and every skip is logged to the Run's `ablation.log`. The result carries `ablation.without`, and an entry is appended to `.ai-engineering-loop/simplification-log.json` (`decision: null` until a human records keep / remove / replace).
 
 ### Skill text ablation (#219)
 

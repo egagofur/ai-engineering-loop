@@ -26,7 +26,7 @@ test('all built-in recipes validate in every declared mode', () => {
   const recipes = listRecipes(root);
   assert.deepEqual(
     recipes,
-    ['audit', 'bugfix', 'default', 'docs-light', 'high-risk', 'refactor']
+    ['audit', 'bugfix', 'default', 'docs-light', 'formal', 'high-risk', 'refactor']
       .map((id) => ({ id, source: 'builtin' }))
   );
   for (const { id } of recipes) {
@@ -49,7 +49,7 @@ test('default recipe compiles to the legacy safety gates deterministically', () 
   assert.deepEqual(first.loopGroups, [{
     id: 'engineering-loop',
     displayName: 'Build, verify, and review',
-    nodeIds: ['maker', 'verification', 'review', 'judge'],
+    nodeIds: ['maker', 'verification', 'prove', 'review', 'judge'],
     entryNodeId: 'maker',
     decisionNodeId: 'judge',
     repeatTargetId: 'maker',

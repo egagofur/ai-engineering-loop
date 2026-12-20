@@ -136,7 +136,9 @@ test('delivery writes a proof row that covers the production file, with its git 
   assert.ok(!JSON.stringify(ledger).includes('keeps every cent'), 'the ledger holds no command output');
   const schema = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'schemas', 'proof-ledger.schema.json'), 'utf8'));
   const rowSchema = schema.properties.rows.items;
-  assert.deepStrictEqual(Object.keys(row).sort(), Object.keys(rowSchema.properties).sort(), 'row fields match the schema');
+  // `formal` is optional: only rows proven by `ael prove run` carry it (tests/prove.test.js).
+  assert.deepStrictEqual(Object.keys(row).sort(), Object.keys(rowSchema.properties).filter((key) => key !== 'formal').sort(), 'row fields match the schema');
+  assert.ok(!rowSchema.required.includes('formal'));
   for (const field of rowSchema.required) assert.ok(row[field] != null, `${field} present`);
   assert.ok(rowSchema.properties.failedOnce.enum.includes(row.failedOnce));
   assert.match(row.covers[0].hash, new RegExp(rowSchema.properties.covers.items.properties.hash.pattern));

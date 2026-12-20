@@ -4041,6 +4041,13 @@ function handleGoal() {
       if (propertyProblem) {
         throw Object.assign(new Error(propertyProblem.message), { code: propertyProblem.code, why: propertyProblem.why, fix: propertyProblem.fix, details: propertyProblem.suggestions.map((id) => `${id} reads like a pure function or parser`) });
       }
+      // Prove stage: at formal_tier, forbidden transitions need a formal model.
+      const formalProblem = require('../lib/prove.js').formalRequirementProblem(CWD, draftGoal, draftTier);
+      if (formalProblem) {
+        throw Object.assign(new Error(formalProblem.message), { code: formalProblem.code, why: formalProblem.why, fix: formalProblem.fix, details: formalProblem.details });
+      }
+      const formalHint = require('../lib/prove.js').invariantHint(draftGoal);
+      if (formalHint) extra.formalHint = formalHint;
       const propertyHints = draftTier === 'T2' ? propertyLib.propertySuggestions(draftGoal) : [];
       if (propertyHints.length) extra.propertyHint = { acs: propertyHints, text: `${propertyHints.join(', ')} read${propertyHints.length === 1 ? 's' : ''} like a pure function or parser; a property check ("verify": { "key": "property" }) tries inputs nobody listed. Advisory.` };
       const draftFile = argValue('--file');
@@ -4683,6 +4690,8 @@ async function handleVerify() {
         try {
           const ledgerLib = require('../lib/proof-ledger.js');
           for (const { row } of ledgerLib.touchedRows(CWD, loadRun(CWD, runId))) {
+            // Formal rows are re-proved by `ael prove run` after the verification gate.
+            if (ledgerLib.isFormalRow(row)) continue;
             if (!plan.some((step) => step.text === row.command)) plan.push({ layer: row.layer || 'L2', text: row.command, ...(/[|&;<>()$`]/.test(row.command) ? { shell: true } : {}) });
           }
         } catch {

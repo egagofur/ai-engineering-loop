@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
   "id": "default",
-  "version": 2,
-  "description": "The existing Maker, verification, Devil's Advocate, Judge, and delivery workflow.",
+  "version": 3,
+  "description": "The existing Maker, verification, Devil's Advocate, Judge, and delivery workflow, with Prove when the Goal binds a formal model.",
   "compatibleModes": ["ASSISTED", "UNATTENDED"],
   "loopGroups": [
     {
       "id": "engineering-loop",
       "displayName": "Build, verify, and review",
-      "nodeIds": ["maker", "verification", "review", "judge"],
+      "nodeIds": ["maker", "verification", "prove", "review", "judge"],
       "entryNodeId": "maker",
       "decisionNodeId": "judge",
       "repeatTargetId": "maker",
@@ -36,9 +36,19 @@
       "dependsOn": ["maker"]
     },
     {
+      "id": "prove",
+      "type": "prove",
+      "dependsOn": ["verification"],
+      "when": {
+        "field": "run.formal",
+        "operator": "equals",
+        "value": true
+      }
+    },
+    {
       "id": "review",
       "type": "devil-advocate",
-      "dependsOn": ["verification"]
+      "dependsOn": ["prove"]
     },
     {
       "id": "judge",

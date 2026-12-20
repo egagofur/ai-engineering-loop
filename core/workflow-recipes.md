@@ -19,11 +19,12 @@ The package includes:
 
 | Recipe | Purpose | Modes |
 | --- | --- | --- |
-| `default` | Existing production safety loop | `ASSISTED`, `UNATTENDED` |
+| `default` | Existing production safety loop, with Prove when the Goal binds a formal model | `ASSISTED`, `UNATTENDED` |
 | `audit` | Read-only structured analysis | `REPORT_ONLY` |
 | `bugfix` | Root-cause-first repair | `ASSISTED`, `UNATTENDED` |
 | `docs-light` | Bounded documentation change | `ASSISTED`, `UNATTENDED` |
-| `high-risk` | Blast-radius analysis and pre-mutation approval | `ASSISTED`, `UNATTENDED` |
+| `formal` | Critical code: blast-radius analysis, plan approval and a Prove stage that always runs | `ASSISTED`, `UNATTENDED` |
+| `high-risk` | Blast-radius analysis and pre-mutation approval, with Prove when the Goal binds a formal model | `ASSISTED`, `UNATTENDED` |
 | `refactor` | Behavior-baseline-first refactor | `ASSISTED`, `UNATTENDED` |
 
 ## Safety backbone
@@ -34,6 +35,7 @@ The graph compiler fails closed.
 - `ASSISTED` and `UNATTENDED` require the ordered backbone `goal-contract → maker → verification → devil-advocate → judge → delivery`.
 - `ASSISTED` additionally requires human approval after Judge and before delivery.
 - Required safety nodes cannot be conditional.
+- An optional `prove` node must depend on `verification`, and `devil-advocate` must depend on it. Its `when` may read only `run.formal` or `run.tier`, and it completes only through `prove run` (see [Prove](./prove.md)).
 - `report` and `delivery` are graph terminals. Every node must lead to one terminal.
 - Cycles, duplicate singleton safety nodes, missing dependencies, unknown node types, and incompatible modes are invalid.
 
@@ -51,6 +53,7 @@ Dependencies may include additional nodes between required stages. A custom anal
 | `artifact-check` | Deterministic artifact assertion | No | No | No |
 | `maker` | Implementation | Yes | Yes | No |
 | `verification` | Evidence collection | No | No | No |
+| `prove` | Formal verification of the gated diff (`prove run`) | No | No | No |
 | `devil-advocate` | Adversarial review | Yes | No | No |
 | `judge` | Independent verdict | Yes | No | No |
 | `report` | Read-only terminal | No | No | No |

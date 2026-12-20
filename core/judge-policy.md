@@ -55,6 +55,7 @@ The Judge renders decisions based strictly on **Validity + Severity**, then **re
   6. AC source is **only** the Goal Contract file given to the Judge. Chat agreement is not an AC. `CONTEXT_ISOLATION_ONLY` does not relax this.
   7. Evidence is for the artifact the AC names (sample path, seam, verification command). A `/tmp` build is not proof of a different user-facing file.
   8. Source `grep` of implementation files is not AC proof (`policies/tdd-policy.md`).
+  9. Every formal target the Goal (or a touched formal proof row) binds is `complete` in `prove.json` for the gated diff; the CLI recomputes this from the adapter's JSON (`ael docs prove`).
 
 ---
 

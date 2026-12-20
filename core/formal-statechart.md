@@ -2,6 +2,8 @@
 
 How to prove a risky user flow with a model checker and feed the result into AEL's gates. AEL ships none of this tooling; it only recognises the evidence (card C-25).
 
+This page wires a model checker as the `formal` key, which proves an AC by exit code only (`prove status` lists such ACs as LF unaudited). To have AEL check the properties themselves, their vacuity, mutations, staleness and an Approximations ledger, bind the model with `verify.formal` and run it through the Prove stage instead (`docs prove`); `/statechart` can be the adapter behind `- **prove**:` once it prints the prove JSON.
+
 ## When it is worth it
 
 Use it for flows where a wrong state is expensive and hard to see in unit tests: payments and refunds, sync across devices, retries with leases, notification fan-out, multi-step approvals. For an ordinary screen flow, the Goal `flow` diagram (below) is enough.

@@ -188,7 +188,7 @@ Specs such as the grill, TDD, and runtime-safety policies ship inside the packag
 
 ## Create workflows that fit your team
 
-Start from a built-in recipe (`default`, `bugfix`, `refactor`, `high-risk`, `docs-light`, `audit`) or author your own as a file:
+Start from a built-in recipe (`default`, `bugfix`, `refactor`, `high-risk`, `formal`, `docs-light`, `audit`) or author your own as a file:
 
 ```bash
 npx ai-engineering-loop recipe clone bugfix team-bugfix   # writes .ai-engineering-loop/recipes/team-bugfix.json
@@ -226,6 +226,8 @@ To measure what AEL adds, run the same scenarios once more with `--control` (no 
 ### Proofs that outlive the Run
 
 Every delivered AC proven by a command is recorded in `.ai-engineering-loop/proofs.json` with a hash of the code it covers. When a later change touches that code, AEL runs the proof again before the change can pass, and `ael proofs status --check` flags proofs whose code changed outside a Run. `ael verify mutate` shows each AC check fails on the old code and on small planted bugs; new projects require it at T2. See [Proof ledger](core/proof-ledger.md).
+
+For rules tests can only sample (a refund that must never happen twice, a lease two workers must never both hold), an AC can rest on a formal model instead. `ael prove run` hands the model to an adapter you install (TLA+, Lean 4, Kani and more), then checks the result itself: every frozen property holds, none holds vacuously, each catches a planted bug, and the model states how far it is from the code. The Judge refuses PASS until every model is complete. See [Prove](core/prove.md).
 
 ## Safety without the scary dashboard
 

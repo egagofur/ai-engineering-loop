@@ -70,7 +70,13 @@
     <div class="fact"><dt>Merge request</dt><dd>{#if record && record.mr}<a class="linkbtn" href={record.mr.url} target="_blank" rel="noopener noreferrer">!{record.mr.iid || 'open'}</a>{:else}None yet{/if}</dd></div>
     <div class="fact"><dt>Judge</dt><dd>{(record && record.verdict) || 'Not judged yet'}</dd></div>
     <div class="fact"><dt>Findings</dt><dd>{#if record && record.findings}{record.findings.total} found{#if record.findings.blocking} · <span class="tag is-bad">{record.findings.blocking} blocking</span>{/if}{:else}No review yet{/if}</dd></div>
+    <div class="fact"><dt>Formal proof</dt><dd>{#if detail && detail.formal}{detail.formal.complete} of {detail.formal.targets.length} complete{#if !detail.formal.bound} · <span class="tag is-bad">older diff</span>{/if}{:else}Not used{/if}</dd></div>
   </dl>
+  {#if detail && detail.formal && detail.formal.targets.length}
+    <dl class="kv mt-14">
+      {#each detail.formal.targets as target (target.model)}<dt class="mono">{target.model}</dt><dd>{target.engine} · {target.status === 'complete' ? 'complete' : target.status}{#if target.problems.length} · <span class="tag is-bad">{target.problems.join(', ')}</span>{/if}</dd>{/each}
+    </dl>
+  {/if}
 
   <RunChanges {projectId} {runId} />
 

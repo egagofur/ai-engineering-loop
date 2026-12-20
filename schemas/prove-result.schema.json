@@ -1,0 +1,150 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/egagofur/ai-engineering-loop/schemas/prove-result.schema.json",
+  "title": "AI Engineering Loop Prove Adapter Result",
+  "description": "The one JSON object a prove adapter (the `prove` command in verification.md, e.g. the separate ael-prove package) prints on stdout for one target. ael reads only this object; diagnostics go to stderr. Exit 0 only when status is complete, 3 when a required tool is unavailable.",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "status"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "status": {
+      "enum": [
+        "complete",
+        "incomplete",
+        "unavailable"
+      ],
+      "description": "The adapter's own verdict. ael recomputes its verdict from properties, checks and approximations and never trusts this field alone."
+    },
+    "engine": {
+      "type": "string"
+    },
+    "properties": {
+      "type": "array",
+      "description": "Every property the adapter checked. Each property frozen in the Goal must appear with status pass.",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "status"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "enum": [
+              "pass",
+              "fail",
+              "unavailable",
+              "not_checked"
+            ]
+          },
+          "counterexample": {
+            "type": "object",
+            "required": [
+              "label"
+            ],
+            "properties": {
+              "label": {
+                "enum": [
+                  "reproduced",
+                  "reachable",
+                  "model-only"
+                ],
+                "description": "reproduced: a test fails on the code; reachable: shipped settings permit the trace; model-only: it needs settings the code never uses or an over/divergent approximation. reproduced and reachable block Judge PASS."
+              },
+              "steps": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "The trace mapped to code events, e.g. 'src/pay/refund.ts:42 markRefunded'."
+              }
+            }
+          }
+        }
+      }
+    },
+    "checks": {
+      "type": "object",
+      "description": "Integrity checks. checker, vacuity and mutations must pass; the others pass or are not_required with a reason.",
+      "propertyNames": {
+        "enum": [
+          "checker",
+          "vacuity",
+          "mutations",
+          "sync",
+          "baseline",
+          "replay",
+          "contract",
+          "trace"
+        ]
+      },
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "enum": [
+              "pass",
+              "fail",
+              "unavailable",
+              "not_required",
+              "not_checked"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "approximations": {
+      "type": "array",
+      "description": "Required for hand-written models (tla, quint, lean, dafny): how each modelled construct relates to the code. ael checks that every location exists.",
+      "items": {
+        "type": "object",
+        "required": [
+          "class",
+          "declaration",
+          "location"
+        ],
+        "properties": {
+          "class": {
+            "enum": [
+              "exact",
+              "over",
+              "under",
+              "divergent"
+            ]
+          },
+          "declaration": {
+            "type": "string"
+          },
+          "location": {
+            "type": "string",
+            "pattern": "^.+:[0-9]+(-[0-9]+)?$"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "bounds": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "What a pass leaves open: matrix sizes, unwind bounds, integer widths."
+    }
+  }
+}
