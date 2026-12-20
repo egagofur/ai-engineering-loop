@@ -4044,8 +4044,10 @@ function handleGoal() {
       // Prove stage: at formal_tier, forbidden transitions need a formal model.
       const formalProblem = require('../lib/prove.js').formalRequirementProblem(CWD, draftGoal, draftTier);
       if (formalProblem) {
-        throw Object.assign(new Error(formalProblem.message), { code: formalProblem.code, why: formalProblem.why, fix: formalProblem.fix });
+        throw Object.assign(new Error(formalProblem.message), { code: formalProblem.code, why: formalProblem.why, fix: formalProblem.fix, details: formalProblem.details });
       }
+      const formalHint = require('../lib/prove.js').invariantHint(draftGoal);
+      if (formalHint) extra.formalHint = formalHint;
       const propertyHints = draftTier === 'T2' ? propertyLib.propertySuggestions(draftGoal) : [];
       if (propertyHints.length) extra.propertyHint = { acs: propertyHints, text: `${propertyHints.join(', ')} read${propertyHints.length === 1 ? 's' : ''} like a pure function or parser; a property check ("verify": { "key": "property" }) tries inputs nobody listed. Advisory.` };
       const draftFile = argValue('--file');

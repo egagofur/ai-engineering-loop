@@ -505,3 +505,51 @@ test('the receipt carries the formal block, and verify-receipt refuses an incomp
   fs.writeFileSync(file, JSON.stringify(stale));
   assert.ok(codesOf().includes('FORMAL_STALE'));
 });
+
+test('goal draft proposes one invariant and one reach state per forbidden transition', () => {
+  const flowGoal = (criteria, extra = {}) => goal(criteria, {
+    flow: [{ from: 'Placed', event: 'ship', to: 'Shipped' }, { from: 'Placed', event: 'cancel', to: 'Cancelled' }, { from: 'Shipped', event: 'deliver', to: 'Delivered' }],
+    forbiddenTransitions: [{ from: 'Shipped', event: 'cancel' }],
+    ...extra
+  });
+  const plain = flowGoal([{ id: 'AC-1', statement: 's', evidenceRequired: 'e', failureCases: ['f'] }]);
+  const [suggestion] = prove.invariantSuggestions(plain);
+  assert.deepStrictEqual({ property: suggestion.property, reach: suggestion.reach, covered: suggestion.covered }, { property: 'NoCancelFromShipped', reach: 'AtShipped', covered: false });
+  assert.strictEqual(suggestion.tla, 'NoCancelFromShipped == ~(prevState = "Shipped" /\\ lastEvent = "cancel")');
+  assert.strictEqual(suggestion.quint, 'val NoCancelFromShipped = not(prevState == "Shipped" and lastEvent == "cancel")');
+  const hint = prove.invariantHint(plain);
+  assert.deepStrictEqual(hint.binding.verify.formal, { engine: 'tla', model: 'formal/<Name>.tla', properties: ['NoCancelFromShipped'], reach: ['AtShipped'] });
+  assert.match(hint.text, /Shipped --cancel--> forbidden: property NoCancelFromShipped, reach AtShipped/);
+
+  // A bound model that already checks both needs no hint; one that misses the reach state still gets it, without a new binding.
+  const covered = flowGoal([formalAc({ properties: ['NoCancelFromShipped'], reach: ['AtShipped'] })]);
+  assert.strictEqual(prove.invariantHint(covered), null);
+  const partly = prove.invariantHint(flowGoal([formalAc({ properties: ['NoCancelFromShipped'] })]));
+  assert.strictEqual(partly.binding, undefined);
+  assert.deepStrictEqual(partly.suggestions.map((item) => [item.covered, item.reachCovered]), [[true, false]]);
+  assert.strictEqual(prove.invariantHint(goal()), null);
+
+  // At formal_tier the refusal names the same invariants.
+  const root = tempRepo();
+  fs.appendFileSync(path.join(root, '.ai-engineering-loop', 'verification.md'), '- **formal_tier**: T1\n');
+  const problem = prove.formalRequirementProblem(root, plain, 'T1');
+  assert.match(problem.fix, /"properties": \["NoCancelFromShipped"\], "reach": \["AtShipped"\]/);
+  assert.deepStrictEqual(problem.details, ['NoCancelFromShipped == ~(prevState = "Shipped" /\\ lastEvent = "cancel")    (Quint: val NoCancelFromShipped = not(prevState == "Shipped" and lastEvent == "cancel"))']);
+
+  // The CLI answers it as formalHint.
+  const { spawnSync, execFileSync } = require('child_process');
+  const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'ael-formal-hint-'));
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ael-formal-hint-home-'));
+  const env = { ...process.env, HOME: home, USERPROFILE: home, AEL_HOME: home, AEL_GOAL_FREEZE_OK: '1', AEL_NO_UPDATE_NOTICE: '1' };
+  const cli = (...args) => spawnSync(process.execPath, [path.join(__dirname, '..', 'bin', 'ai-engineering-loop.js'), ...args], { cwd: repo, env, encoding: 'utf8' });
+  execFileSync('git', ['init', '-q'], { cwd: repo });
+  fs.writeFileSync(path.join(repo, 'package.json'), '{ "name": "p", "private": true }\n');
+  execFileSync('git', ['add', '-A'], { cwd: repo });
+  execFileSync('git', ['-c', 'user.email=a@b.c', '-c', 'user.name=t', 'commit', '-qm', 'init'], { cwd: repo });
+  assert.strictEqual(cli('init').status, 0);
+  const runId = JSON.parse(cli('run', '--json', '--new', '--tier', 'T1', '--tier-reason', 'test', 'Orders cannot be cancelled after shipping').stdout).runId;
+  fs.writeFileSync(path.join(repo, '.ai-engineering-loop', 'goal-draft.json'), JSON.stringify({ ...plain, runId, restatement: { problem: 'p', doneWhen: 'd', failIf: 'f', unknowns: 'None.' }, acceptanceCriteria: [{ id: 'AC-1', statement: 'A shipped order is never cancelled', evidenceRequired: 'node --test exit 0', failureCases: ['cancel after ship'], verify: { command: 'node --test' } }] }));
+  const drafted = cli('goal', 'draft', '--run', runId, '--file', '.ai-engineering-loop/goal-draft.json', '--revision', '0', '--json');
+  assert.strictEqual(drafted.status, 0, drafted.stdout + drafted.stderr);
+  assert.deepStrictEqual(JSON.parse(drafted.stdout).formalHint.suggestions.map((item) => item.property), ['NoCancelFromShipped']);
+});

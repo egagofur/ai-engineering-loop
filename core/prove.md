@@ -126,6 +126,18 @@ Gates:
 
 `- **formal_tier**: T2` (or `T1`, default `off`) makes `goal draft` and `goal freeze` refuse a Goal that names `forbiddenTransitions` but binds no formal model (`GOAL_FORMAL_MISSING`), unless the Goal sets `formalWaiver: "<why>"`. A forbidden transition a person decided on is an invariant; tests only sample it.
 
+## Invariants from forbidden transitions
+
+A Goal with a `flow` can list `forbiddenTransitions`, the state and event pairs a person ruled out. `goal draft` answers `formalHint` with one invariant and one reach state for each pair that no bound model checks yet, for example `Shipped --cancel-->` becomes:
+
+```
+NoCancelFromShipped == ~(prevState = "Shipped" /\ lastEvent = "cancel")   \* TLA+
+val NoCancelFromShipped = not(prevState == "Shipped" and lastEvent == "cancel")   // Quint
+AtShipped == state = "Shipped"   \* reach: the state must be reachable, or the invariant holds vacuously
+```
+
+The model records `prevState` and `lastEvent` on every step, so each forbidden transition is a plain state invariant that is checked on every state and can be mutation-tested (plant the forbidden step in `<model>.mutations.json`). When no AC binds a model yet, the hint also carries a `verify.formal` block to start from. The hint is advisory; with `formal_tier` set, the `GOAL_FORMAL_MISSING` refusal lists the same definitions.
+
 ## What stays unproven
 
 A complete result proves the stated properties of the model under its assumptions and bounds. It does not prove that the properties are the ones you want (the Goal freeze does that), that the model matches the code beyond what the Approximations ledger and the trace check show, or anything about sizes outside the matrix, memory ordering below a mutex, floating point, dependencies or infrastructure. For ordinary JavaScript and TypeScript there is no checker that proves the code itself the way Kani does for Rust: model the critical part (TLA+, Quint, Lean), bridge it with a trace check, or write small contract-carrying functions in LemmaScript or Dafny. An adapter running as the same user can still lie or edit its own records; AEL limits what it trusts to recorded JSON and its own recomputation, the same limit the contract seal has.
