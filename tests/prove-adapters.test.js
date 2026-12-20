@@ -196,6 +196,23 @@ test('a missing tool is unavailable (exit 3), never a pass', () => {
   assert.strictEqual(value.properties[0].status, 'unavailable');
 });
 
+test('Quint on a Java that is too old, or without Java, is unavailable (exit 3) with the reason, not a failed check', () => {
+  const root = repo();
+  quintModel(root);
+  const java17 = fakeTool(root, 'quint-java17', `
+console.error('Exception in thread "main" java.lang.UnsupportedClassVersionError: at/forsyte/apalache/tla/Tool has been compiled by a more recent version of the Java Runtime (class file version 65.0), this version of the Java Runtime only recognizes class file versions up to 61.0');
+console.log('error: TLC error');
+process.exit(1);
+`);
+  const old = adapter(root, ['quint', 'formal/Counter.qnt', '--properties', 'Bounded', '--reach', 'AtTop'], { AEL_QUINT: java17 });
+  assert.strictEqual(old.value.status, 'unavailable');
+  assert.strictEqual(old.exitCode, 3);
+  assert.strictEqual(old.value.checks.checker.reason, "Java 17 is too old: Quint's Apalache needs Java 21 or newer; point JAVA_HOME and PATH at a JDK 21");
+  assert.strictEqual(old.value.checks.mutations.status, 'unavailable');
+  assert.match(quint.javaProblem('The operation couldn’t be completed. Unable to locate a Java Runtime.'), /Java was not found/);
+  assert.strictEqual(quint.javaProblem('[ok] No violation found (5ms).'), null);
+});
+
 test('Dafny: each property is verified on its own, and a proof from contradictory assumptions is vacuous', () => {
   const root = repo();
   fs.writeFileSync(path.join(root, 'formal', 'Abs.dfy'), `${header(root)}function Abs(x: int): int { if x < 0 then -x else x }\nlemma AbsNonNeg(x: int) ensures Abs(x) >= 0 {}\nlemma AbsVac(x: int) requires x > 0 && x < 0 ensures Abs(x) == 7 {}\n`);

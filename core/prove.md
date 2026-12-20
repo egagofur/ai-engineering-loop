@@ -68,7 +68,7 @@ Placeholders (`{model}`, `{engine}`, `{properties}`, `{reach}`, and `{base}`, th
 
 | Engine | Tool it runs | Properties | vacuity | mutations | sync |
 |---|---|---|---|---|---|
-| `quint` | `quint verify --backend=tlc` (every reachable state, via TLC) | `val`/`def` invariants, `temporal` properties | each `reach` name must be reached (`--observation`); none given is a failure | `<model>.mutations.json` | `// Source read at:` header |
+| `quint` | `quint verify --backend=tlc` (every reachable state, via TLC); needs Java 21 or newer for Apalache | `val`/`def` invariants, `temporal` properties | each `reach` name must be reached (`--observation`); none given is a failure | `<model>.mutations.json` | `// Source read at:` header |
 | `dafny` | `dafny verify --filter-symbol=<property>.` per property | a lemma, method or function whose contract is the property | `--warn-contradictory-assumptions`: a proof from impossible hypotheses fails | `<model>.mutations.json` | `// Source read at:` header |
 | `lemmascript` | `lsc check`, then `dafny verify` on the generated `.dfy` | Dafny symbols such as `abs_ensures` | as Dafny | `<file.ts>.mutations.json`, re-translated with `lsc regen` | `lsc check`: the `.dfy` must still be the translation of the TypeScript |
 
@@ -82,7 +82,7 @@ A hand-written model (Quint, Dafny) starts with a header in `//` comments:
 // - over amount src/refund.ts:30 JS numbers modelled as unbounded integers
 ```
 
-`<model>.mutations.json` lists planted bugs, `[{ "name": "off-by-one", "find": "x < 3", "replace": "x <= 3" }]`; each `find` must occur once, and every mutant must make a frozen property fail. `baseline` compares each frozen property's definition (for LemmaScript, every `//@` annotation) with `{base}`: a changed or removed one fails, a new one does not. `--trace-cmd "<command>"` runs a trace check you name (for Quint, a quint-connect test); without it `trace` is `not_required` with that reason. Tools are found on `PATH`, or named with `--quint`, `--dafny`, `--lsc`, `--solver-path` (Z3) or `AEL_QUINT`, `AEL_DAFNY`, `AEL_LSC`, `AEL_DAFNY_SOLVER`. Every tool call runs in a temporary copy of the target's folder, so the repository is not written (Quint's `_apalache-out/`, LemmaScript's `.dfy.gen`). A missing tool makes the target `unavailable` (exit 3).
+`<model>.mutations.json` lists planted bugs, `[{ "name": "off-by-one", "find": "x < 3", "replace": "x <= 3" }]`; each `find` must occur once, and every mutant must make a frozen property fail. `baseline` compares each frozen property's definition (for LemmaScript, every `//@` annotation) with `{base}`: a changed or removed one fails, a new one does not. `--trace-cmd "<command>"` runs a trace check you name (for Quint, a quint-connect test); without it `trace` is `not_required` with that reason. Tools are found on `PATH`, or named with `--quint`, `--dafny`, `--lsc`, `--solver-path` (Z3) or `AEL_QUINT`, `AEL_DAFNY`, `AEL_LSC`, `AEL_DAFNY_SOLVER`. Every tool call runs in a temporary copy of the target's folder, so the repository is not written (Quint's `_apalache-out/`, LemmaScript's `.dfy.gen`). A missing tool makes the target `unavailable` (exit 3), and so does a Java too old for Quint's Apalache: the reason names the Java version found and the one needed. On macOS with Homebrew, `export JAVA_HOME="$(brew --prefix openjdk@21)"; export PATH="$JAVA_HOME/bin:$PATH"` in the shell that runs ael is enough.
 
 ### ael-prove for TLA+, Lean 4 and Kani
 
