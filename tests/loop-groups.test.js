@@ -19,7 +19,7 @@ function recipeFixture() {
   recipe.loopGroups = [{
     id: 'build-loop',
     displayName: 'Build quality',
-    nodeIds: ['maker', 'verification', 'review', 'judge'],
+    nodeIds: ['maker', 'verification', 'prove', 'review', 'judge'],
     entryNodeId: 'maker',
     decisionNodeId: 'judge',
     repeatTargetId: 'maker',

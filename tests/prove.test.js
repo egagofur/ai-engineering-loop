@@ -394,3 +394,114 @@ test('ael prove plan, run and status from the command line', () => {
   const unknown = cli(root, 'explode');
   assert.notStrictEqual(unknown.status, 0);
 });
+
+test('a recipe prove node runs when the Goal binds a model, and only prove run completes it', () => {
+  const { compileRecipe, loadRecipe } = require('../lib/recipe.js');
+  const runtime = require('../lib/workflow-runtime.js');
+  const start = (g) => {
+    const root = tempRepo();
+    fs.rmSync(path.join(root, '.ai-engineering-loop', 'runs'), { recursive: true, force: true });
+    const plan = compileRecipe(loadRecipe(root, 'default').recipe, { mode: 'ASSISTED' });
+    const workflow = runtime.createWorkflowBundle(plan, RUN, { run: { runId: RUN, mode: 'ASSISTED', state: 'STARTED', iteration: 1, task: 'fixture' } });
+    createRun(root, { runId: RUN, mode: 'ASSISTED', task: 'fixture', workflow });
+    write(root, 'goal-contract.json', g);
+    runtime.applyWorkflowGate(root, 'goal', { runId: RUN });
+    const diffHash = hashFile(write(root, 'diff.patch', DIFF));
+    runtime.applyWorkflowGate(root, 'maker', { runId: RUN });
+    write(root, 'verification.json', { schemaVersion: 1, runId: RUN, gitRevision: getGitRevision(root), diffHash, commands: [{ command: 'node --test', executionIdentity: 'p', startTime: '2026-01-01T00:00:00.000Z', endTime: '2026-01-01T00:00:01.000Z', exitCode: 0, stdout: '1 test passed', timeoutStatus: 'COMPLETED', testCounts: { passed: 1, failed: 0 } }] });
+    runtime.applyWorkflowGate(root, 'verification', { runId: RUN });
+    write(root, 'findings.json', { schemaVersion: 1, runId: RUN, diffHash, findings: [] });
+    return root;
+  };
+  const node = (root, id) => runtime.loadWorkflow(root, RUN).state.nodes[id];
+
+  // A Goal without a formal model skips the node; review follows verification.
+  const plain = start(goal([{ id: 'AC-1', statement: 's', evidenceRequired: 'e', failureCases: ['f'], verify: { property: 'node --test' } }]));
+  assert.strictEqual(loadRun(plain, RUN).formalBinding.formal, false);
+  assert.strictEqual(node(plain, 'prove').status, 'SKIPPED');
+  assert.strictEqual(node(plain, 'review').status, 'READY');
+
+  const root = start(goal());
+  assert.strictEqual(loadRun(root, RUN).formalBinding.formal, true);
+  assert.strictEqual(node(root, 'prove').status, 'READY');
+  assert.throws(() => runtime.applyWorkflowGate(root, 'review', { runId: RUN }), (err) => err.code === 'NODE_NOT_READY' && /prove run/.test(err.fix));
+  assert.throws(() => runtime.completeWorkflowNode(root, 'prove', { runId: RUN }), (err) => err.code === 'WRONG_NODE_EXECUTOR' && /prove run/.test(err.fix));
+
+  fakeAdapter(root, result({ status: 'incomplete', properties: [{ name: 'NoDoubleRefund', status: 'fail' }] }), 1);
+  prove.runProve(root, loadRun(root, RUN), goal());
+  assert.strictEqual(node(root, 'prove').status, 'READY');
+  assert.strictEqual(node(root, 'prove').reason, `prove incomplete: ${MODEL}`);
+
+  fakeAdapter(root, result());
+  prove.runProve(root, loadRun(root, RUN), goal());
+  assert.strictEqual(node(root, 'prove').status, 'PASSED');
+  assert.strictEqual(node(root, 'review').status, 'READY');
+  assert.strictEqual(runtime.applyWorkflowGate(root, 'review', { runId: RUN }).run.state, RUN_STATES.REVIEWED);
+});
+
+test('recipes place prove between verification and review, and recipe formal needs a bound model', () => {
+  const { loadRecipe, validateRecipe } = require('../lib/recipe.js');
+  const root = tempRepo();
+  const base = loadRecipe(root, 'formal').recipe;
+  assert.deepStrictEqual(validateRecipe(base, { mode: 'ASSISTED' }).errors, []);
+  const raw = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'recipes', 'formal.json'), 'utf8'));
+  assert.strictEqual(base.nodes.find((item) => item.type === 'prove').when, undefined);
+  const variant = (change) => {
+    const copy = JSON.parse(JSON.stringify(raw));
+    change(copy.nodes);
+    return validateRecipe(copy, { mode: 'ASSISTED' });
+  };
+  const early = variant((nodes) => {
+    nodes.find((item) => item.id === 'prove').dependsOn = ['maker'];
+    nodes.find((item) => item.id === 'review').dependsOn = ['verification', 'prove'];
+  });
+  assert.ok(early.errors.includes('prove must depend on verification') && early.codes.includes('BACKBONE_PROVE_PLACEMENT'));
+  const bypass = variant((nodes) => { nodes.find((item) => item.id === 'review').dependsOn = ['verification']; });
+  assert.ok(bypass.errors.includes('devil-advocate must depend on prove'));
+  const skipped = variant((nodes) => { nodes.find((item) => item.id === 'prove').when = { field: 'run.task', operator: 'contains', value: 'docs' }; });
+  assert.ok(skipped.errors.some((line) => /prove node may only read run.formal or run.tier/.test(line)));
+
+  const noModel = goal([{ id: 'AC-1', statement: 's', evidenceRequired: 'e', failureCases: ['f'] }]);
+  const { compileRecipe } = require('../lib/recipe.js');
+  const runtime = require('../lib/workflow-runtime.js');
+  fs.rmSync(path.join(root, '.ai-engineering-loop', 'runs'), { recursive: true, force: true });
+  const plan = compileRecipe(base, { mode: 'ASSISTED' });
+  createRun(root, { runId: RUN, mode: 'ASSISTED', task: 'fixture', workflow: runtime.createWorkflowBundle(plan, RUN, { run: { runId: RUN, mode: 'ASSISTED', state: 'STARTED', iteration: 1, task: 'fixture' } }) });
+  const problem = prove.recipeFormalProblem(root, loadRun(root, RUN), noModel);
+  assert.strictEqual(problem.code, 'GOAL_FORMAL_MISSING');
+  assert.match(problem.message, /Recipe formal always runs Prove/);
+  assert.strictEqual(prove.recipeFormalProblem(root, loadRun(root, RUN), goal()), null);
+});
+
+test('the receipt carries the formal block, and verify-receipt refuses an incomplete or stale proof', () => {
+  const receipts = require('../lib/receipt.js');
+  const root = tempRepo();
+  const diffHash = verifiedRun(root);
+  fakeAdapter(root, result());
+  prove.runProve(root, loadRun(root, RUN), goal());
+  write(root, 'findings.json', { schemaVersion: 1, runId: RUN, diffHash, findings: [] });
+  applyGate(root, 'review');
+  write(root, 'verdict.json', { schemaVersion: 1, runId: RUN, verdict: 'PASS', reason: 'r', action: 'a' });
+  applyGate(root, 'judge');
+  const receipt = receipts.buildReceipt(root, { runId: RUN, head: 'abc123' });
+  assert.ok(receipt.artifacts.some((item) => item.name === 'prove'));
+  assert.deepStrictEqual(receipt.formal.targets[0].properties, [{ name: 'NoDoubleRefund', status: 'pass' }]);
+  assert.strictEqual(receipt.formal.status, 'complete');
+  assert.strictEqual(receipt.formal.bound, true);
+  const ac = receipt.acceptanceCriteria[0];
+  assert.deepStrictEqual(ac.evidence.find((item) => item.type === 'formal'), { type: 'formal', model: MODEL, engine: 'tla', status: 'complete' });
+  assert.ok(!(ac.missing || []).some((line) => /formal|Prove/.test(line)));
+  assert.match(receipts.renderReceiptMarkdown(receipt), /### Formal verification\n\n- ✅ tla `formal\/Refund\.tla` complete: NoDoubleRefund pass/);
+
+  // A receipt that claims an incomplete proof, or one for another diff, does not verify.
+  const tampered = { ...receipt, formal: { ...receipt.formal, status: 'incomplete', targets: [{ ...receipt.formal.targets[0], status: 'incomplete' }] } };
+  tampered.digest = receipts.receiptDigest(tampered);
+  const file = path.join(root, '.ai-engineering-loop', 'runs', RUN, 'receipt.json');
+  fs.writeFileSync(file, JSON.stringify(tampered));
+  const codesOf = () => receipts.verifyReceipt(root, { runId: RUN, head: 'abc123' }).problems.map((problem) => problem.code);
+  assert.ok(codesOf().includes('FORMAL_INCOMPLETE'));
+  const stale = { ...receipt, formal: { ...receipt.formal, bound: false, diffHash: 'other' } };
+  stale.digest = receipts.receiptDigest(stale);
+  fs.writeFileSync(file, JSON.stringify(stale));
+  assert.ok(codesOf().includes('FORMAL_STALE'));
+});

@@ -188,7 +188,7 @@ Specs such as the grill, TDD, and runtime-safety policies ship inside the packag
 
 ## Create workflows that fit your team
 
-Start from a built-in recipe (`default`, `bugfix`, `refactor`, `high-risk`, `docs-light`, `audit`) or author your own as a file:
+Start from a built-in recipe (`default`, `bugfix`, `refactor`, `high-risk`, `formal`, `docs-light`, `audit`) or author your own as a file:
 
 ```bash
 npx ai-engineering-loop recipe clone bugfix team-bugfix   # writes .ai-engineering-loop/recipes/team-bugfix.json

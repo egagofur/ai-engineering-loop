@@ -1,0 +1,74 @@
+{
+  "schemaVersion": 1,
+  "id": "formal",
+  "version": 1,
+  "description": "Critical-code workflow: blast-radius analysis, plan approval, and a Prove stage that always runs, so the Goal must bind a formal model.",
+  "compatibleModes": ["ASSISTED", "UNATTENDED"],
+  "nodes": [
+    {
+      "id": "goal",
+      "type": "goal-contract"
+    },
+    {
+      "id": "risk-analysis",
+      "type": "agent",
+      "dependsOn": ["goal"],
+      "role": "blast-radius-analyst",
+      "context": {
+        "maxFiles": 50,
+        "maxTokens": 16000
+      },
+      "output": {
+        "artifact": "risk-analysis",
+        "schema": "schemas/report.schema.json"
+      }
+    },
+    {
+      "id": "plan-approval",
+      "type": "approval",
+      "dependsOn": ["risk-analysis"],
+      "message": "Approve the plan and the formal models it will be checked against before repository mutation."
+    },
+    {
+      "id": "maker",
+      "type": "maker",
+      "dependsOn": ["plan-approval"]
+    },
+    {
+      "id": "verification",
+      "type": "verification",
+      "dependsOn": ["maker"]
+    },
+    {
+      "id": "prove",
+      "type": "prove",
+      "dependsOn": ["verification"]
+    },
+    {
+      "id": "review",
+      "type": "devil-advocate",
+      "dependsOn": ["prove"]
+    },
+    {
+      "id": "judge",
+      "type": "judge",
+      "dependsOn": ["review"]
+    },
+    {
+      "id": "delivery-approval",
+      "type": "approval",
+      "dependsOn": ["judge"],
+      "when": {
+        "field": "run.mode",
+        "operator": "equals",
+        "value": "ASSISTED"
+      },
+      "message": "Approve the verified and proven change for delivery."
+    },
+    {
+      "id": "delivery",
+      "type": "delivery",
+      "dependsOn": ["judge", "delivery-approval"]
+    }
+  ]
+}

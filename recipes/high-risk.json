@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "high-risk",
-  "version": 1,
+  "version": 2,
   "description": "Change workflow with explicit blast-radius analysis and approval before mutation.",
   "compatibleModes": ["ASSISTED", "UNATTENDED"],
   "nodes": [
@@ -40,9 +40,19 @@
       "dependsOn": ["maker"]
     },
     {
+      "id": "prove",
+      "type": "prove",
+      "dependsOn": ["verification"],
+      "when": {
+        "field": "run.formal",
+        "operator": "equals",
+        "value": true
+      }
+    },
+    {
       "id": "review",
       "type": "devil-advocate",
-      "dependsOn": ["verification"]
+      "dependsOn": ["prove"]
     },
     {
       "id": "judge",

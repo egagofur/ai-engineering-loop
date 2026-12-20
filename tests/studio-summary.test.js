@@ -148,6 +148,27 @@ test('runDetail returns the Goal markdown and unconfirmed assumptions', () => {
   assert.equal(detail.summary.runId, 'r1');
 });
 
+test('runDetail shows each formal model and whether prove.json still matches the gated diff', () => {
+  const root = tempRoot();
+  frozen(root, 'r1');
+  const file = path.join(root, '.ai-engineering-loop', 'runs', 'r1', 'prove.json');
+  fs.writeFileSync(file, JSON.stringify({ schemaVersion: 1, runId: 'r1', diffHash: 'abc', targets: [
+    { model: 'formal/Refund.tla', engine: 'tla', status: 'complete', problems: [] },
+    { model: 'formal/Ledger.qnt', engine: 'quint', status: 'incomplete', problems: [{ code: 'FORMAL_VACUOUS' }, { code: 'FORMAL_VACUOUS' }] }
+  ] }));
+  const detail = runDetail({ project: project(root), root, worktree: null }, 'r1');
+  assert.deepEqual(detail.formal, {
+    bound: false,
+    complete: 1,
+    targets: [
+      { model: 'formal/Refund.tla', engine: 'tla', status: 'complete', problems: [] },
+      { model: 'formal/Ledger.qnt', engine: 'quint', status: 'incomplete', problems: ['FORMAL_VACUOUS'] }
+    ]
+  });
+  fs.rmSync(file);
+  assert.equal(runDetail({ project: project(root), root, worktree: null }, 'r1').formal, null);
+});
+
 test('runDetail carries the draft content hash Studio sends back as expectedHash', () => {
   const root = tempRoot();
   drafted(root, 'r1');
