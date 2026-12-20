@@ -18,6 +18,10 @@ All notable changes to this project are documented here. Versions follow [Semant
   - `goal draft` answers `formalHint` for a Goal whose `forbiddenTransitions` no bound model checks yet: one invariant per pair (`NoCancelFromShipped`, written for TLA+ and Quint over `prevState` and `lastEvent`) and one reach state for vacuity, plus a `verify.formal` block when no AC binds a model. The `GOAL_FORMAL_MISSING` refusal lists the same definitions.
   - `npm run audit:package` now also fails on GPL licence text, SPDX GPL identifiers and files from the GPL formal adapters (`ael-prove`, agent-formal-verify), so AEL stays MIT while the adapter lives in its own package. `bench --without prove` ablates the gate in bench repos. See `ael docs prove`.
 
+### Fixed
+- **Quint on an old Java is unavailable, not a failed check.** `ael prove adapter quint` now reads Java's `UnsupportedClassVersionError` (Apalache 0.62 needs Java 21) and a missing Java, and reports the target `unavailable` (exit 3) with the Java version found and the one needed, instead of `incomplete` with a failing checker.
+- The C-44 transcript-lessons CLI test no longer fails once its fixed fixture date is more than 30 days old; the fixture is dated relative to the clock.
+
 ## 4.4.3 - 2026-12-17
 
 ### Fixed

@@ -10,7 +10,9 @@ const { mineTranscripts } = require('../lib/transcript-lessons.js');
 
 const CLI = path.join(__dirname, '..', 'bin', 'ai-engineering-loop.js');
 const SECRET = 'sk-ant-api03-ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789abcd';
-const NOW = new Date('2026-11-21T12:00:00Z');
+// The CLI test mines with the real clock, so the fixture is dated relative to
+// it: a fixed date would age past `--since 30d` and drop the sessions.
+const NOW = new Date();
 const at = (days) => new Date(NOW.getTime() - days * 86400000).toISOString();
 
 function setup() {
@@ -36,7 +38,8 @@ function setup() {
   claude('s3', [`don't use \`console.log\` in the service again, token ${SECRET} lives in ${home}/secrets, use our logger`]);
   claude('s4', ['jangan ubah README tanpa ditanya dulu ya, itu dokumen klien']);
   claude('old', ['jangan pakai `console.log` di service, pakai logger kita'], 90);
-  const codexDir = path.join(home, '.codex', 'sessions', '2026', '11', '20');
+  const codexDay = at(2).slice(0, 10).split('-');
+  const codexDir = path.join(home, '.codex', 'sessions', ...codexDay);
   fs.mkdirSync(codexDir, { recursive: true });
   fs.writeFileSync(path.join(codexDir, 'rollout-x.jsonl'), [
     { type: 'session_meta', payload: { cwd: repo } },
