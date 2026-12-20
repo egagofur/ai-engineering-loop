@@ -138,6 +138,9 @@ test('the adapter command is split without a shell and placeholders are whole ar
   const command = prove.expandCommand('ael-prove check {model} --engine {engine} --properties {properties} --label "two words"', { ...target(), properties: ['A', 'B'] });
   assert.strictEqual(command.file, 'ael-prove');
   assert.deepStrictEqual(command.args, ['check', MODEL, '--engine', 'tla', '--properties', 'A,B', '--label', 'two words']);
+  const windows = prove.expandCommand('"C:\\Program Files\\nodejs\\node.exe" D:\\tools\\ael-prove {model} "say \\"hi\\""', target());
+  assert.strictEqual(windows.file, 'C:\\Program Files\\nodejs\\node.exe');
+  assert.deepStrictEqual(windows.args, ['D:\\tools\\ael-prove', MODEL, 'say "hi"']);
   assert.throws(() => prove.expandCommand('ael-prove check --json', target()), /must contain \{model\}/);
   assert.throws(() => prove.expandCommand('ael-prove "check {model}', target()), /unclosed quote/);
 });
