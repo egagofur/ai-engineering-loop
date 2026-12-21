@@ -168,6 +168,31 @@ export function boardMove(sizes, at, key) {
   return [column, Math.max(0, Math.min(sizes[column] - 1, row + step[1]))];
 }
 
+// Home's composer: the `ael run` command for a task, quoted for a POSIX
+// shell (inside double quotes only \\ " $ and ` are special). Empty in, empty out.
+export function runCommand(task) {
+  const text = String(task || '').replace(/\s+/g, ' ').trim();
+  if (!text) return '';
+  return `ael run "${text.replace(/[\\"$`]/g, (ch) => `\\${ch}`)}"`;
+}
+
+// The Inbox queue (DESIGN.md §4.18): what needs you, one item at a time.
+// Run waits come first, oldest first; then unread card activity, oldest
+// first. `waits` is the store's waits() list; `activity` is
+// collapseActivity() rows.
+export function inboxQueue(waitList = [], activity = []) {
+  const items = [];
+  for (const { project, run } of waitList) {
+    items.push({ key: `wait:${run.targetId}:${run.runId}`, kind: 'wait', wait: run.waiting.kind, at: run.waiting.since, title: run.task || run.runId, project: project.name, projectId: run.targetId, runId: run.runId, goalHash: run.waiting.goalHash || null });
+  }
+  for (const row of activity) {
+    if (!row.unread) continue;
+    items.push({ key: `card:${row.id}`, kind: 'card', event: row.isNew ? 'new' : row.kind, at: row.at, title: row.title, project: row.project, cardKey: row.key, ids: row.ids, from: row.from || null, column: row.column || null });
+  }
+  const time = (item) => Date.parse(item.at) || 0;
+  return [...items.filter((item) => item.kind === 'wait').sort((a, b) => time(a) - time(b)), ...items.filter((item) => item.kind === 'card').sort((a, b) => time(a) - time(b))];
+}
+
 // The Run page timeline: one row per gate in the Run's history, in plain
 // words, with the time since the Run started and the stage it belongs to.
 const STATE_EVENT = {

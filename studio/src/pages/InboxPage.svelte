@@ -3,13 +3,18 @@
   import Icon from '../components/Icon.svelte';
   import PageHead from '../components/PageHead.svelte';
   import Seg from '../components/Seg.svelte';
-  import { studio, openLayer, loadInbox, readInbox, pinnedFirst } from '../store.svelte.js';
+  import NeedsQueue from '../components/NeedsQueue.svelte';
+  import { studio, openLayer, loadInbox, readInbox, pinnedFirst, waits } from '../store.svelte.js';
+  import { route, go } from '../router.svelte.js';
   import { page } from '../motion.js';
-  import { groupByDay, groupErrors, relative, worked } from '../../js/workspace-format.js';
+  import { groupByDay, groupErrors, inboxQueue, relative, worked } from '../../js/workspace-format.js';
   import { collapseActivity } from '../../js/charts.js';
 
   let root = $state();
-  let tab = $state('cards');
+  let { onfreeze } = $props();
+  const TABS = ['queue', 'cards', 'activity'];
+  const tab = $derived(TABS.includes(route.params.view) ? route.params.view : 'queue');
+  const queue = $derived(inboxQueue(waits(studio.projects), collapseActivity(studio.inbox.events)));
   let filter = $state('all');
   let refreshing = $state(false);
 
@@ -37,7 +42,7 @@
 
 <div class="page" bind:this={root}>
   <PageHead title="Inbox">
-    {#snippet sub()}Cards assigned to you in GitLab, checked every 2 minutes{studio.inbox.polledAt ? ` · last check ${relative(new Date(studio.inbox.polledAt).toISOString(), studio.now)}` : ''}.{/snippet}
+    {#snippet sub()}What needs you, one at a time, and the cards assigned to you in GitLab, checked every 2 minutes{studio.inbox.polledAt ? ` · last check ${relative(new Date(studio.inbox.polledAt).toISOString(), studio.now)}` : ''}.{/snippet}
     {#snippet actions()}
       <button type="button" class="btn" onclick={refresh} disabled={refreshing}><Icon name="refresh" />{refreshing ? 'Checking…' : 'Check now'}</button>
       <button type="button" class="btn btn--primary" onclick={() => readInbox()} disabled={!studio.inbox.unread}><Icon name="check" />Mark all read</button>
@@ -56,12 +61,14 @@
   {/each}
 
   <div class="toolbar">
-    <Seg value={tab} label="Inbox view" onchange={(next) => (tab = next)} options={[{ id: 'cards', label: 'Cards', count: cards.length }, { id: 'activity', label: 'Activity', count: studio.inbox.unread || null }]} />
+    <Seg value={tab} label="Inbox view" onchange={(next) => go('inbox', { view: next })} options={[{ id: 'queue', label: 'Needs you', count: queue.length || null }, { id: 'cards', label: 'Cards', count: cards.length }, { id: 'activity', label: 'Activity', count: studio.inbox.unread || null }]} />
     <span class="grow"></span>
     {#if tab === 'cards'}<Seg value={filter} label="Card filter" onchange={(next) => (filter = next)} options={[{ id: 'all', label: 'All' }, { id: 'todo', label: 'Not started' }, { id: 'worked', label: 'Worked' }]} />{/if}
   </div>
 
-  {#if tab === 'cards'}
+  {#if tab === 'queue'}
+    <NeedsQueue items={queue} {onfreeze} />
+  {:else if tab === 'cards'}
     {#each columns as [name, list] (name)}
       <section class="card card--flush list-card mt-14" aria-label={name}>
         <div class="day">{name}<small>{list.length}</small></div>

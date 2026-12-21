@@ -406,6 +406,34 @@ duration. `J`/`K` (or ↑/↓) move within a column, `H`/`L` (or ←/→) across
 columns (empty ones are skipped), `Enter` opens the Run page. The status bar
 lists these keys on the board.
 
+### 4.17 Home hero and composer
+Home opens on a centred hero: the AEL bot, a greeting ("Good afternoon, Ega"
+with the Freeze actor's name), one line of facts (date, Runs moving,
+delivered this week, cards for you, and "n waiting for you" linking to the
+Inbox), then a **composer**: a text box "Describe a change…", under it the
+`ael run "<task>"` command it writes (quoted for a POSIX shell) and **Copy
+command**, then starter chips (Fix a bug, Add tests, Build a feature, Upgrade
+a dependency) that prefill the box. Studio never starts a Run, and the
+composer says so: you paste the command in your agent host, in the project
+folder. Below the hero the grid keeps On the loop, Needs you (a plain card
+with a brand outline when something waits), Projects, Recent Runs, Where the
+time went and Your cards. The KPI tiles are gone; their numbers are in the
+facts line. Runs open on the Run page.
+
+### 4.18 Inbox queue
+The Inbox opens on **Needs you** (route `#/inbox`, or `?view=cards` and
+`?view=activity` for the other two views). It shows one item at a time:
+- Head: "Needs you" and "n need you · oldest 6m"; a row of age chips, one
+  per item (brand tint for a Run's wait, blue for a card), the current one
+  with its label.
+- Item: icon, "what · project", the title, its age; a sentence on what it
+  means; the run id or card key and **Open Run**.
+- Foot: **Later** (`J`), **Mark read** (`N`, cards only: a Run's wait ends
+  only when you answer it) and the main action (`Y`): Freeze for a Goal
+  waiting to be frozen, Open Run for a question or a delivery approval
+  (answered in the agent host), Open card for a card.
+- Order: Run waits first, oldest first, then unread card activity.
+
 ## 5. Live data behaviour
 
 The reference simulates a live studio, and AEL has real live data (SSE

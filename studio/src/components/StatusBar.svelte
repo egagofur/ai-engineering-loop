@@ -18,9 +18,12 @@
   // Keys that only work on the page you are on come first.
   const PAGE_KEYS = {
     'runs:board': [{ keys: ['J', 'K'], label: 'move' }, { keys: ['H', 'L'], label: 'column' }, { keys: ['Enter'], label: 'open' }],
+    'inbox:queue': [{ keys: ['J', 'K'], label: 'move' }, { keys: ['Y'], label: 'act' }, { keys: ['N'], label: 'mark read' }],
     run: [{ keys: ['Esc'], label: 'back to Runs' }]
   };
-  const KEYS = $derived([...(PAGE_KEYS[route.page === 'runs' ? `runs:${route.params.view || 'list'}` : route.page] || []), ...GLOBAL]);
+  // Pages with views name the view in the URL; these are their defaults.
+  const DEFAULT_VIEW = { runs: 'list', inbox: 'queue' };
+  const KEYS = $derived([...(PAGE_KEYS[route.page in DEFAULT_VIEW ? `${route.page}:${route.params.view || DEFAULT_VIEW[route.page]}` : route.page] || []), ...GLOBAL]);
 </script>
 
 <footer class="sbar">

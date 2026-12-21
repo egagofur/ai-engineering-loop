@@ -538,3 +538,39 @@ test('the Run page: the loop, what happened and the output, reached from the Run
   const html = await renderComponent('pages/RunPage.svelte', { onfreeze: noop, oncancel: noop });
   assert.match(html, /This link names no Run\./, 'a link without a Run says so');
 });
+
+test('Home: a greeting, the facts of the day and a composer that writes the ael run command', async () => {
+  const { runCommand } = await load('workspace-format.js');
+  assert.equal(runCommand('  fix  the "login" $HOME `x` \\ bug '), 'ael run "fix the \\"login\\" \\$HOME \\`x\\` \\\\ bug"', 'quoted for a POSIX shell');
+  assert.equal(runCommand('   '), '');
+  const html = await renderComponent('pages/StudioPage.svelte', { onfreeze: noop, oncancel: noop });
+  assert.match(html, /<section class="hero" aria-labelledby="hello">/);
+  assert.match(html, /<h1 id="hello" class="hero__title">Good (morning|afternoon|evening)<\/h1>/);
+  assert.match(html, /<textarea id="composer-task"/);
+  assert.match(html, /Copy command/);
+  assert.match(html, /Studio does not start Runs\./, 'the composer says Studio only writes the command');
+  assert.doesNotMatch(html, /class="kpis"/, 'the KPI tiles are gone from Home');
+  assert.match(source('pages/StudioPage.svelte'), /const openRun = \(projectId, runId\) => go\('run', \{ project: projectId, id: runId \}\);/);
+});
+
+test('Inbox: what needs you, one at a time, Run waits first, with J/K/Y/N', async () => {
+  const { inboxQueue } = await load('workspace-format.js');
+  const wait = (runId, kind, since) => ({ project: { name: 'API' }, run: { targetId: 'p1', runId, task: `Task ${runId}`, waiting: { kind, since, goalHash: 'h' } } });
+  const queue = inboxQueue(
+    [wait('r2', 'question', '2026-12-21T10:00:00Z'), wait('r1', 'freeze', '2026-12-21T09:00:00Z')],
+    [{ id: 'e1', key: 'g/r#7', title: 'Card', project: 'g/r', at: '2026-12-21T08:00:00Z', unread: true, isNew: true, ids: ['e1'], column: 'To Do' }, { id: 'e2', key: 'g/r#8', title: 'Old', at: '2026-12-20T08:00:00Z', unread: false, ids: ['e2'] }]
+  );
+  assert.deepEqual(queue.map((item) => item.key), ['wait:p1:r1', 'wait:p1:r2', 'card:e1'], 'waits first, oldest first; read cards drop out');
+  assert.equal(queue[0].goalHash, 'h');
+  const html = await renderComponent('components/NeedsQueue.svelte', { items: queue, onfreeze: noop });
+  assert.match(html, /<h2 id="queue-h">Needs you<\/h2>/);
+  assert.equal((html.match(/class="qchip/g) || []).length, 3);
+  assert.match(html, /Goal waits for Freeze · API/);
+  assert.match(html, /Freeze<span class="kbd">Y<\/span>/);
+  assert.doesNotMatch(html, /Mark read/, 'a Run wait cannot be dismissed');
+  const empty = await renderComponent('components/NeedsQueue.svelte', { items: [], onfreeze: noop });
+  assert.match(empty, /Nothing needs you\./);
+  const page = source('pages/InboxPage.svelte');
+  assert.match(page, /const tab = \$derived\(TABS\.includes\(route\.params\.view\) \? route\.params\.view : 'queue'\);/, 'the Inbox opens on the queue');
+  assert.match(source('components/StatusBar.svelte'), /'inbox:queue': \[/);
+});
