@@ -13,6 +13,12 @@ export const PAGES = [
   { id: 'projects', label: 'Projects', icon: 'folder', group: 'Configure' }
 ];
 
+// Pages that open from another page and are not in the sidebar. `parent`
+// is the sidebar page they belong to (it stays marked, and the breadcrumb
+// links back to it).
+export const SUBPAGES = [{ id: 'run', label: 'Run', icon: 'runs', group: 'Work', parent: 'runs' }];
+const ROUTES = [...PAGES, ...SUBPAGES];
+
 // The sidebar's groups, in the order PAGES lists them.
 export const NAV_GROUPS = PAGES.reduce((groups, page) => {
   const last = groups[groups.length - 1];
@@ -23,7 +29,7 @@ export const NAV_GROUPS = PAGES.reduce((groups, page) => {
 
 function parse(hash) {
   const [path, query = ''] = String(hash || '').replace(/^#\/?/, '').split('?');
-  const id = PAGES.some((page) => page.id === path) ? path : 'studio';
+  const id = ROUTES.some((page) => page.id === path) ? path : 'studio';
   return { page: id, params: Object.fromEntries(new URLSearchParams(query)) };
 }
 
@@ -41,4 +47,6 @@ export function go(page, params = {}) {
 }
 
 export const pageIndex = (id) => PAGES.findIndex((page) => page.id === id);
-export const pageOf = (id) => PAGES.find((page) => page.id === id) || PAGES[0];
+export const pageOf = (id) => ROUTES.find((page) => page.id === id) || PAGES[0];
+// The sidebar page that stands for a route: itself, or the page it opens from.
+export const navOf = (id) => pageOf(id).parent || pageOf(id).id;

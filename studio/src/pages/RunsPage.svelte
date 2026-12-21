@@ -5,10 +5,10 @@
   import Seg from '../components/Seg.svelte';
   import Select from '../components/Select.svelte';
   import DayLanes from '../components/DayLanes.svelte';
-  import { studio, openLayer, loadRuns, loadRunsSoon, pinnedFirst } from '../store.svelte.js';
+  import { studio, loadRuns, loadRunsSoon, pinnedFirst, waits } from '../store.svelte.js';
   import { route, go } from '../router.svelte.js';
   import { page } from '../motion.js';
-  import { clock, dayLanes, daySentence, duration, groupByDay, outcome, runColumns, runSentence } from '../../js/workspace-format.js';
+  import { boardMove, clock, dayLanes, daySentence, duration, groupByDay, outcome, runSentence, stageColumns } from '../../js/workspace-format.js';
 
   let root = $state();
   let status = $state('all');
@@ -26,9 +26,25 @@
   const ready = $derived(studio.runsLoaded && studio.pinsLoaded);
   const list = $derived(!ready ? [] : studio.runs.filter((run) => (scope === 'pinned' ? studio.pinned.includes(run.projectId) : !project || run.projectId === project) && (status === 'all' || (status === 'live' ? run.outcome === 'in_progress' : status === 'done' ? run.outcome === 'delivered' : !['in_progress', 'delivered'].includes(run.outcome)))));
   const days = $derived(groupByDay(list, studio.now));
-  const columns = $derived(runColumns(list));
+  // Waiting Runs from the live project scan, fresher than the run log.
+  const liveWaiting = $derived(new Set(waits(studio.projects).flatMap(({ project, run }) => [`${project.id}:${run.runId}`, `${run.targetId}:${run.runId}`])));
+  const columns = $derived(stageColumns(list, liveWaiting));
   const timeline = $derived(days.slice(0, 7).map((day) => ({ label: day.label, plan: dayLanes(day.items, Date.parse(day.date), studio.now) })));
-  const openRun = (run) => openLayer({ type: 'run', projectId: run.projectId, runId: run.runId });
+  const openRun = (run) => go('run', { project: run.projectId, id: run.runId });
+  let board = $state();
+
+  // J/K (or arrows) move within a column, H/L across columns; Enter opens.
+  function boardKeys(event) {
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
+    const card = event.target.closest && event.target.closest('.kcard');
+    if (!card) return;
+    const cols = [...board.querySelectorAll('.kanban__col')].map((col) => [...col.querySelectorAll('.kcard')]);
+    const column = cols.findIndex((items) => items.includes(card));
+    const next = boardMove(cols.map((items) => items.length), [column, cols[column].indexOf(card)], event.key);
+    if (!next) return;
+    event.preventDefault();
+    cols[next[0]][next[1]].focus();
+  }
 
   onMount(() => {
     loadRunsSoon();
@@ -52,16 +68,25 @@
   </div>
 
   {#if view === 'board'}
-    <div class="kanban" aria-label="Runs by outcome">
+    <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+    <div class="kanban kanban--runs" aria-label="Runs by loop stage" role="region" bind:this={board} onkeydown={boardKeys}>
       {#each columns as column (column.id)}
         <section class="kanban__col" class:is-empty={!column.items.length} aria-label={`${column.label}, ${column.items.length}`}>
-          <header class="kanban__head"><b>{column.label}</b><span class="kanban__count">{column.items.length}</span></header>
+          <header class="kanban__head"><b><span class="kanban__dot st-{column.id}"></span>{column.label}</b><span class="kanban__count">{column.items.length}</span></header>
           <div class="kanban__list">
             {#each column.items.slice(0, 60) as run (run.projectId + run.runId)}
-              <button type="button" class="kcard kcard--static" onclick={() => openRun(run)}>
-                <span class="kcard__top"><span>{run.projectName}</span><span>{clock(run.startedAt)}</span></span>
+              {@const result = outcome(run)}
+              {@const wait = column.kind === 'needs'}
+              <button type="button" class="kcard kcard--static kcard--run" onclick={() => openRun(run)}>
+                <span class="kcard__top"><span class="mono">{run.runId.slice(-8)}</span><span>{run.host ? [run.host.id, run.host.model].filter(Boolean).join(' · ') : run.projectName}</span></span>
                 <b class="kcard__title">{run.title}</b>
-                <span class="kcard__foot">{#if run.card}<span class="tag">#{run.card.iid}</span>{/if}{#if run.findings && run.findings.blocking}<span class="tag is-bad">{run.findings.blocking} blocking</span>{/if}<small class="muted kcard__when">{run.durationMs != null ? duration(run.durationMs) : 'running'}</small></span>
+                <span class="kcard__foot">
+                  <span class="tag is-{wait ? 'brand' : result.tone}"><Icon name={wait ? 'bolt' : column.kind === 'stage' ? 'runs' : result.icon} size="sm" />{wait ? 'Needs you' : column.kind === 'stage' ? 'Working' : result.label}</span>
+                  {#if (run.iterations || 1) > 1}<span class="tag">×{run.iterations}</span>{/if}
+                  {#if run.findings && run.findings.blocking}<span class="tag is-bad">{run.findings.blocking} blocking</span>{/if}
+                  {#if run.card}<span class="tag">#{run.card.iid}</span>{/if}
+                  <small class="muted kcard__when">{run.durationMs != null ? duration(run.durationMs) : clock(run.startedAt)}</small>
+                </span>
               </button>
             {:else}
               <p class="kanban__empty">None</p>
@@ -85,7 +110,7 @@
       <div class="day">{day.label}<small>{day.items.length} Run{day.items.length === 1 ? '' : 's'}</small></div>
       {#each day.items as run (run.projectId + run.runId)}
         {@const result = outcome(run)}
-        <button type="button" class="lrow" onclick={() => openLayer({ type: 'run', projectId: run.projectId, runId: run.runId })}>
+        <button type="button" class="lrow" onclick={() => openRun(run)}>
           <span class="frow__ico is-{result.tone}"><Icon name={result.icon} /></span>
           <span class="cell"><b>{run.title}</b><small>{run.projectName}{run.card ? ` · #${run.card.iid}` : ''} · {runSentence(run, { brief: true })}</small></span>
           <span class="lrow__side">

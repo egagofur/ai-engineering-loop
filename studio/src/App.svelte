@@ -19,12 +19,13 @@
   import PlannerPage from './pages/PlannerPage.svelte';
   import ReportsPage from './pages/ReportsPage.svelte';
   import TimelinePage from './pages/TimelinePage.svelte';
+  import RunPage from './pages/RunPage.svelte';
   import { PAGES, route, startRouter, go, pageIndex } from './router.svelte.js';
   import { studio, connect, loadInbox, loadMe, loadPins, loadProjects, loadRuns, openLayer, closeLayer, freeze, setActor, toast, waits } from './store.svelte.js';
   import { enter, leave, pill, switchTheme } from './motion.js';
   import { cancelRun } from '../js/api.js';
 
-  const VIEWS = { studio: StudioPage, tasks: TasksPage, inbox: InboxPage, runs: RunsPage, planner: PlannerPage, specbook: SpecbookPage, timeline: TimelinePage, reports: ReportsPage, projects: ProjectsPage };
+  const VIEWS = { studio: StudioPage, tasks: TasksPage, inbox: InboxPage, runs: RunsPage, planner: PlannerPage, specbook: SpecbookPage, timeline: TimelinePage, reports: ReportsPage, projects: ProjectsPage, run: RunPage };
   // Phones show four pages in the tab bar; the rest sit behind More.
   const TAB_PAGES = PAGES.slice(0, 4);
   const MORE_PAGES = PAGES.slice(4);
@@ -164,7 +165,8 @@
     const typing = event.target.closest && event.target.closest('input, textarea, select, [contenteditable="true"]');
     if (typing || event.metaKey || event.ctrlKey || event.altKey || studio.layer || studio.finder) return;
     const key = event.key.toLowerCase();
-    if (key === '[') toggleRail();
+    if (key === 'escape' && route.page === 'run') go('runs');
+    else if (key === '[') toggleRail();
     else if (key === '/') {
       event.preventDefault();
       studio.finder = true;

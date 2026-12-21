@@ -171,7 +171,7 @@ test('W-16: Needs you and the Run drawer offer Cancel Run, which opens a modal t
 });
 
 test('W-15/W-17: day lanes put each project on a row, stack overlapping Runs, and count the parallel peak', async () => {
-  const { dayLanes, daySentence, runColumns } = await load('workspace-format.js');
+  const { dayLanes, daySentence } = await load('workspace-format.js');
   const day = new Date(2026, 10, 27, 12).getTime();
   const at = (h, m = 0) => new Date(2026, 10, 27, h, m).toISOString();
   const runs = [
@@ -196,7 +196,6 @@ test('W-15/W-17: day lanes put each project on a row, stack overlapping Runs, an
   const busy = { ...stale, startedAt: at(11), lastActivityAt: at(11, 50) };
   const live = dayLanes([busy], day, new Date(2026, 10, 27, 12).getTime()).lanes[0].bars[0];
   assert.equal(live.live, true, 'active in the last 30 minutes: runs up to now');
-  assert.deepEqual(runColumns(runs).map((column) => [column.id, column.items.length]), [['in_progress', 0], ['delivered', 3], ['escalated', 1]]);
 });
 
 test('day lanes: a finished Run reads as ended, ends at its delivery time, and never as running', async () => {
@@ -488,4 +487,54 @@ test('pages do not shift after their data arrives', () => {
   assert.doesNotMatch(inbox, /\{#if studio\.inbox\.unread\}<button/);
   const css = fs.readFileSync(path.join(STUDIO, 'styles.css'), 'utf8');
   assert.match(css, /\.kpi__foot\{[^}]*min-height:30px/, 'KPI footers reserve the chip height');
+});
+
+test('the Runs board has a column per loop stage, then Needs you, Delivered and Stopped', async () => {
+  const { stageColumns, stageOf, boardMove } = await load('workspace-format.js');
+  const run = (runId, extra) => ({ projectId: 'p', runId, ...extra });
+  const columns = stageColumns([
+    run('a', { outcome: 'in_progress', state: 'STARTED' }),
+    run('b', { outcome: 'in_progress', state: 'VERIFIED' }),
+    run('c', { outcome: 'in_progress', state: 'GOAL_FROZEN', waits: { items: [{ kind: 'question', to: null }] } }),
+    run('d', { outcome: 'in_progress', state: 'REVIEWED' }),
+    run('e', { outcome: 'delivered', state: 'DELIVERED' }),
+    run('f', { outcome: 'cancelled', state: 'CANCELLED' })
+  ], new Set(['p:d']));
+  assert.deepEqual(columns.map((column) => [column.id, column.items.map((item) => item.runId).join('')]), [['goal', 'a'], ['maker', ''], ['verify', ''], ['review', 'b'], ['judge', ''], ['deliver', ''], ['needs', 'cd'], ['delivered', 'e'], ['stopped', 'f']]);
+  assert.equal(stageColumns([]).some((column) => column.id === 'stopped'), false, 'Stopped shows only when it has Runs');
+  assert.equal(stageOf({ state: 'JUDGED_PASS' }), 'deliver');
+  assert.deepEqual(boardMove([2, 0, 3], [0, 1], 'l'), [2, 1], 'an empty column is skipped');
+  assert.deepEqual(boardMove([2, 0, 3], [0, 1], 'j'), [0, 1], 'the last card stays put');
+  assert.deepEqual(boardMove([2, 0, 3], [2, 2], 'H'), [0, 1], 'the row is kept where the next column has one');
+  assert.equal(boardMove([2], [0, 0], 'x'), null);
+  const page = source('pages/RunsPage.svelte');
+  assert.match(page, /const openRun = \(run\) => go\('run', \{ project: run\.projectId, id: run\.runId \}\);/, 'a Run opens on its own page');
+  assert.match(page, /onkeydown=\{boardKeys\}/);
+});
+
+test('the Run page timeline says in plain words what each gate did, and when', async () => {
+  const { timelineRows } = await load('workspace-format.js');
+  const rows = timelineRows([
+    { at: '2026-12-01T10:00:00Z', gate: 'start', from: null, to: 'STARTED' },
+    { at: '2026-12-01T10:05:00Z', gate: 'goal', from: 'STARTED', to: 'GOAL_FROZEN', actor: 'Ega' },
+    { at: '2026-12-01T10:40:00Z', gate: 'run-metadata', from: 'GOAL_FROZEN', to: 'GOAL_FROZEN' },
+    { at: '2026-12-01T11:40:00Z', gate: 'judge', from: 'REVIEWED', to: 'GOAL_FROZEN' }
+  ], '2026-12-01T10:00:00Z');
+  assert.deepEqual(rows.map((row) => [row.offset, row.label, row.stage]), [['0s', 'Run started', 'goal'], ['5m', 'Goal frozen', 'goal'], ['40m', 'Renamed', 'goal'], ['1h 40m', 'Sent back for another Build', 'judge']]);
+  assert.equal(rows[1].actor, 'Ega');
+  assert.equal(rows[3].back, true);
+});
+
+test('the Run page: the loop, what happened and the output, reached from the Runs page and the drawer', async () => {
+  const router = source('router.svelte.js');
+  assert.match(router, /export const SUBPAGES = \[\{ id: 'run', label: 'Run', icon: 'runs', group: 'Work', parent: 'runs' \}\];/);
+  const page = source('pages/RunPage.svelte');
+  for (const id of ['run-plan', 'run-feed']) assert.match(page, new RegExp(`aria-labelledby="${id}"`));
+  assert.match(page, /<aside class="runpage__out" aria-label="Output">/);
+  assert.match(page, /onfreeze\(\{ projectId, runId, goalHash: waiting\.goalHash/, 'Freeze works here as in the drawer');
+  assert.match(page, /studio\.crumb = title;/, 'the breadcrumb names the Run');
+  assert.match(source('components/RunDrawer.svelte'), /go\('run', \{ project: projectId, id: runId \}\)/);
+  assert.match(source('App.svelte'), /if \(key === 'escape' && route\.page === 'run'\) go\('runs'\);/);
+  const html = await renderComponent('pages/RunPage.svelte', { onfreeze: noop, oncancel: noop });
+  assert.match(html, /This link names no Run\./, 'a link without a Run says so');
 });

@@ -371,6 +371,41 @@ count's exact value in the link's accessible name when it is shown as `99+`.
 
 ---
 
+### 4.15 Run page (`#/run?project=…&id=…`)
+A page of its own for one Run, opened from the Runs list, board and
+timeline, and from **Open page** in the Run drawer. It is a subpage of Runs:
+the sidebar keeps Runs marked, the breadcrumb reads `Work › Runs › <Run>`,
+and `Esc` goes back to Runs.
+- **Left, Loop** (sticky): a meter of stages reached, then the six stages as
+  a stepper. Done is a green check with the stage's time, now has a ring in
+  the stage colour (brand when it waits for you, with what it waits for),
+  pending is an empty ring, skipped a muted dash. Under it: elapsed,
+  iteration, tier, agent host and model, time waited for you.
+- **Middle, What happened**: one row per gate from the Run's history, with
+  the time since the Run started, the event in words ("Goal frozen", "Sent
+  back for another Build"), the date, who did it and the gate. A dot in the
+  stage colour; a Judge send-back is amber. While the Run is open, a last row
+  says "Agent working" (or "Waiting for you") with the stage and elapsed.
+  Studio reads the Run again every 5 s while it is open and the tab shows.
+- **Right, Output** (sticky): a Needs-you card with Freeze when the Goal
+  waits, the pull request (branch, link, Judge verdict, receipt), the
+  findings (blocking first, severity, scenario, location), unconfirmed
+  assumptions, and Cancel Run while the Run is open.
+- Below: What changed and the Goal, as in the drawer.
+- Reflow: ≤1279px the output moves under the two columns; ≤999px one column.
+
+### 4.16 Runs board by loop stage
+Columns Goal, Build, Verify, Review, Judge, Deliver for open Runs (from the
+Run's state), then **Needs you** (a Run with an unanswered wait, from the run
+log or the live project scan), **Delivered**, and **Stopped** (Reported,
+Escalated, Cancelled; shown only when it has Runs). Each head has a dot in
+its stage colour and a count. A card: the end of the run id and the agent
+host · model, the title, then a status tag (Working, Needs you, Delivered…),
+iterations when more than one, blocking findings, the card number and the
+duration. `J`/`K` (or ↑/↓) move within a column, `H`/`L` (or ←/→) across
+columns (empty ones are skipped), `Enter` opens the Run page. The status bar
+lists these keys on the board.
+
 ## 5. Live data behaviour
 
 The reference simulates a live studio, and AEL has real live data (SSE

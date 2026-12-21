@@ -5,7 +5,8 @@
   import Icon from './Icon.svelte';
   import Seg from './Seg.svelte';
   import StageDots from './StageDots.svelte';
-  import { studio, openLayer } from '../store.svelte.js';
+  import { studio, openLayer, closeLayer } from '../store.svelte.js';
+  import { go } from '../router.svelte.js';
   import { css } from '../css.js';
   import { diagramUrl, fetchDetail } from '../../js/api.js';
   import { renderMarkdown } from '../../js/markdown.js';
@@ -119,6 +120,7 @@
     {#if waiting || !record || record.outcome === 'in_progress'}
       <button type="button" class="btn btn--ghost" onclick={(event) => oncancel({ projectId, runId, title, origin: { x: event.clientX, y: event.clientY } })}><Icon name="stop" />Cancel Run</button>
     {/if}
+    <button type="button" class="btn" onclick={() => { closeLayer(); go('run', { project: projectId, id: runId }); }}><Icon name="arrowR" />Open page</button>
     <button type="button" class="btn" onclick={() => drawer.close()}>Close</button>
   {/snippet}
 </Drawer>

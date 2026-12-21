@@ -116,11 +116,94 @@ export function initials(name) {
   return String(name || '?').split(/[\s._@-]+/).filter(Boolean).map((part) => part[0]).slice(0, 2).join('').toUpperCase() || '?';
 }
 
-// Runs board: one column per outcome, in the order work moves.
-export function runColumns(records) {
-  const order = ['in_progress', 'delivered', 'reported', 'escalated', 'cancelled'];
-  return order.map((id) => ({ id, ...OUTCOMES[id], items: records.filter((record) => (OUTCOMES[record.outcome] ? record.outcome : 'in_progress') === id) }))
-    .filter((column, index) => index < 2 || column.items.length);
+// Where an open Run is now, from its state: the stage it is working on.
+export const STAGE_ORDER = ['goal', 'maker', 'verify', 'review', 'judge', 'deliver'];
+const STATE_STAGE = { STARTED: 'goal', GOAL_FROZEN: 'maker', MAKER_COMPLETE: 'verify', VERIFIED: 'review', REVIEWED: 'judge', JUDGED_PASS: 'deliver' };
+
+export function stageOf(record) {
+  return STATE_STAGE[record && record.state] || 'goal';
+}
+
+// A Run waits for you while one of its waits has no answer yet.
+export function isWaiting(record) {
+  return Boolean(record && record.outcome === 'in_progress' && record.waits && (record.waits.items || []).some((wait) => wait.to == null));
+}
+
+// Runs board by loop stage: one column per stage for open Runs, then Needs
+// you, Delivered and Stopped. `waiting` may name more waiting Runs (by
+// projectId + runId) from the live project scan, which is fresher than the
+// run log. Stopped holds Reported, Escalated and Cancelled; it shows only
+// when it has Runs.
+export function stageColumns(records, waiting = new Set()) {
+  const key = (record) => `${record.projectId}:${record.runId}`;
+  const columns = [
+    ...STAGE_ORDER.map((stage) => ({ id: stage, kind: 'stage', label: STAGE_NAMES[stage], items: [] })),
+    { id: 'needs', kind: 'needs', label: 'Needs you', items: [] },
+    { id: 'delivered', kind: 'done', label: 'Delivered', items: [] },
+    { id: 'stopped', kind: 'stopped', label: 'Stopped', items: [] }
+  ];
+  const byId = Object.fromEntries(columns.map((column) => [column.id, column]));
+  for (const record of records || []) {
+    const open = !OUTCOMES[record.outcome] || record.outcome === 'in_progress';
+    if (open && (isWaiting(record) || waiting.has(key(record)))) byId.needs.items.push(record);
+    else if (open) byId[stageOf(record)].items.push(record);
+    else if (record.outcome === 'delivered') byId.delivered.items.push(record);
+    else byId.stopped.items.push(record);
+  }
+  return columns.filter((column) => column.id !== 'stopped' || column.items.length);
+}
+
+// Move the focus on a board of columns: j/k (or arrows) within a column, h/l
+// across columns, keeping the row where the next column has one.
+export function boardMove(sizes, at, key) {
+  const [column, row] = at;
+  const step = { j: [0, 1], arrowdown: [0, 1], k: [0, -1], arrowup: [0, -1], l: [1, 0], arrowright: [1, 0], h: [-1, 0], arrowleft: [-1, 0] }[String(key).toLowerCase()];
+  if (!step) return null;
+  if (step[0]) {
+    for (let next = column + step[0]; next >= 0 && next < sizes.length; next += step[0]) {
+      if (sizes[next]) return [next, Math.min(row, sizes[next] - 1)];
+    }
+    return at;
+  }
+  return [column, Math.max(0, Math.min(sizes[column] - 1, row + step[1]))];
+}
+
+// The Run page timeline: one row per gate in the Run's history, in plain
+// words, with the time since the Run started and the stage it belongs to.
+const STATE_EVENT = {
+  STARTED: 'Run started',
+  GOAL_FROZEN: 'Goal frozen',
+  REPORTED: 'Report written',
+  MAKER_COMPLETE: 'Build finished',
+  VERIFIED: 'Verification passed',
+  REVIEWED: 'Review finished',
+  JUDGED_PASS: 'Judge passed',
+  DELIVERED: 'Delivered',
+  ESCALATED: 'Escalated to a human',
+  CANCELLED: 'Cancelled'
+};
+const STATE_DONE_STAGE = { STARTED: 'goal', GOAL_FROZEN: 'goal', REPORTED: 'maker', MAKER_COMPLETE: 'maker', VERIFIED: 'verify', REVIEWED: 'review', JUDGED_PASS: 'judge', DELIVERED: 'deliver', ESCALATED: 'judge', CANCELLED: 'goal' };
+const GATE_EVENT = { 'run-metadata': 'Renamed', tier: 'Tier changed', abandon: 'Cancelled' };
+
+function offset(ms) {
+  if (!Number.isFinite(ms) || ms < 0) return '';
+  if (ms < 60_000) return `${Math.round(ms / 1000)}s`;
+  if (ms < 3_600_000) return `${Math.round(ms / 60_000)}m`;
+  const hours = Math.floor(ms / 3_600_000);
+  const minutes = Math.round((ms % 3_600_000) / 60_000);
+  return minutes ? `${hours}h ${minutes}m` : `${hours}h`;
+}
+
+export function timelineRows(history, startedAt = null) {
+  const list = Array.isArray(history) ? history : [];
+  const start = Date.parse(startedAt || (list[0] && list[0].at));
+  return list.map((entry) => {
+    const moved = entry.to && entry.to !== entry.from;
+    // Judge sent the Run back: REVIEWED -> GOAL_FROZEN starts another Build.
+    const back = entry.from === 'REVIEWED' && entry.to === 'GOAL_FROZEN';
+    const label = back ? 'Sent back for another Build' : moved ? STATE_EVENT[entry.to] || entry.to : GATE_EVENT[entry.gate] || entry.gate || 'Updated';
+    return { at: entry.at, offset: offset(Date.parse(entry.at) - start), label, gate: moved ? entry.gate || null : null, actor: entry.actor || null, stage: back ? 'judge' : STATE_DONE_STAGE[entry.to] || 'goal', back };
+  });
 }
 
 // One day as lanes: a row per project, a bar per Run on an hour axis, waits
