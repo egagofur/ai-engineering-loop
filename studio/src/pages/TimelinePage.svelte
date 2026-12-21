@@ -43,7 +43,7 @@
 </script>
 
 <div class="page" bind:this={root}>
-  <PageHead title="Timeline" mark={4}>
+  <PageHead title="Timeline">
     {#snippet sub()}{data && data.timeline ? `${data.timeline.source}${data.timeline.sheet ? ` · ${data.timeline.sheet}` : ''} · imported ${relative(data.timeline.importedAt, studio.now)} · plan against the Runs that did the work` : 'Your project plan from Excel, next to what actually ran.'}{/snippet}
     {#snippet actions()}
       {#if counts}

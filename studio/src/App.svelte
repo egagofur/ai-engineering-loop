@@ -1,6 +1,8 @@
 <script>
   import { onMount, tick } from 'svelte';
-  import TopBar from './components/TopBar.svelte';
+  import Sidebar from './components/Sidebar.svelte';
+  import AppHeader from './components/AppHeader.svelte';
+  import StatusBar from './components/StatusBar.svelte';
   import Icon from './components/Icon.svelte';
   import Finder from './components/Finder.svelte';
   import Toasts from './components/Toasts.svelte';
@@ -32,6 +34,11 @@
   let tabbar = $state();
   let tabPill = $state();
   let moreOpen = $state(false);
+  // The sidebar collapses to a rail of icons; the choice is kept per browser.
+  let rail = $state(false);
+  // Tablets (761-1100px) always get the rail, so the page keeps its width.
+  let narrow = $state(false);
+  const railed = $derived(rail || narrow);
   let nameDraft = $state('');
   let cancelReason = $state('');
   let cancelLive = $state(null);
@@ -73,6 +80,13 @@
     document.documentElement.dataset.theme = resolved;
     try {
       localStorage.setItem('ael:theme', theme);
+    } catch {}
+  }
+
+  function toggleRail() {
+    rail = !rail;
+    try {
+      localStorage.setItem('ael:sidebar', rail ? 'rail' : 'open');
     } catch {}
   }
 
@@ -150,7 +164,8 @@
     const typing = event.target.closest && event.target.closest('input, textarea, select, [contenteditable="true"]');
     if (typing || event.metaKey || event.ctrlKey || event.altKey || studio.layer || studio.finder) return;
     const key = event.key.toLowerCase();
-    if (key === '/') {
+    if (key === '[') toggleRail();
+    else if (key === '/') {
       event.preventDefault();
       studio.finder = true;
     } else if (key === 'g') gAt = performance.now();
@@ -167,6 +182,13 @@
       saved = localStorage.getItem('ael:theme') || 'system';
     } catch {}
     applyTheme(saved);
+    try {
+      rail = localStorage.getItem('ael:sidebar') === 'rail';
+    } catch {}
+    const tablet = matchMedia('(761px <= width <= 1100px)');
+    const syncNarrow = () => (narrow = tablet.matches);
+    syncNarrow();
+    tablet.addEventListener('change', syncNarrow);
     const stopRouter = startRouter();
     const stopLive = connect();
     loadMe();
@@ -181,6 +203,7 @@
       stopRouter();
       stopLive();
       clearInterval(runsTimer);
+      tablet.removeEventListener('change', syncNarrow);
       tabObserver.disconnect();
     };
   });
@@ -188,13 +211,17 @@
 
 <svelte:window onkeydown={(event) => { if (moreOpen && event.key === 'Escape') moreOpen = false; keydown(event); }} onpointerdown={(event) => { if (moreOpen && tabbar && !tabbar.contains(event.target)) moreOpen = false; }} />
 
-<div class="app">
-  <TopBar onsearch={() => (studio.finder = true)} ontheme={toggleTheme} onbell={() => go('inbox')} onneeds={openNeeds} />
-  <main class="main" id="main">
-    <div bind:this={view}>
-      {#key shown}<Current onfreeze={doFreeze} oncancel={askCancel} />{/key}
-    </div>
-  </main>
+<div class="app" class:is-rail={railed}>
+  <Sidebar rail={railed} onsearch={() => (studio.finder = true)} ontheme={toggleTheme} ontoggle={toggleRail} />
+  <div class="frame">
+    <AppHeader onsearch={() => (studio.finder = true)} ontheme={toggleTheme} onneeds={openNeeds} />
+    <main class="main" id="main">
+      <div bind:this={view}>
+        {#key shown}<Current onfreeze={doFreeze} oncancel={askCancel} />{/key}
+      </div>
+    </main>
+    <StatusBar />
+  </div>
   <nav class="tabbar" aria-label="Pages" bind:this={tabbar}>
     <span class="tabbar__pill" bind:this={tabPill}></span>
     {#each TAB_PAGES as page (page.id)}

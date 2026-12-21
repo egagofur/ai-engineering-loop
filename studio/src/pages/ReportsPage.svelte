@@ -54,7 +54,7 @@
 </script>
 
 <div class="page" bind:this={root}>
-  <PageHead title="Reports" mark={3}>
+  <PageHead title="Reports">
     {#snippet sub()}{report ? `The last 7 days against the ${Math.min(4, weeks - 1)} weeks before. Computed from your run log; no AI involved.` : 'How the loop is going, week by week.'}{/snippet}
     {#snippet actions()}
       <a class="btn" href={reportExportUrl({ project, weeks, format: 'md' })} download><Icon name="file" />Markdown</a>

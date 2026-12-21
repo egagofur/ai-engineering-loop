@@ -83,7 +83,7 @@
 </script>
 
 <div class="page" bind:this={root}>
-  <PageHead title="Projects" mark={4}>
+  <PageHead title="Projects">
     {#snippet sub()}{studio.projects.length} project{studio.projects.length === 1 ? '' : 's'} watched by Studio. Add another and AEL sets it up in the background.{/snippet}
     {#snippet actions()}<button type="button" class="btn btn--primary" onclick={scan}><Icon name="plus" />Add project</button>{/snippet}
   </PageHead>

@@ -37,7 +37,7 @@
 </script>
 
 <div class="page" bind:this={root}>
-  <PageHead title="Runs" mark={3}>
+  <PageHead title="Runs">
     {#snippet sub()}Every Run, when it happened and how it went{projectName ? ` · ${projectName}` : ''}. {studio.runs.length} recorded.{/snippet}
     {#snippet actions()}
       <button type="button" class="btn" onclick={loadRuns}><Icon name="refresh" />Refresh</button>

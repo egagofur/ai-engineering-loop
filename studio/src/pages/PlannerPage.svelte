@@ -30,7 +30,7 @@
 </script>
 
 <div class="page" bind:this={root}>
-  <PageHead title="Planner" mark={2}>
+  <PageHead title="Planner">
     {#snippet sub()}{dayLabel(new Date(day).toISOString(), studio.now)} · {daySentence(plan)}{/snippet}
     {#snippet actions()}
       <button type="button" class="ibtn" aria-label="Previous day" onclick={() => pick(day - DAY)}><Icon name="chevL" /></button>

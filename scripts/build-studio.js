@@ -13,7 +13,7 @@ const APP = path.join(ROOT, 'studio', 'app');
 const CONFIG = path.join(ROOT, 'studio', 'vite.config.mjs');
 const LICENSES = [
   ['svelte.LICENSE', path.join(ROOT, 'node_modules', 'svelte', 'LICENSE.md')],
-  ['urbanist.OFL', path.join(ROOT, 'node_modules', '@fontsource-variable', 'urbanist', 'LICENSE')]
+  ['geist.OFL', path.join(ROOT, 'node_modules', '@fontsource-variable', 'geist', 'LICENSE')]
 ];
 // GSAP ships no license file; its package names the Standard no-charge license.
 const NOTICES = {

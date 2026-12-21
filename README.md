@@ -103,12 +103,12 @@ Under the hood, these moments use eight evidence-backed stages: `Specify (stages
 
 ## Meet AEL Studio
 
-AEL Studio is one read-only window on every bot on your machine. It shows which projects have a Run in progress, where each Run is in the loop, and which one is waiting for you. It is not a second place to run the loop.
+AEL Studio is a local window on every bot on your machine. It shows which projects have a Run in progress, where each Run is in the loop, and which one is waiting for you. It is not a second place to run the loop.
 
-- **Project list**: waiting for you first, then working, then idle, with stage, tier and elapsed time. Worktree Runs sit under their project.
-- **Loop ring**: the six stages (Goal, Maker, Verify, Review, Judge, Deliver) on a tilted, Saturn-like 3D ring that fills the screen, with the bot riding it at the current stage and what is happening now in the centre (for example Devil's Advocate, 3 findings · 1 blocking). Details (findings, PR, receipt, Goal) open in a bottom sheet (`D`). Without WebGL the ring is a flat circle.
-- **Detail**: the human Goal, review findings, PR status (branch, merged and URL from the Run's own records), receipt and unconfirmed assumptions.
-- **Freeze**: the one action. Freeze a waiting Goal with one click; if the agent asked in the host at the same time, the first answer wins.
+- **Sidebar**: Home, Inbox, Runs and Tasks under Work; Reports, Planner and Timeline under Insight; Specbook; Projects. `[` folds it to icons.
+- **Home**: what waits for you first, the Runs moving through the six stages (Goal, Maker, Verify, Review, Judge, Deliver), projects, recent Runs and your GitLab cards.
+- **Run detail**: the human Goal, review findings, PR status (branch, merged and URL from the Run's own records), receipt and unconfirmed assumptions.
+- **Freeze** and **Cancel**: freeze a waiting Goal with one click, or cancel a Run with a reason; if the agent asked in the host at the same time, the first answer wins.
 - **Notifications** on macOS and Linux when a bot starts waiting for you. `ael studio --background` keeps them coming with the tab closed; `ael studio --stop` ends it.
 
 Everything else happens in your agent host or the CLI: recipes are files, Runs start with `ael run`, and agent questions are answered with the host's question buttons. Details: [AEL Studio](core/local-workflow-studio.md).

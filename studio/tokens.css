@@ -4,66 +4,77 @@
 :root {
   color-scheme: light;
 
-  /* Brand: the only colour that is not ink or state. It marks "needs you". */
+  /* Brand: AEL orange. It marks what needs you (waits, badges, the live dot of
+     a waiting Run) and fills the primary button. Text on it is ink, never
+     white: white on #fc6404 is 3.0:1, ink is 6.6:1. */
   --brand: #fc6404;
-  --brand-ink: #ffffff;
+  --brand-ink: #0a0a0a;
   --brand-soft: #fc64041f;
+  --primary: #fc6404;
+  --primary-hi: #ff7a24;
+  --primary-ink: #0a0a0a;
+  --primary-soft: #fc64041f;
 
-  /* Ground and surfaces */
-  --bg: #e5e5e2;
-  --card: #f2f2f2;
-  --card-2: #ededed;
-  --card-3: #0808080f;
-  --raised: #fafafa;
+  /* Ground and surfaces: a white canvas, a faintly grey sidebar, white cards
+     held by a hairline. */
+  --bg: #ffffff;
+  --sidebar: #fafafa;
+  --card: #ffffff;
+  --card-2: #f4f4f5;
+  --card-3: #0a0a0a0a;
+  --raised: #ffffff;
   /* Drawing paper: white in both themes, as drawings are made on white. */
   --paper: #ffffff;
-  --well: #d8d6d4;
+  --well: #ececee;
 
   /* Ink */
   --ink: #0a0a0a;
-  --ink-2: #242424;
-  --muted: #575655;
-  --line: #08080813;
-  --line-2: #08080826;
+  --ink-2: #27272a;
+  --muted: #6b6b70;
+  --line: #0a0a0a14;
+  --line-2: #0a0a0a24;
 
-  /* Accent is ink in light, paper in dark */
+  /* Accent is ink in light, paper in dark: bar fills, the active segment,
+     the theme switch. The primary action uses --primary instead. */
   --accent: #0a0a0a;
-  --accent-hi: #242424;
-  --accent-ink: #f4f4f4;
-  --accent-soft: #d8d6d4;
+  --accent-hi: #27272a;
+  --accent-ink: #fafafa;
+  --accent-soft: #ececee;
 
   /* Ink cards stay dark in both themes */
-  --ink-card: #080808;
-  --ink-card-text: #e0e0e0;
-  --ink-card-muted: #a4a4a4;
+  --ink-card: #0a0a0a;
+  --ink-card-text: #ededed;
+  --ink-card-muted: #a3a3a8;
   --ink-card-line: #ffffff17;
   --ink-card-track: #3b3b3b;
-  --ink-card-fill: #f4f4f4;
+  --ink-card-fill: #fafafa;
   --ink-card-panel: #ffffff0f;
 
   /* State */
-  --good: #2e6b46;
-  --good-soft: #2e6b461f;
-  --warn: #8a5a00;
-  --warn-soft: #b0781424;
-  --bad: #a8322b;
-  --bad-soft: #a8322b1a;
-  --info: #3d5a80;
-  --info-soft: #3d5a801c;
+  --good: #15803d;
+  --good-soft: #15803d1a;
+  --warn: #a16207;
+  --warn-soft: #a162071f;
+  --bad: #b91c1c;
+  --bad-soft: #b91c1c17;
+  --info: #1d4ed8;
+  --info-soft: #1d4ed817;
 
-  /* Title highlighter marks */
-  --mk-1: #d8d6d4;
-  --mk-2: #c6c4c2;
-  --mk-3: #d4d4d2;
-  --mk-4: #cfcdcb;
+  /* The six loop stages, one colour each (dots, column headers, chips). */
+  --stage-goal: #7c3aed;
+  --stage-maker: #0891b2;
+  --stage-verify: #ca8a04;
+  --stage-review: #db2777;
+  --stage-judge: #4f46e5;
+  --stage-deliver: #16a34a;
 
   /* Overlays */
-  --scrim: #14120e5c;
-  --toast: #080808;
-  --toast-ink: #e0e0e0;
+  --scrim: #0a0a0a4d;
+  --toast: #0a0a0a;
+  --toast-ink: #ededed;
 
   /* Type */
-  --font: "Urbanist Variable", "Urbanist", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font: "Geist Variable", "Geist", system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --fs-2xs: 11px;
   --fs-xs: 12px;
@@ -75,93 +86,103 @@
   --fs-2xl: 20px;
   --fs-3xl: 22px;
   --fs-4xl: 26px;
-  --fs-hero: 46px;
+  --fs-hero: 40px;
 
   /* Space, radius, elevation */
   --gap: 16px;
   --max: 1480px;
-  --r-sm: 10px;
-  --r-md: 14px;
-  --r-row: 16px;
-  --r-lg: 24px;
-  --r-xl: 28px;
+  --side-w: 248px;
+  --rail-w: 60px;
+  --head-h: 52px;
+  --bar-h: 34px;
+  --r-sm: 6px;
+  --r-md: 8px;
+  --r-row: 10px;
+  --r-lg: 12px;
+  --r-xl: 14px;
   --r-pill: 99px;
-  --shadow: 0 1px 1px #08080808, 0 16px 32px -22px #0808084d;
-  --shadow-lg: 0 2px 6px #08080812, 0 34px 70px -26px #08080866;
-  --shadow-primary: 0 10px 20px -12px #080808bf;
+  --shadow: 0 1px 2px #0a0a0a0a;
+  --shadow-lg: 0 2px 6px #0a0a0a0d, 0 18px 40px -16px #0a0a0a33;
+  --shadow-primary: 0 1px 2px #0a0a0a1f;
   --ease: cubic-bezier(.22, 1, .36, 1);
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #0d0d0d;
-  --card: #161616;
-  --card-2: #1c1c1c;
-  --card-3: #ffffff12;
-  --raised: #262626;
-  --well: #2b2b2b;
-  --ink: #e0e0e0;
-  --ink-2: #c9c9c9;
-  --muted: #a4a4a4;
+  --bg: #0a0a0a;
+  --sidebar: #0f0f10;
+  --card: #121213;
+  --card-2: #1a1a1c;
+  --card-3: #ffffff0f;
+  --raised: #161618;
+  --well: #26262a;
+  --ink: #ededed;
+  --ink-2: #d4d4d8;
+  --muted: #a3a3a8;
   --line: #ffffff14;
-  --line-2: #ffffff26;
-  --accent: #e0e0e0;
-  --accent-hi: #f4f4f4;
+  --line-2: #ffffff24;
+  --accent: #ededed;
+  --accent-hi: #fafafa;
   --accent-ink: #0a0a0a;
-  --accent-soft: #2b2b2b;
+  --accent-soft: #26262a;
   --ink-card: #050505;
   --ink-card-line: #ffffff1a;
-  --good: #7fc79b;
-  --good-soft: #7fc79b21;
-  --warn: #e0b05c;
-  --warn-soft: #e0b05c21;
-  --bad: #f08a80;
-  --bad-soft: #f08a8021;
-  --info: #9db8de;
-  --info-soft: #9db8de21;
-  --mk-1: #575655;
-  --mk-2: #646464;
-  --mk-3: #6f6f6f;
-  --mk-4: #575655;
-  --shadow: 0 1px 2px #0006, 0 14px 30px -20px #000000d9;
-  --shadow-lg: 0 2px 6px #00000080, 0 40px 80px -28px #000000f2;
-  --shadow-primary: 0 10px 20px -12px #000000d9;
+  --good: #4ade80;
+  --good-soft: #4ade8021;
+  --warn: #facc15;
+  --warn-soft: #facc1521;
+  --bad: #f87171;
+  --bad-soft: #f8717121;
+  --info: #60a5fa;
+  --info-soft: #60a5fa21;
+  --stage-goal: #a78bfa;
+  --stage-maker: #22d3ee;
+  --stage-verify: #facc15;
+  --stage-review: #f472b6;
+  --stage-judge: #818cf8;
+  --stage-deliver: #4ade80;
+  --shadow: 0 1px 2px #00000066;
+  --shadow-lg: 0 2px 6px #00000080, 0 24px 60px -20px #000000e6;
+  --shadow-primary: 0 1px 2px #00000080;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --bg: #0d0d0d;
-    --card: #161616;
-    --card-2: #1c1c1c;
-    --card-3: #ffffff12;
-    --raised: #262626;
-    --well: #2b2b2b;
-    --ink: #e0e0e0;
-    --ink-2: #c9c9c9;
-    --muted: #a4a4a4;
+    --bg: #0a0a0a;
+    --sidebar: #0f0f10;
+    --card: #121213;
+    --card-2: #1a1a1c;
+    --card-3: #ffffff0f;
+    --raised: #161618;
+    --well: #26262a;
+    --ink: #ededed;
+    --ink-2: #d4d4d8;
+    --muted: #a3a3a8;
     --line: #ffffff14;
-    --line-2: #ffffff26;
-    --accent: #e0e0e0;
-    --accent-hi: #f4f4f4;
+    --line-2: #ffffff24;
+    --accent: #ededed;
+    --accent-hi: #fafafa;
     --accent-ink: #0a0a0a;
-    --accent-soft: #2b2b2b;
+    --accent-soft: #26262a;
     --ink-card: #050505;
     --ink-card-line: #ffffff1a;
-    --good: #7fc79b;
-    --good-soft: #7fc79b21;
-    --warn: #e0b05c;
-    --warn-soft: #e0b05c21;
-    --bad: #f08a80;
-    --bad-soft: #f08a8021;
-    --info: #9db8de;
-    --info-soft: #9db8de21;
-    --mk-1: #575655;
-    --mk-2: #646464;
-    --mk-3: #6f6f6f;
-    --mk-4: #575655;
-    --shadow: 0 1px 2px #0006, 0 14px 30px -20px #000000d9;
-    --shadow-lg: 0 2px 6px #00000080, 0 40px 80px -28px #000000f2;
-    --shadow-primary: 0 10px 20px -12px #000000d9;
+    --good: #4ade80;
+    --good-soft: #4ade8021;
+    --warn: #facc15;
+    --warn-soft: #facc1521;
+    --bad: #f87171;
+    --bad-soft: #f8717121;
+    --info: #60a5fa;
+    --info-soft: #60a5fa21;
+    --stage-goal: #a78bfa;
+    --stage-maker: #22d3ee;
+    --stage-verify: #facc15;
+    --stage-review: #f472b6;
+    --stage-judge: #818cf8;
+    --stage-deliver: #4ade80;
+    --shadow: 0 1px 2px #00000066;
+    --shadow-lg: 0 2px 6px #00000080, 0 24px 60px -20px #000000e6;
+    --shadow-primary: 0 1px 2px #00000080;
   }
 }
