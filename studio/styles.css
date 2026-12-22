@@ -726,3 +726,63 @@ g:hover>.chart__hit{fill:var(--well)}
 .chart-box{width:100%;min-width:0}
 /* Touch screens wider than a phone (tablets) still get finger-sized icon buttons. */
 @media (pointer:coarse){.ibtn--sm{width:44px;height:44px}}
+
+/* Loop stage colours (DESIGN.md §2.1): dots, step marks, feed dots */
+.st-goal{--st:var(--stage-goal)}.st-maker{--st:var(--stage-maker)}.st-verify{--st:var(--stage-verify)}.st-review{--st:var(--stage-review)}.st-judge{--st:var(--stage-judge)}.st-deliver{--st:var(--stage-deliver)}
+.st-needs{--st:var(--brand)}.st-delivered{--st:var(--good)}.st-stopped{--st:var(--muted)}
+.kanban__dot[class*="st-"]{background:var(--st);box-shadow:none}
+.kanban--runs .kanban__col{flex-basis:272px}
+.kcard--run .kcard__top .mono{font-size:var(--fs-2xs)}
+.kcard--run .kcard__foot{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.kcard--run .kcard__when{margin-left:auto}
+.crumbs__link{color:var(--muted)}
+.crumbs__link:hover{color:var(--ink)}
+
+/* Run page (DESIGN.md §4.15): loop | what happened | output */
+.runpage{display:grid;grid-template-columns:minmax(230px,280px) minmax(0,1fr) minmax(270px,340px);gap:var(--gap);align-items:start}
+.runpage__plan,.runpage__out{position:sticky;top:calc(var(--head-h) + 16px)}
+.runpage__out{display:flex;flex-direction:column;gap:var(--gap)}
+.runmeter{height:6px;margin:-4px 0 14px;border-radius:var(--r-pill);background:var(--well);overflow:hidden}
+.runmeter i{display:block;height:100%;border-radius:inherit;background:var(--good);transform-origin:0 50%;transform:scaleX(var(--f,0))}
+.runmeter i.is-brand{background:var(--brand)}
+.steps{display:flex;flex-direction:column}
+.step{position:relative;display:flex;gap:12px;padding:0 0 16px}
+.step:not(:last-child)::before{content:"";position:absolute;left:11px;top:24px;bottom:2px;width:2px;border-radius:2px;background:var(--line-2)}
+.step.is-done:not(:last-child)::before{background:var(--good)}
+.step__mark{position:relative;z-index:1;width:24px;height:24px;flex:none;border-radius:50%;display:grid;place-items:center;box-shadow:inset 0 0 0 2px var(--line-2);background:var(--card)}
+.step.is-done .step__mark{background:var(--good);color:var(--card);box-shadow:none}
+.step.is-now .step__mark{box-shadow:inset 0 0 0 2px var(--st),0 0 0 4px color-mix(in srgb,var(--st) 18%,transparent)}
+.step.is-wait .step__mark{box-shadow:inset 0 0 0 2px var(--brand),0 0 0 4px var(--brand-soft)}
+.step.is-pending .step__mark{box-shadow:inset 0 0 0 2px var(--line-2);border:0}
+.step.is-skipped .step__mark{color:var(--muted)}
+.step.is-pending b,.step.is-skipped b{color:var(--muted);font-weight:500}
+.step .cell b{display:block;font-weight:600}
+.step .cell small{display:block;font-size:var(--fs-sm);color:var(--muted)}
+.runpage__facts{padding-top:12px;box-shadow:inset 0 1px 0 var(--line)}
+.feed{display:flex;flex-direction:column}
+.feed__row{display:grid;grid-template-columns:52px 12px minmax(0,1fr);gap:10px;align-items:start;padding:8px 0}
+.feed__time{font-size:var(--fs-xs);color:var(--muted);text-align:right;padding-top:2px;font-variant-numeric:tabular-nums}
+.feed__dot{width:9px;height:9px;margin-top:6px;border-radius:50%;background:var(--st,var(--muted))}
+.feed__row.is-back .feed__dot{background:var(--warn)}
+.feed__row .cell b{display:block;font-weight:600}
+.feed__row .cell small{display:block;font-size:var(--fs-sm);color:var(--muted);overflow-wrap:anywhere}
+.working{display:flex;align-items:center;gap:12px;margin-top:12px;padding:12px 14px;border-radius:var(--r-row);background:var(--card-2);box-shadow:inset 0 0 0 1px var(--line)}
+.working .cell{flex:1}
+.working .cell b{display:block}
+.working .cell small{display:block;color:var(--muted);font-size:var(--fs-sm)}
+.working.is-wait{background:var(--brand-soft);box-shadow:inset 0 0 0 1px var(--brand-soft)}
+.card--needs{box-shadow:inset 0 0 0 1px var(--brand),var(--shadow)}
+.card--needs .btn{width:100%}
+.finding{display:flex;gap:10px;align-items:flex-start;padding:8px 0;box-shadow:inset 0 -1px 0 var(--line)}
+.finding:last-child{box-shadow:none}
+.finding .cell b{display:block;font-weight:500;line-height:1.35;overflow-wrap:anywhere}
+.finding .cell small{display:block;margin-top:2px;color:var(--muted);overflow-wrap:anywhere}
+.bullets{display:flex;flex-direction:column;gap:6px;padding-left:18px;list-style:disc}
+@media (width<=1279px){
+  .runpage{grid-template-columns:minmax(220px,260px) minmax(0,1fr)}
+  .runpage__out{grid-column:1/-1;position:static;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+}
+@media (width<=999px){
+  .runpage{grid-template-columns:1fr}
+  .runpage__plan{position:static}
+}

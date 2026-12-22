@@ -148,6 +148,24 @@ test('runDetail returns the Goal markdown and unconfirmed assumptions', () => {
   assert.equal(detail.summary.runId, 'r1');
 });
 
+test('runDetail gives the Run page its gate timeline and the findings, blocking first', () => {
+  const root = tempRoot();
+  frozen(root, 'r1');
+  const dir = path.join(root, '.ai-engineering-loop', 'runs', 'r1');
+  fs.writeFileSync(path.join(dir, 'findings.json'), JSON.stringify({ findings: [
+    { id: 'F-2', severity: 'LOW', location: 'src/a.js:3', failureScenario: 'A typo', evidence: 'x', validity: 'VALID', disposition: 'OPEN' },
+    { id: 'F-1', severity: 'BLOCKER', location: 'src/b.js:9', failureScenario: 'x'.repeat(400), evidence: 'y', validity: 'VALID', disposition: 'OPEN' }
+  ] }));
+  const detail = runDetail({ project: project(root), root, worktree: null }, 'r1');
+  assert.deepEqual(detail.findingList.map((item) => [item.id, item.severity, item.blocking]), [['F-1', 'BLOCKER', true], ['F-2', 'LOW', false]]);
+  assert.equal(detail.findingList[0].scenario.length, 280, 'long text is cut');
+  assert.ok(detail.timeline.length >= 1);
+  for (const entry of detail.timeline) {
+    assert.deepEqual(Object.keys(entry).sort(), ['actor', 'at', 'from', 'gate', 'to'], 'only times, gates, states and the actor leave the server');
+  }
+  assert.equal(detail.timeline.at(-1).to, 'GOAL_FROZEN');
+});
+
 test('runDetail shows each formal model and whether prove.json still matches the gated diff', () => {
   const root = tempRoot();
   frozen(root, 'r1');

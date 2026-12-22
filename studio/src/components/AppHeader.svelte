@@ -10,6 +10,7 @@
   let { onsearch, ontheme, onneeds } = $props();
 
   const page = $derived(pageOf(route.page));
+  const parent = $derived(page.parent ? pageOf(page.parent) : null);
   const waiting = $derived(waits(studio.projects).length);
   const isDark = $derived(studio.theme === 'dark' || (studio.theme === 'system' && typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches));
 </script>
@@ -19,7 +20,11 @@
   <nav class="crumbs" aria-label="Breadcrumb">
     <span class="crumbs__group">{page.group}</span>
     <Icon name="chevR" size="sm" />
-    <span class="crumbs__page" aria-current="page">{page.label}</span>
+    {#if parent}
+      <a class="crumbs__link" href="#/{parent.id}">{parent.label}</a>
+      <Icon name="chevR" size="sm" />
+    {/if}
+    <span class="crumbs__page" aria-current="page">{(parent && studio.crumb) || page.label}</span>
   </nav>
   <div class="head__tools">
     {#if waiting}

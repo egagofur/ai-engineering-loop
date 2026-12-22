@@ -17,6 +17,8 @@ export const studio = $state({
   toasts: [],
   layer: null,
   finder: false,
+  // The last breadcrumb on a subpage (the Run page names its Run there).
+  crumb: null,
   theme: 'system'
 });
 

@@ -1,7 +1,7 @@
 <script>
   import Icon from './Icon.svelte';
   import BotMark from './BotMark.svelte';
-  import { NAV_GROUPS, route } from '../router.svelte.js';
+  import { NAV_GROUPS, navOf, route } from '../router.svelte.js';
   import { studio, waits } from '../store.svelte.js';
 
   // The left sidebar (studio/DESIGN.md §3.1): brand, search, pages in groups,
@@ -30,7 +30,7 @@
       <div class="snav__group">
         <span class="snav__heading side__label">{group.label}</span>
         {#each group.pages as page (page.id)}
-          <a class="snav__item" href="#/{page.id}" aria-current={route.page === page.id ? 'page' : undefined} aria-label={counts[page.id] ? `${page.label}, ${counts[page.id]}` : undefined} data-tip={rail ? page.label : undefined}>
+          <a class="snav__item" href="#/{page.id}" aria-current={navOf(route.page) === page.id ? 'page' : undefined} aria-label={counts[page.id] ? `${page.label}, ${counts[page.id]}` : undefined} data-tip={rail ? page.label : undefined}>
             <Icon name={page.icon} size="sm" /><span class="side__label">{page.label}</span>
             {#if counts[page.id]}<span class="snav__count" class:is-brand={page.id === 'studio'}>{badge(counts[page.id])}</span>{/if}
           </a>

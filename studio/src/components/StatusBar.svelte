@@ -1,5 +1,6 @@
 <script>
   import { studio, liveRuns, waits } from '../store.svelte.js';
+  import { route } from '../router.svelte.js';
 
   // The status bar under every page (studio/DESIGN.md §3.1): the keys that
   // work here on the left, the connection and what is running on the right.
@@ -7,12 +8,19 @@
   const waiting = $derived(waits(studio.projects).length);
   const state = $derived(studio.live === 'live' ? 'Live' : studio.live === 'offline' ? 'Offline' : 'Connecting');
 
-  const KEYS = [
+
+  const GLOBAL = [
     { keys: ['⌘', 'K'], label: 'search' },
     { keys: ['G', 'S I R P'], label: 'go to' },
     { keys: ['N'], label: 'oldest wait' },
     { keys: ['['], label: 'sidebar' }
   ];
+  // Keys that only work on the page you are on come first.
+  const PAGE_KEYS = {
+    'runs:board': [{ keys: ['J', 'K'], label: 'move' }, { keys: ['H', 'L'], label: 'column' }, { keys: ['Enter'], label: 'open' }],
+    run: [{ keys: ['Esc'], label: 'back to Runs' }]
+  };
+  const KEYS = $derived([...(PAGE_KEYS[route.page === 'runs' ? `runs:${route.params.view || 'list'}` : route.page] || []), ...GLOBAL]);
 </script>
 
 <footer class="sbar">
