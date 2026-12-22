@@ -16,12 +16,16 @@ Studio's motion uses GSAP, bundled into `studio/app/assets/` at build time. GSAP
 - Source: https://gsap.com (npm package `gsap`, version 3.15.1)
 - License: GSAP Standard "no charge" license, https://gsap.com/standard-license (notice shipped as `studio/app/licenses/gsap.LICENSE`)
 
-## Urbanist
+## Geist
 
 Studio's typeface, self-hosted as woff2 files in `studio/app/assets/` (no remote font requests).
 
-- Source: https://github.com/coreyhu/Urbanist (npm package `@fontsource-variable/urbanist`, version 5.3.0)
-- License: SIL Open Font License 1.1, shipped as `studio/app/licenses/urbanist.OFL`
+- Source: https://github.com/vercel/geist-font (npm package `@fontsource-variable/geist`, version 5.3.1)
+- License: SIL Open Font License 1.1, shipped as `studio/app/licenses/geist.OFL`
+
+## Layout reference: Software Factory V2
+
+Studio's shell (grouped sidebar, breadcrumb bar, status bar with key hints) follows the layout of [ski043/marshal-factory-v2](https://github.com/ski043/marshal-factory-v2) (MIT, © 2026 Jan Marshal). No code, images or brand from it are included; Studio's components are written in Svelte for AEL.
 
 ## Svelte
 

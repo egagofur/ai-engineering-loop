@@ -129,7 +129,7 @@
 </script>
 
 <div class="page" bind:this={root}>
-  <PageHead title="Specbook" mark={1}>
+  <PageHead title="Specbook">
     {#snippet sub()}{book ? `${book.name} · ${book.docs.length} documents · the source of truth for every card and Run` : 'Your specs, searchable, linked to cards and Runs.'}{/snippet}
     {#snippet actions()}
       {#if book}<span class="statchip"><span class="statchip__dot"><Icon name="book" size="sm" /></span><span><b>{book.counts.fsd || 0} FSD · {book.counts.requirement || 0} req · {book.counts.test || 0} tests</b><small>indexed {new Date(book.builtAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</small></span></span>{/if}

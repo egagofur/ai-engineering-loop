@@ -8,42 +8,57 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
-const { renderComponent, STUDIO } = require('./helpers/svelte.js');
+const { noop, renderComponent, STUDIO } = require('./helpers/svelte.js');
 
 const load = (file) => import(pathToFileURL(path.join(STUDIO, 'js', file)).href);
 const source = (file) => fs.readFileSync(path.join(STUDIO, 'src', file), 'utf8');
 const ring = (now) => ['goal', 'maker', 'verify', 'review', 'judge', 'deliver'].map((stage, index, all) => ({ stage, status: index < all.indexOf(now) ? 'done' : stage === now ? 'now' : 'pending' }));
 
-test('the shell: brand, nav island with a single sliding pill, tools, main landmark and a phone tab bar', async () => {
+test('the shell: a sidebar of grouped pages, a breadcrumb header, a status bar and a phone tab bar', async () => {
   const html = await renderComponent('App.svelte');
-  assert.match(html, /<header class="top">/);
+  assert.match(html, /<aside class="side" aria-label="Studio">/);
   assert.match(html, /<span class="brand__mark brand__mark--bot"><svg class="botmark"[^>]*>[\s\S]*class="botmark__eye"[\s\S]*class="botmark__eye"/, 'the brand mark is the AEL bot');
   assert.match(fs.readFileSync(path.join(STUDIO, 'app', 'index.html'), 'utf8'), /<link rel="icon" href="data:image\/svg\+xml,/);
-  const pages = [...html.matchAll(/<a class="tnav__item" href="#\/([a-z]+)"/g)].map((match) => match[1]);
-  assert.deepEqual(pages, ['studio', 'tasks', 'inbox', 'runs', 'planner', 'specbook', 'timeline', 'reports', 'projects']);
-  assert.equal((html.match(/class="tnav__pill"/g) || []).length, 1, 'one pill shape, clipped to the active item');
-  assert.match(html, /href="#\/studio" aria-current="page"/);
-  assert.match(html, /<button type="button" class="search-pill"[^>]*aria-label="Search"/);
-  assert.match(html, /<span class="kbd">⌘K<\/span>/);
-  assert.match(html, /aria-label="Switch to (dark|light) mode"/);
+  const side = html.slice(html.indexOf('<aside class="side"'), html.indexOf('</aside>'));
+  assert.deepEqual([...side.matchAll(/<span class="snav__heading side__label">([A-Za-z]+)<\/span>/g)].map((match) => match[1]), ['Work', 'Insight', 'Knowledge', 'Configure']);
+  const pages = [...side.matchAll(/<a class="snav__item" href="#\/([a-z]+)"/g)].map((match) => match[1]);
+  assert.deepEqual(pages, ['studio', 'inbox', 'runs', 'tasks', 'reports', 'planner', 'timeline', 'specbook', 'projects']);
+  assert.match(side, /href="#\/studio" aria-current="page"/);
+  assert.match(side, /<button type="button" class="side__search"[^>]*aria-label="Search"/);
+  assert.match(side, /<span class="kbd">⌘<\/span><span class="kbd">K<\/span>/);
+  assert.match(side, /aria-label="Switch to (dark|light) mode"/);
+  assert.match(side, /aria-label="Collapse the sidebar" aria-pressed="false"/);
+  assert.match(html, /<header class="head">[\s\S]*<nav class="crumbs" aria-label="Breadcrumb"><span class="crumbs__group">Work<\/span>[\s\S]*<span class="crumbs__page" aria-current="page">Home<\/span>/);
   assert.match(html, /<main class="main" id="main">/);
+  assert.match(html, /<footer class="sbar"><ul class="sbar__keys" aria-label="Keyboard shortcuts">/);
   assert.match(html, /<nav class="tabbar" aria-label="Pages">/);
   assert.doesNotMatch(html, /\sstyle="/, 'no style attributes: the CSP allows only CSSOM styles');
+});
+
+test('the sidebar folds to a rail with tips, remembered per browser, and always on tablets', async () => {
+  const html = await renderComponent('components/Sidebar.svelte', { rail: true, onsearch: noop, ontheme: noop, ontoggle: noop });
+  assert.match(html, /<aside class="side is-rail" aria-label="Studio">/);
+  assert.match(html, /<a class="snav__item" href="#\/runs"[^>]*data-tip="Runs">/, 'a folded item names itself on hover');
+  assert.match(html, /aria-label="Expand the sidebar" aria-pressed="true"/);
+  const app = source('App.svelte');
+  assert.match(app, /localStorage\.setItem\('ael:sidebar', rail \? 'rail' : 'open'\)/);
+  assert.match(app, /if \(key === '\['\) toggleRail\(\);/);
+  assert.match(app, /matchMedia\('\(761px <= width <= 1100px\)'\)/);
 });
 
 test('the phone tab bar shows four pages and keeps the rest behind More', async () => {
   const html = await renderComponent('App.svelte');
   const bar = html.slice(html.indexOf('<nav class="tabbar"'), html.indexOf('</nav>', html.indexOf('<nav class="tabbar"')));
-  assert.deepEqual([...bar.matchAll(/<a href="#\/([a-z]+)"/g)].map((match) => match[1]), ['studio', 'tasks', 'inbox', 'runs']);
+  assert.deepEqual([...bar.matchAll(/<a href="#\/([a-z]+)"/g)].map((match) => match[1]), ['studio', 'inbox', 'runs', 'tasks']);
   assert.match(bar, /<button type="button" class="tabbar__more" aria-expanded="false" aria-controls="tabbar-more"/);
   assert.match(source('App.svelte'), /MORE_PAGES = PAGES\.slice\(4\)/);
   assert.match(fs.readFileSync(path.join(STUDIO, 'styles.css'), 'utf8'), /\.tabbar__menu\{position:absolute/);
 });
 
-test('page titles keep their accessible name while the letters animate', async () => {
-  const html = await renderComponent('components/PageHead.svelte', { title: 'Inbox', mark: 2 });
-  assert.match(html, /<span class="phead__mark mk-2" aria-hidden="true"><\/span>/);
-  assert.match(html, /<h1 data-text="Inbox" aria-label="Inbox"><\/h1>/);
+test('page titles keep their accessible name while the letters animate, with no highlighter mark', async () => {
+  const html = await renderComponent('components/PageHead.svelte', { title: 'Inbox' });
+  assert.doesNotMatch(html, /phead__mark/);
+  assert.match(html, /<h1 class="phead__title" data-text="Inbox" aria-label="Inbox"><\/h1>/);
   assert.match(source('motion.js'), /el\.setAttribute\('aria-label', text\)/);
 });
 
@@ -139,8 +154,8 @@ test('the built page loads one script and one stylesheet, self-hosted fonts and 
   assert.match(built, /<link rel="stylesheet" crossorigin href="\/assets\/index-[A-Za-z0-9_-]{8}\.css">/);
   assert.doesNotMatch(built, /<script(?![^>]*\bsrc=)[^>]*>|<style|\sstyle=|\son[a-z]+=/);
   const assets = fs.readdirSync(path.join(STUDIO, 'app', 'assets'));
-  assert.ok(assets.some((name) => /^urbanist-latin-wght-normal-.+\.woff2$/.test(name)), 'Urbanist ships with Studio');
-  assert.match(source('main.js'), /import '@fontsource-variable\/urbanist';\nimport '\.\.\/tokens\.css';\nimport '\.\.\/styles\.css';/);
+  assert.ok(assets.some((name) => /^geist-latin-wght-normal-.+\.woff2$/.test(name)), 'Geist ships with Studio');
+  assert.match(source('main.js'), /import '@fontsource-variable\/geist';\nimport '\.\.\/tokens\.css';\nimport '\.\.\/styles\.css';/);
   for (const file of ['App.svelte', 'components/Drawer.svelte', 'components/RunDrawer.svelte', 'components/CardDrawer.svelte', 'pages/StudioPage.svelte', 'pages/ProjectsPage.svelte']) {
     assert.doesNotMatch(source(file), /\sstyle(:[a-z-]+)?=/, `${file} sets styles through the css action`);
   }
@@ -427,9 +442,6 @@ test('route changes are one cheap WAAPI fade per view, never drop a click, and r
   assert.match(leaveBody, /duration: 110/, 'the old view is gone in about a tenth of a second');
   const app = source('App.svelte');
   assert.match(app, /if \(route\.page !== shown\) travel\(route\.page\);/, 'a tab clicked during a transition is not lost');
-  const bar = source('components/TopBar.svelte');
-  assert.match(bar, /for \(const item of nav\.querySelectorAll\('\.tnav__item'\)\) observer\.observe\(item\);/, 'the pill re-measures when a late web font narrows the labels');
-  assert.match(bar, /addEventListener\?\.\('loadingdone'/);
   const store = source('store.svelte.js');
   assert.match(store, /export function loadRunsSoon\(delay = 450\)/);
   for (const page of ['pages/RunsPage.svelte', 'pages/PlannerPage.svelte']) assert.match(source(page), /loadRunsSoon\(\);/, `${page} refreshes after its entrance`);
@@ -454,10 +466,10 @@ test('worst-case data: long names, huge counts and cut-off text stay usable', ()
   assert.match(projects, /class="btn btn--sm btn--fit" title=\{book\.name\}.*<Icon name="book" size="sm" \/><span class="btn__text">\{book\.name\}<\/span>/);
   assert.match(projects, /const healthById = \$derived\(/, 'health is computed once per project');
   assert.doesNotMatch(projects, /projectHealth\(project, studio\.runs/, 'no card filters the whole run log');
-  const bar = source('components/TopBar.svelte');
+  const bar = source('components/Sidebar.svelte');
   assert.match(bar, /const badge = \(n\) => \(n > 99 \? '99\+' : String\(n\)\);/);
-  assert.match(bar, /<span class="ibtn__badge">\{badge\(studio\.inbox\.unread\)\}<\/span>/);
   assert.match(bar, /\{badge\(counts\[page\.id\]\)\}/);
+  assert.match(bar, /aria-label=\{counts\[page\.id\] \? `\$\{page\.label\}, \$\{counts\[page\.id\]\}` : undefined\}/, 'the exact count is in the accessible name');
   const tip = source('components/Tooltip.svelte');
   assert.match(tip, /function truncated\(start\)/, 'cut-off text shows its full value on hover');
   assert.match(tip, /el\.closest\('\[data-tip\], \[title\]'\)/, 'an explicit tip or native title wins');

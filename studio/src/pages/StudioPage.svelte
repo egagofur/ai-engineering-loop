@@ -60,7 +60,7 @@
 </script>
 
 <div class="page" bind:this={root}>
-  <PageHead title="Studio" mark={1}>
+  <PageHead title="Home">
     {#snippet sub()}
       {dayLabel(new Date(studio.now).toISOString(), studio.now)} · {live.length} Run{live.length === 1 ? '' : 's'} moving
       {#if queue.length}· <a class="linkbtn" href="#/studio" onclick={(event) => { event.preventDefault(); openLayer({ type: 'run', projectId: first.run.targetId, runId: first.run.runId }); }}>{queue.length} waiting for you</a>{/if}

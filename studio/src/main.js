@@ -1,4 +1,4 @@
-import '@fontsource-variable/urbanist';
+import '@fontsource-variable/geist';
 import '../tokens.css';
 import '../styles.css';
 import { mount } from 'svelte';

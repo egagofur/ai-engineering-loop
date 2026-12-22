@@ -36,7 +36,7 @@
 </script>
 
 <div class="page" bind:this={root}>
-  <PageHead title="Inbox" mark={2}>
+  <PageHead title="Inbox">
     {#snippet sub()}Cards assigned to you in GitLab, checked every 2 minutes{studio.inbox.polledAt ? ` · last check ${relative(new Date(studio.inbox.polledAt).toISOString(), studio.now)}` : ''}.{/snippet}
     {#snippet actions()}
       <button type="button" class="btn" onclick={refresh} disabled={refreshing}><Icon name="refresh" />{refreshing ? 'Checking…' : 'Check now'}</button>

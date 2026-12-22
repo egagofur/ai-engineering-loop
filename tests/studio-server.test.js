@@ -440,7 +440,7 @@ test('the app bundle is JavaScript and the self-hosted font is woff2, cached and
     const script = await rawGet(port, entry, headers);
     assert.equal(script.status, 200);
     assert.match(script.headers['content-type'], /^text\/javascript/);
-    const font = await rawBytes(port, builtAsset(/^urbanist-latin-wght-normal-.+\.woff2$/), { ...headers, 'accept-encoding': 'br' });
+    const font = await rawBytes(port, builtAsset(/^geist-latin-wght-normal-.+\.woff2$/), { ...headers, 'accept-encoding': 'br' });
     assert.equal(font.status, 200);
     assert.equal(font.headers['content-type'], 'font/woff2');
     assert.equal(font.headers['content-encoding'], undefined, 'woff2 is already compressed');

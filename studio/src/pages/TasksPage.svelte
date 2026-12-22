@@ -113,7 +113,7 @@
 </script>
 
 <div class="page" bind:this={root}>
-  <PageHead title="Tasks" mark={2}>
+  <PageHead title="Tasks">
     {#snippet sub()}{shown.length} of {cards.length} cards assigned to you. Drag a card to move it; you see exactly what goes to GitLab first.{/snippet}
     {#snippet actions()}
       <button type="button" class="btn" onclick={refresh} disabled={refreshing}><Icon name="refresh" />{refreshing ? 'Checking…' : 'Check now'}</button>

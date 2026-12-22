@@ -1,13 +1,20 @@
 # AEL Studio — DESIGN.md
 
-The design spec for rebuilding AEL Studio from scratch. It is derived from a
-close study of one reference dashboard (Talmo, see §0) and maps every pattern
-onto AEL's own data: projects, Runs, the six loop stages, waits, Freeze,
-findings, PRs and run history.
+The design spec for AEL Studio. The shell and the visual language follow the
+layout of one reference dashboard (Software Factory V2, see §0) and map it onto
+AEL's own data: projects, Runs, the six loop stages, waits, Freeze, findings,
+PRs and run history. Studio stays a local window on Runs; it does not run
+agents (`core/local-workflow-studio.md`).
 
-Read §0 before building anything. §1–§7 describe the design language as
-measured on the reference. §8 says what each reference section becomes in AEL.
-§9 covers how to build it inside AEL's constraints. §10 is the acceptance list.
+Read §0 before building anything. §1–§7 describe the design language. §8 says
+what each area of Studio shows. §9 covers how to build it inside AEL's
+constraints. §10 is the acceptance list.
+
+The revamp lands in phases. Phase 1 (this version) is the shell, the tokens
+and the type; the pages keep their contents and pick up the new tokens.
+Later phases: Runs board by loop stage and a full Run page (phase 2), a
+one-at-a-time Inbox and a new Home (phase 3), Usage, Health and Activity
+(phase 4). Sections that still describe the earlier bento dashboard say so.
 
 ---
 
@@ -15,52 +22,46 @@ measured on the reference. §8 says what each reference section becomes in AEL.
 
 | | |
 |---|---|
-| Reference | `https://demo.codeandchill.store/talmo/` (the in-app route `/talmo/studio`; loading that URL directly returns 404 on their host, so open `/talmo/` and it routes to Studio) |
-| Product | "Talmo — the studio planner", a paid React template sold on Code and Chill |
-| Licence | The shipped CSS says *"© 2026 Hasib (OVERSHOOT). All rights reserved. Licensed, not sold: see LICENSE.md."* |
-| Observed stack | React 19 SPA built with Vite, GSAP 3.15 for nearly all motion, View Transitions API for the theme switch, a single variable font (Urbanist 400–700), CSS custom properties with a `[data-theme="dark"]` override, lazy per-page chunks with their own CSS |
+| Reference | `https://github.com/ski043/marshal-factory-v2` ("Software Factory V2"), its README screenshots and `apps/web` |
+| Licence | MIT, © 2026 Jan Marshal |
+| Its stack | Next.js 16, React 19, Tailwind 4, coss ui on Base UI, lucide icons, Geist |
+| What it is | A hosted factory that runs coding agents in sandboxes and opens PRs. Only its dashboard's layout and flows are the reference here. |
 
 **Rules for using this spec:**
 
-1. **Same design language, no copied code.** Every measurement here is an
-   observation (a size, a duration, a colour). AEL's implementation must be
-   written from scratch in Svelte. Do not copy Talmo's CSS, JS, SVG drawings,
-   copy text, demo data or brand into the repo.
-2. **Reference screenshots stay out of the repo.** They are someone else's
-   product.
-3. **Urbanist is fine to ship.** It is SIL OFL 1.1 (Google Fonts). Self-host it,
-   because Studio's CSP allows no remote fonts.
-4. **Pixel-identical needs a licence.** If the goal is a pixel-identical clone
-   rather than the same language, buy the template first. Even then, check that
-   its licence allows redistribution inside an MIT npm package.
+1. **Same layout language, our own code.** Studio's components are written in
+   Svelte for AEL. Do not copy the reference's React components, CSS, images,
+   copy text, demo data, name or logo into the repo. The MIT licence would
+   allow code reuse with its notice, but the stacks differ and Studio ships no
+   runtime dependencies.
+2. **Reference screenshots stay out of the repo.**
+3. **Geist is fine to ship.** It is SIL OFL 1.1 (`@fontsource-variable/geist`).
+   Self-host it, because Studio's CSP allows no remote fonts.
+4. **Not carried over:** starting jobs from a composer, steering or taking
+   over an agent, merging PRs, auth and teams. Studio watches Runs that a host
+   runs; Freeze and Cancel stay its only Run writes.
 
 ---
 
-## 1. What the reference does well (design principles)
+## 1. Design principles
 
-1. **One calm canvas, many floating surfaces.** A warm grey ground (`#e5e5e2`)
-   with near-white cards that sit on it through a 1px inner hairline and a
-   long, soft drop shadow. There are no borders, only inset shadows.
-2. **Monochrome with ink accents.** The "accent" is near-black ink. Hierarchy
-   comes from fill: ink cards (black) against paper cards (light grey) and
-   raised chips (white). Colour is reserved for state: good/warn/bad.
-3. **Everything is a pill or a big rounded rectangle.** Nav, buttons,
-   segmented controls, chips, timeline bars and toasts are fully round (99px).
-   Cards are 24px, overlays 28px, list rows 14–16px.
-4. **Bento grid.** A 12-column grid with uneven spans (8/4, 4/5/3, 7/5), so no
-   two rows look the same.
-5. **Motion explains structure.** The page assembles itself in a fixed order
-   (chrome → title → KPIs → cards → rows → bars → dots), and every live change
-   is acknowledged: numbers count up, changed values flash, moved bars squish
-   when they land.
-6. **Precise, fast, slightly playful.** Most motion is ease-out (expo or
-   quart/quint). Overshoot (`back.out`, `elastic.out`) appears only where an
-   object "lands": KPI tiles, popovers, toasts, the dropped bar.
-7. **Reduced motion is first-class.** Every duration goes through one helper
-   that returns 0 under `prefers-reduced-motion: reduce`. Nothing is gated
-   piecemeal.
-8. **Keyboard first.** `⌘K` and `/` search, `g`+letter page jumps, `n` new,
-   `?` help, arrow keys move timeline bars, Esc closes the topmost layer.
+1. **A calm, neutral canvas.** White ground (near-black in dark), white cards
+   held by a 1px hairline and a barely-there shadow. Hierarchy comes from
+   weight and spacing, not from coloured surfaces.
+2. **One brand colour, used with intent.** AEL orange fills the primary button
+   and marks what needs you (waits, the active nav marker, badges). Text on
+   orange is ink. Everything else is ink on paper plus state colours.
+3. **The loop has colours.** Each of the six stages has its own token
+   (`--stage-*`) for dots, column heads and chips, so a Run's place in the
+   loop reads at a glance.
+4. **Navigation you can predict.** A left sidebar with fixed groups (Work,
+   Insight, Knowledge, Configure), a breadcrumb bar on top, a status bar at the
+   bottom. The page in the middle is the only thing that changes.
+5. **Keyboard first, and it says so.** The status bar lists the keys that work
+   on the current page. `⌘K` everywhere, `[` folds the sidebar.
+6. **Quiet motion.** Motion confirms a change (a page slides in, a count
+   updates). No tilting tiles or highlighter marks. Reduced motion stays
+   first-class (§6.9).
 
 ---
 
@@ -68,91 +69,57 @@ measured on the reference. §8 says what each reference section becomes in AEL.
 
 ### 2.1 Colour tokens
 
-Two layers. **Primitives** are raw greys. **Semantic** tokens are what
-components use. The light values below were measured on the reference; dark
-values come from its `[data-theme="dark"]` block.
+All values live in `tokens.css`: light first, then the dark override (both
+`[data-theme="dark"]` and the system preference). Components use only these
+names.
 
 | Token | Light | Dark | Use |
 |---|---|---|---|
-| `--bg` | `#e5e5e2` | `#0d0d0d` | page ground |
-| `--card` | `#f2f2f2` | `#161616` | paper card, drawer, modal |
-| `--card-2` | `#ededed` | `#1c1c1c` | hover fill, segmented track, wells |
-| `--card-3` | `#0808080f` | `#ffffff12` | faint hover tint |
-| `--raised` | `#fafafa` | `#262626` | nav bar, chips, `.frow`, icon buttons |
-| `--well` | `#d8d6d4` | `#2b2b2b` | meter and bar tracks |
-| `--ink` | `#0a0a0a` | `#e0e0e0` | text, bar fill |
-| `--ink-2` | `#242424` | `#c9c9c9` | secondary strong text |
-| `--muted` | `#575655` | `#a4a4a4` | captions, labels |
-| `--line` | `#08080813` (≈7.5%) | `#ffffff14` | 1px inner hairline |
-| `--line-2` | `#08080826` (≈15%) | `#ffffff26` | stronger hairline (buttons, chips) |
-| `--accent` | `#0a0a0a` | `#e0e0e0` | primary button, active nav pill, bar fill |
-| `--accent-hi` | `#242424` | `#f4f4f4` | accent hover |
-| `--accent-ink` | `#f4f4f4` | `#0a0a0a` | text on accent |
-| `--accent-soft` | `#d8d6d4` | `#2b2b2b` | selection, soft pill |
-| `--ink-card` | `#080808` | `#050505` | ink card fill (stays dark in both themes) |
-| `--ink-card-text` | `#e0e0e0` | `#e0e0e0` | text on ink card |
-| `--ink-card-muted` | `#a4a4a4` | `#a4a4a4` | captions on ink card |
-| `--ink-card-line` | `#ffffff17` | `#ffffff1a` | hairline on ink card |
-| `--ink-card-track` | `#3b3b3b` | — | meter track on ink card |
-| `--ink-card-fill` | `#f4f4f4` | — | meter/spark fill on ink card |
-| `--good` / `--good-soft` | `#2e6b46` / 12% | `#7fc79b` / 13% | pass, up |
-| `--warn` / `--warn-soft` | `#8a5a00` / 14% | `#e0b05c` / 13% | near capacity |
-| `--bad` / `--bad-soft` | `#a8322b` / 10% | `#f08a80` / 13% | blocking, over |
-| `--info` / `--info-soft` | `#3d5a80` / 11% | `#9db8de` / 13% | neutral info |
-| `--mk-1…4` | `#d8d6d4 #c6c4c2 #d4d4d2 #cfcdcb` | `#575655 #646464 #6f6f6f #575655` | title highlighter marks |
-
-**AEL brand decision.** The reference is pure monochrome. AEL keeps that
-system and adds **one** brand token: `--brand: #fc6404` (AEL orange). It is
-used **only** for "this needs you":
-- the waiting count in the nav,
-- the wait chip,
-- the notification badge ring,
-- the live dot on a Run that waits.
-
-Primary buttons and active states stay ink. If a strict 1:1 look is wanted,
-set `--brand` to `--accent` and nothing else changes.
+| `--bg` | `#ffffff` | `#0a0a0a` | page ground, header, status bar |
+| `--sidebar` | `#fafafa` | `#0f0f10` | sidebar ground |
+| `--card` | `#ffffff` | `#121213` | card, drawer, modal |
+| `--card-2` | `#f4f4f5` | `#1a1a1c` | hover fill, active nav item, segmented track |
+| `--raised` | `#ffffff` | `#161618` | inputs, chips, icon buttons |
+| `--well` | `#ececee` | `#26262a` | meter and bar tracks, avatar |
+| `--ink` / `--ink-2` | `#0a0a0a` / `#27272a` | `#ededed` / `#d4d4d8` | text |
+| `--muted` | `#6b6b70` | `#a3a3a8` | captions, group headings (5.3:1 on white) |
+| `--line` / `--line-2` | 8% / 14% ink | 8% / 14% white | hairlines |
+| `--accent` | `#0a0a0a` | `#ededed` | ink fills: bars, segmented thumb on ink cards |
+| `--primary` / `--primary-ink` | `#fc6404` / `#0a0a0a` | same | primary button (ink on orange is 6.6:1) |
+| `--brand` / `--brand-soft` | `#fc6404` / 12% | same | needs you: badge, needs-you pill, nav marker, waiting dot |
+| `--good` `--warn` `--bad` `--info` (+ `-soft`) | green, amber, red, blue | lighter tints | state |
+| `--stage-goal` … `--stage-deliver` | violet, cyan, amber, pink, indigo, green | lighter tints | the six loop stages |
+| `--ink-card*` | near-black panel | same | the remaining ink cards on Home (phase 3 removes them) |
 
 ### 2.2 Typography
 
-- Font: **Urbanist** variable, weights 400–700. Fallback
-  `system-ui, -apple-system, "Segoe UI", sans-serif`.
-- Body: weight 500, 14px/1.45, `font-variant-numeric: tabular-nums` everywhere
-  (numbers never jitter while counting), `-webkit-font-smoothing: antialiased`.
-- Scale (px): `2xs 11 · xs 12 · sm 12.5 · md 13.5 · base 14 · lg 15 · xl 17 · 2xl 20 · 3xl 22 · 4xl 26 · display 34`.
+- Font: **Geist** variable (`"Geist Variable"`), fallback
+  `system-ui, -apple-system, "Segoe UI", sans-serif`. Monospace for ids and
+  commands: the system mono stack.
+- Body 14px/1.45, weight 500, `tabular-nums`, antialiased.
+- Scale (px): `2xs 11 · xs 12 · sm 12.5 · md 13.5 · base 14 · lg 15 · xl 17 · 2xl 20 · 3xl 22 · 4xl 26 · hero 40`.
 
-| Role | Size | Weight | Tracking | Line-height |
-|---|---|---|---|---|
-| Page title `h1` | `clamp(28px, 2.6vw, 38px)` (37.4px at 1440) | 600 | −0.025em | 1.04 |
-| Hero figure (`62.0%`) | 46px, unit 20px muted | 600 | −0.03em | 1 |
-| KPI value | 22px; suffix (`/ 240h`) 15px muted | 600 | −0.01em | 1.1 |
-| "Next up" title | 22px | 600 | −0.015em | 1.15 |
-| Card title `h2` | 15px | 600 | −0.005em | 1.25 |
-| Card subtitle | 12.5px muted | 500 | — | — |
-| Row primary (`cell__text b`) | 14px, ellipsis | 600 | — | — |
-| Row secondary (`small`) | 12.5px muted, ellipsis | 500 | — | — |
-| Button | 13.5px (sm: 12.5px) | 600 | — | — |
-| Eyebrow / group label | 11px uppercase, +0.06em | 700 | — | — |
-
-**Title highlighter.** Each page title has a highlighter mark behind its lower
-half: height 0.46em, inset −6px left and −8px right, uneven radius
-`4px 10px 6px 3px`, colour `--mk-n` (it rotates per page). It draws in
-left→right after the letters land (§6.3).
+| Role | Size | Weight |
+|---|---|---|
+| Page title `h1` | 22px, −0.02em | 600 |
+| Breadcrumb | 14px, current page in ink | 600 |
+| Card title | 15px | 600 |
+| Nav item | 13.5px (current 600) | 500 |
+| Nav group heading | 12px muted | 500 |
+| Button | 13.5px (sm 12.5px) | 600 |
+| Status bar, key hints | 12px muted | 500 |
 
 ### 2.3 Spacing, radius, elevation
 
-- Grid gap `--gap: 16px` (10px on phones). Max content width `1480px`. Page
-  side padding 28px (18 / 14 / 10 at smaller widths).
-- Card padding `18px 20px 20px`. "Flush" cards set padding to 0 and pad the
-  header `16–18px 20px 0` instead, so lists run edge to edge.
-- Radius: `sm 10 · md 14 · lg 24 (cards, KPIs) · xl 28 (drawer, modal)` and
-  `99px` for every pill. Inner rows use 14–16px, ink sub-panels 18–20px.
-  Phones drop cards to 20px (≤760px) or 14px (small layouts).
-- Elevation is two layers: a 1px inner hairline plus one soft drop shadow.
-  - `--shadow`: `0 1px 1px` at 3% ink, plus `0 16px 32px -22px` at 30% ink.
-  - `--shadow-lg` (overlays): `0 2px 6px` at 7%, plus `0 34px 70px -26px` at 40%.
-  - Primary button: its own `0 10px 20px -12px` at 75% ink, so it reads as
-    lifted.
-  - Dark mode deepens both shadows (to about 85–95% black).
+- Grid gap `16px` (10px on phones). Max content width `1480px`. Page padding
+  `24px 28px 40px`.
+- Shell sizes: sidebar `248px` (`--side-w`), rail `60px` (`--rail-w`), header
+  `52px` (`--head-h`), status bar `34px` (`--bar-h`).
+- Radius: `sm 6 · md 8 (buttons, nav items, inputs) · row 10 · lg 12 (cards) ·
+  xl 14 (drawer, modal)` and `99px` only for chips, badges and the needs-you
+  pill.
+- Elevation: a 1px hairline plus `--shadow` (`0 1px 2px`, 4% ink). Overlays use
+  `--shadow-lg`. The primary button has only a 1px shadow.
 
 ### 2.4 Icons, avatars, focus
 
@@ -170,80 +137,88 @@ left→right after the letters land (§6.3).
 
 ## 3. Layout
 
-### 3.1 App shell (desktop ≥1280px)
+### 3.1 App shell (desktop ≥1101px)
 
 ```
-┌──────────────────────────────────────────────────────────────────────────┐
-│ [●] AEL        ( Studio │ Runs │ Projects │ History │ … )   (Search ⌘K) ◐ 🔔 [ME] (+ …) │  80px sticky
-├──────────────────────────────────────────────────────────────────────────┤
-│ Studio▁▁▁                                         (wx chip) (● Primary)  │  page head
-│ Tuesday 17 November · 2 Runs need you · 3 findings blocking            │
-│ ┌ink KPI┐ ┌KPI──┐ ┌KPI──┐ ┌KPI──┐                                         │  4 × KPI, 124px
-│ ┌──────── span 8 ────────┐ ┌─ span 4 (ink) ─┐                          │
-│ ┌ span 4 ┐ ┌── span 5 ──┐ ┌ span 3 (ink) ┐                              │  bento 12-col
-│ ┌────── span 7 ──────┐ ┌──── span 5 ────┐                              │
-└──────────────────────────────────────────────────────────────────────────┘
+┌─ sidebar 248 ─┬──────────────────────────────────────────────────────┐
+│ ● AEL Studio  │ Work › Runs                              ● 2 need you │ header 52, sticky
+│ ⌕ Search ⌘ K  ├──────────────────────────────────────────────────────┤
+│ Work          │ Runs                                                  │
+│ ▌Home      2  │ 3 Runs today · 1 waiting for you                     │ page head
+│  Inbox     4  │                                                       │
+│  Runs         │ (page content)                                        │
+│  Tasks        │                                                       │
+│ Insight       │                                                       │
+│  Reports …    │                                                       │
+│ Knowledge     │                                                       │
+│ Configure     ├──────────────────────────────────────────────────────┤
+│ (E) Ega  ◐ ▯  │ ⌘K search  G S I R P go to  N oldest wait  [ sidebar  ● Live · 2 running │ status bar 34, sticky
+└───────────────┴──────────────────────────────────────────────────────┘
 ```
 
-- **Top bar.** 80px tall, `position: sticky`, background `--bg`. Inner flex
-  row with 14px gap and max width 1480.
-  - Left: brand (36–40px ink circle mark, plus name 21px/700 and a sub-line in
-    11px muted).
-  - Centre: the nav "island" pill.
-  - Right: tools (search pill, theme button, bell, avatar, primary "+ New").
-- **Sticky behaviour.** Past `scrollY > 4` the bar gets a 1px bottom hairline
-  (`is-stuck`). Past 64 it shows the page title in compact layouts
-  (`is-titled`).
-- **Page.** Page head, then the KPI row (4 equal columns, 16px gap), then the
-  bento grid (`repeat(12, minmax(0,1fr))`, 16px gap).
+- **Sidebar** (`Sidebar.svelte`, `.side`). Sticky, full height, `--sidebar`
+  ground with a hairline on its right.
+  - Brand: the AEL bot (28px) and "AEL Studio".
+  - Search row: icon, "Search", `⌘` `K` keycaps; opens the Finder.
+  - Groups from `NAV_GROUPS` in `router.svelte.js`: **Work** (Home, Inbox,
+    Runs, Tasks), **Insight** (Reports, Planner, Timeline), **Knowledge**
+    (Specbook), **Configure** (Projects). Phase 4 adds Activity, Usage and
+    Health.
+  - Item: 34px, icon 16px, label 13.5px. Hover and current use `--card-2`; the
+    current item is 600 and has a 2px `--brand` marker on the sidebar's left
+    edge. Counts sit on the right: Home shows the number of waits on a brand
+    badge, Inbox the unread cards in muted text.
+  - Foot: your initial and name (the Freeze actor), the theme switch and the
+    collapse button.
+  - **Rail.** `[` or the collapse button folds the sidebar to 60px of icons;
+    each item keeps its accessible name and shows its label as a tip. The
+    choice is kept in `localStorage` (`ael:sidebar`). Tablets (761–1100px)
+    always show the rail.
+- **Header** (`AppHeader.svelte`, `.head`). Sticky, 52px, hairline below.
+  Breadcrumb `group › page`. On the right a **needs-you pill** ("2 need you",
+  brand tint with a breathing brand dot) opens the oldest wait; hidden at zero.
+- **Page.** Page head (§4.3), then the page's own content.
+- **Status bar** (`StatusBar.svelte`, `.sbar`). Sticky at the bottom, 34px,
+  hairline above. Left: the keys that work (keycaps plus a word). Right: the
+  connection (Live, Connecting, Offline with the live dot) and "n running ·
+  n waiting".
 
 ### 3.2 Breakpoints
 
 | Width | Changes |
 |---|---|
-| ≤1279 | Bento reflows: hero timeline and "Needs you" each span 12 ("Needs you" becomes a 2-column grid); row 2 spans 6 / 6 / 5; row 3 spans 7 / 12. Nav labels hide on the smallest desktop widths; count badges move to the icon corner. |
-| ≤999 | All lower cards span 12. The ink "file" card turns into a 220px + 1fr grid. |
-| ≤760 (phone) | Top bar becomes 58–62px with a menu button, brand mark, bell, avatar and "+". Nav moves to a **floating tab bar** at the bottom: inset 10px, radius 22, 5 slots, height 54, accent pill behind the current slot. KPIs become a 2×2 grid (or a scroll-snap strip with tiles at 72% width). Cards use radius 20. Drawers and modals become bottom sheets (radius 24 on top, max 92dvh). Toasts sit above the tab bar. Tap targets are at least 44px. |
-| height ≤820 / ≤640 | Tighter vertical rhythm (smaller page head and KPI heights). |
+| 761–1100 | Sidebar shows as the rail. |
+| ≤999 | Bento cards on Home span 12. |
+| ≤760 (phone) | No sidebar and no status bar. The header carries the bot, the breadcrumb, the needs-you pill, search and the theme switch. Pages move to the floating tab bar at the bottom (four pages plus More). Drawers and modals become bottom sheets. Tap targets are at least 44px. |
 
 ---
 
 ## 4. Components (one by one)
 
-Every entry gives its anatomy, measured sizes, states and behaviour. Motion is
-listed in §6.
+Every entry gives its anatomy, sizes, states and behaviour. Motion is in §6.
+§4.4–§4.14 describe the Home dashboard as it is until phase 3 replaces it;
+they now use the tokens and radii of §2.
 
-### 4.1 Nav island (`tnav`)
-- Raised pill: `--raised`, inner hairline plus `--shadow`, radius 99, 6px
-  padding, 2px gap between items.
-- Items: 42px tall, padding `0 16px 0 12px`, icon 19px, label 13.5px/600 in
-  `--muted`. Hover shows `--ink`. The current item shows `--accent-ink` on top
-  of the pill.
-- **Active pill.** One absolutely positioned accent shape spans the whole nav.
-  It is clipped with `clip-path: inset(t r b l round 99px)` down to the active
-  item, and is not one background per item. Changing the route animates the
-  inset (§6.4, "stretchy pill").
-- **Count badge** (e.g. Runs waiting): 20px circle, `--well` fill; on the
-  active item the colours invert. In AEL the waiting count uses `--brand`.
+### 4.1 Sidebar navigation (`snav`)
+See §3.1. One link per page, `aria-current="page"` on the current one, the
+count's exact value in the link's accessible name when it is shown as `99+`.
 
-### 4.2 Tools
-- **Search pill.** 44px, raised, icon plus "Search…" plus a `⌘K` keycap. Opens
-  the Finder.
-- **Icon button (`ibtn`).** 44px circle, raised, hairline plus shadow.
-  - Ink variant: accent fill with its own shadow.
-  - **Badge:** 18px, top-right, raised fill with a 2px accent ring.
-  - **Tooltip:** rendered by one global portal; see §7.2.
-- **Primary "+ New".** Accent pill, 42px, `magnetic` (§6.5).
+### 4.2 Buttons and keys
+- **Button (`btn`).** 36px (sm 30px), radius 8, 13.5px/600. Default is a
+  raised surface with a hairline; **primary** is `--primary` with ink text;
+  **brand** is the needs-you variant; **ghost** has no surface; **danger**
+  uses `--bad` text.
+- **Icon button (`ibtn`).** 36px square (sm 30px), radius 8. Flat variant for
+  the sidebar foot and the header.
+- **Keycap (`kbd`).** 22px (20px in the status bar), radius 6, 11px/600 on
+  `--card-2` with a hairline.
 
 ### 4.3 Page head
-- Flex row aligned to the bottom, wraps.
-- Left side: the title with its highlighter mark, then a subtitle at 14px
-  muted. The subtitle is one sentence of live facts joined with ` · `. It ends
-  in an underlined link to the most urgent queue: underline offset 3px,
-  `--line-2` colour, becoming `currentColor` on hover.
-- Right side: a context chip (the reference's weather chip `wx`: 42px raised
-  pill, 30px icon disc, a bold value over an 11px muted note) and the primary
-  action.
+- Flex row aligned to the bottom, wraps. Left: the title (22px/600) and one
+  sentence of live facts in muted text that may end in a link to the most
+  urgent queue. Right: the page's actions.
+- No highlighter mark. The title's letters still rise in on the first visit
+  (§6.3); its accessible name is the plain title.
 
 ### 4.4 KPI tile
 - 124px minimum height, radius 24, padding `16px 18px 14px`, a flex column.
@@ -445,10 +420,7 @@ All times are seconds from mount. "×i" means per-item stagger.
 
 | t | Target | From → To | Dur | Ease |
 |---|---|---|---|---|
-| 0.00 | Top bar inner | y −18, opacity 0 → 0 / 1 | 0.60 | expo.out |
-| 0.08 | Brand, nav items, tools | y −10, opacity 0, ×0.03 | 0.50 | power3.out |
 | 0.00 | Page title letters | yPercent 115, rotate 6° → 0 (each letter clipped by its word box), ×0.022 | 0.85 | power4.out |
-| 0.32 | Title highlighter mark | scaleX 0 → 1 (origin left) | 0.70 | power3.inOut |
 | 0.10 | KPI tiles | y 40, rotate ±2.5° (alternating), scale 0.95, opacity 0, ×0.07 | 0.85 | back.out(1.4) |
 | 0.10+ | KPI numbers | count up from 0 | 1.20 | power3.out |
 | 0.22 | Cards | y 26, scale 0.985, opacity 0, ×0.06 | 0.80 | expo.out |
@@ -479,7 +451,7 @@ states work afterwards.
 - The accessible name is the plain title (`aria-label`), and the letter spans
   are `aria-hidden`.
 
-### 6.4 Stretchy active pill (nav, segmented control, tab bar)
+### 6.4 Stretchy active pill (segmented control, phone tab bar)
 - **Shape.** The pill is one shape clipped by `inset(t r b l round R)` and
   tweened as four edge values.
 - **Moving right:** the right edge leads (0.20s, power3.out) and the left edge
@@ -565,12 +537,13 @@ Layer rules:
 | Key | Action |
 |---|---|
 | `⌘K` / `Ctrl+K`, `/` | open the Finder |
-| `g` then letter (within 900ms) | go to a page (`g s` Studio, `g r` Runs, `g p` Projects, `g h` History) |
-| `n` | primary action of the current page |
-| `?` | shortcuts sheet |
+| `g` then letter (within 900ms) | go to a page (`g s` Home, `g i` Inbox, `g r` Runs, `g b` Specbook, `g p` Projects) |
+| `n` | open the oldest wait |
+| `[` | fold or unfold the sidebar |
 | `Esc` | close the topmost layer |
-| `←` `→` on a focused timeline bar | move it 15 min (`Shift`: 60). *AEL: not used, because Studio is read-only.* |
-| `d` / `o` | AEL's existing Details and History shortcuts; keep them |
+
+The status bar lists these keys; when a page adds its own (phase 2 and 3:
+`J`/`K` to move, `Y`/`N` on Inbox), the status bar shows them on that page.
 
 Shortcuts are ignored while typing in a field, while a modifier is held, or
 while a layer is open.
@@ -584,15 +557,15 @@ while a layer is open.
   They are skipped on phones and wherever the label is already visible.
 
 ### 7.3 Accessibility
-- **Landmarks:** `header.top`, `main#main`; each card is a `section` with
+- **Landmarks:** `aside.side` (named "Studio") with its `nav`, `header.head` with a breadcrumb `nav`, `main#main`, `footer.sbar`; each card is a `section` with
   `aria-labelledby` pointing at its h2.
 - **Timeline bars** are buttons with a full sentence label ("Library massing
   review, Maren Holt, 11:00 to 12:30, Larkhill…").
 - **Live regions:** toasts use `aria-live="polite"`; decorative live dots are
   `aria-hidden`.
-- **Contrast:** muted text `#575655` on `#f2f2f2` is about 6.5:1.
-  `prefers-contrast: more` thickens hairlines; `forced-colors` maps pills to
-  `Highlight`.
+- **Contrast:** muted text `#6b6b70` on white is about 5.3:1; ink on the
+  orange primary is 6.6:1. `prefers-contrast: more` thickens hairlines;
+  `forced-colors` maps the current nav item and pills to `Highlight`.
 
 ---
 
@@ -604,15 +577,19 @@ Book, Upload, Undo) is dropped or turned into navigation. The 3D kitchen is
 **not** carried over: the new Studio is this 2D dashboard. That also removes
 the WebGL performance cost.
 
-### 8.1 Information architecture (nav island)
+### 8.1 Information architecture (sidebar)
 
-| Nav | AEL content | Source |
-|---|---|---|
-| **Studio** | overview dashboard (this spec) | `/api/projects`, `/api/events` |
-| **Runs** | full timeline of every live Run across the loop | same |
-| **Projects** | project list with stage dots, worktree Runs nested | same |
-| **History** | the order book: recent Runs with verdict stamps | `/api/projects/:id/runs` |
-| Tools | Search (`⌘K`), theme, bell (waits), actor avatar, primary **"Needs you · n"** | `/api/me`, waits |
+| Group | Page | AEL content | Source |
+|---|---|---|---|
+| Work | **Home** (route `#/studio`) | overview dashboard (§8.2 until phase 3) | `/api/projects`, `/api/events`, `/api/runs` |
+| Work | **Inbox** | GitLab cards assigned to you, activity | `/api/inbox` |
+| Work | **Runs** | every Run: List, Board, Timeline | `/api/runs` |
+| Work | **Tasks** | GitLab cards as a board | `/api/inbox` |
+| Insight | **Reports**, **Planner**, **Timeline** | flow metrics, the day's lanes, plan against actual | `/api/reports`, `/api/runs`, `/api/timeline` |
+| Knowledge | **Specbook** | registered spec folders | `/api/specbooks` |
+| Configure | **Projects** | watched projects, Add project | `/api/projects` |
+| Header | needs-you pill | count of waits; opens the oldest | waits |
+| Sidebar foot | you, theme, collapse | the Freeze actor | `/api/me` |
 
 ### 8.2 Studio page, section by section
 
@@ -672,7 +649,7 @@ the WebGL performance cost.
 - **CSP** (`style-src 'self'`) forbids inline `style=""` attributes. Set
   `--f`, transforms and clip-paths through the CSSOM (Svelte `style:`
   directives, `el.style.setProperty`, or WAAPI), never through markup.
-- **Fonts.** Self-host Urbanist (woff2, 400–700 variable) under `studio/app`
+- **Fonts.** Self-host Geist (woff2, variable) under `studio/app`
   with `font-display: swap`, and preload it.
 - **Tokens** live in `tokens.css` (primitives, then semantic, then the dark
   override). No raw colours in component CSS; the existing token tests carry
@@ -692,21 +669,18 @@ the WebGL performance cost.
 
 ---
 
-## 10. Acceptance checklist (1:1 against the reference language)
+## 10. Acceptance checklist
 
-- [ ] Ground `#e5e5e2`, cards `#f2f2f2` with an inner hairline plus a long soft shadow; no CSS borders.
-- [ ] Urbanist, tabular numerals, title at `clamp(28px, 2.6vw, 38px)`/600/−0.025em with the highlighter mark.
-- [ ] 80px sticky top bar: brand, centred nav island with a stretchy clip-path pill, tools on the right.
-- [ ] 4 KPI tiles (first one ink) that tilt-drop in with back.out and count up.
-- [ ] 12-column bento with spans 8/4 · 4/5/3 · 7/5 and the §3.2 reflows.
-- [ ] Loop timeline: sticky names, stage columns, pills grow from the left, links draw, now-marker drops in.
-- [ ] Ink "Needs you" card with hero panel, Freeze and sketch buttons, "After that" rows and a live breathing dot.
-- [ ] Project rows with six stage dots (done / now / pending) that pop in.
-- [ ] Drawer floats 10px in with radius 28 and slides 104% → 0 on expo.out; body staggers.
-- [ ] Modal grows from the click point; popovers grow from their anchor; toast is an ink pill from below and swipe-dismissable.
-- [ ] `⌘K` Finder, `g`+letter navigation, `?` sheet, Esc closes the top layer, focus trap and focus return.
+- [ ] White ground (near-black in dark), white cards with a 1px hairline and a 1px shadow; radius 12 for cards, 8 for buttons and nav items.
+- [ ] Geist self-hosted, tabular numerals, page title 22px/600.
+- [ ] Sticky sidebar with the four groups, the current item on `--card-2` with a 2px brand marker, counts on Home and Inbox, you, theme and collapse at the foot.
+- [ ] `[` and the collapse button fold the sidebar to a 60px rail with tips; the choice survives a reload; tablets always get the rail.
+- [ ] Sticky 52px header with `group › page` and a needs-you pill that opens the oldest wait and hides at zero.
+- [ ] Sticky 34px status bar with key hints on the left and Live / n running / n waiting on the right.
+- [ ] Primary button is AEL orange with ink text; orange elsewhere only for what needs you.
+- [ ] Six `--stage-*` tokens in light and dark.
+- [ ] `⌘K` Finder, `g`+letter navigation, `n`, `[`, Esc closes the top layer, focus trap and focus return.
 - [ ] Theme switch as a circular View Transition from the toggle; dark tokens per §2.1.
-- [ ] Route change: leave (fade, drop, slide 16px), enter (slide 26px, expo.out).
-- [ ] Phone (≤760): floating tab bar with accent pill, bottom sheets, 2×2 KPIs, 44px targets.
+- [ ] Phone (≤760): no sidebar or status bar; header with bot, breadcrumb, needs-you, search and theme; floating tab bar; bottom sheets; 44px targets.
 - [ ] `prefers-reduced-motion`: all durations 0, final states rendered, spinner slowed.
 - [ ] CSP: no inline style attributes, no remote fonts or scripts.
