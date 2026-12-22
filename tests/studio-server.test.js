@@ -612,3 +612,31 @@ test('project discovery is scanned once for a burst of requests and again after 
     fs.readFileSync = original;
   }
 });
+
+test('/api/usage sums the usage ledgers of every watched project for 7, 30 or 90 days', async () => {
+  const { home, roots } = fixture();
+  const dir = path.join(roots[0], '.ai-engineering-loop', 'usage');
+  fs.mkdirSync(dir, { recursive: true });
+  const today = new Date().toISOString();
+  fs.writeFileSync(path.join(dir, `${today.slice(0, 10)}.jsonl`), `${JSON.stringify({ schemaVersion: 1, runId: 'r1', inputTokens: 900, outputTokens: 100, totalTokens: 1000, model: 'claude-x', role: 'maker', recordedAt: today })}\n`);
+  await withStudio({ home }, async ({ base }) => {
+    const body = await (await api(base, '/api/usage?days=7')).json();
+    assert.equal(body.usage.days, 7);
+    assert.equal(body.usage.total, 1000);
+    assert.deepEqual(body.usage.byModel.map((row) => row.key), ['claude-x']);
+    assert.equal((await (await api(base, '/api/usage?days=5')).json()).usage.days, 30, 'an unknown window falls back to 30 days');
+  });
+});
+
+test('/api/health reports Studio, the watched projects, the GitLab inbox and notifications', async () => {
+  const { home } = fixture({ projects: 2 });
+  await withStudio({ home }, async ({ base }) => {
+    const { health } = await (await api(base, '/api/health')).json();
+    assert.equal(health.studio.version, require('../package.json').version);
+    assert.equal(health.studio.pid, process.pid);
+    assert.equal(health.projects.watched, 2);
+    assert.equal(health.projects.missing, 0);
+    assert.equal(health.notifications.on, false, 'no notifier was given');
+    assert.equal(typeof health.gitlab.errors, 'number');
+  });
+});

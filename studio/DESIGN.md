@@ -161,9 +161,8 @@ names.
   - Brand: the AEL bot (28px) and "AEL Studio".
   - Search row: icon, "Search", `⌘` `K` keycaps; opens the Finder.
   - Groups from `NAV_GROUPS` in `router.svelte.js`: **Work** (Home, Inbox,
-    Runs, Tasks), **Insight** (Reports, Planner, Timeline), **Knowledge**
-    (Specbook), **Configure** (Projects). Phase 4 adds Activity, Usage and
-    Health.
+    Runs, Tasks, Activity), **Insight** (Reports, Usage, Planner, Timeline),
+    **Knowledge** (Specbook), **Configure** (Projects, Health).
   - Item: 34px, icon 16px, label 13.5px. Hover and current use `--card-2`; the
     current item is 600 and has a 2px `--brand` marker on the sidebar's left
     edge. Counts sit on the right: Home shows the number of waits on a brand
@@ -434,6 +433,31 @@ The Inbox opens on **Needs you** (route `#/inbox`, or `?view=cards` and
   (answered in the agent host), Open card for a card.
 - Order: Run waits first, oldest first, then unread card activity.
 
+### 4.19 Usage
+Tokens from each project's usage ledger (`.ai-engineering-loop/usage`,
+written by `ael budget record`), for 7, 30 or 90 days and one project or
+all. Counts only: Studio knows no prices, and a Run without a ledger entry
+is not recorded, never zero.
+- **Total**: the big number, input / output / read from cache, and a share
+  bar per role (Maker, Review, Judge, Verification, Not labelled).
+- **By day**: one bar per UTC day, the day's tokens and Runs as a tip.
+- **By model** and **By project** as tables; **Runs that used the most** as
+  rows that open the Run page.
+
+### 4.20 Health
+One card per thing Studio depends on, each with a state dot, a value and a
+sentence that says what is fine or what to do: **Live updates** (the event
+stream, how often projects are read, open tabs), **Projects** (watched,
+worktrees, missing folders), **GitLab inbox** (last check, failed sources,
+cards) and **Notifications** (on, or off because of `--no-notify`). The head
+names the AEL and Node versions and the uptime. Read again every 10 s.
+
+### 4.21 Activity
+One feed, newest first and grouped by day: Runs started and how they ended,
+waits asked and answered, new and moved cards, and what was done in Studio
+(Freeze, Cancel, card actions, from the audit log). A row opens its Run page
+or card.
+
 ## 5. Live data behaviour
 
 The reference simulates a live studio, and AEL has real live data (SSE
@@ -650,7 +674,10 @@ the WebGL performance cost.
 | Work | **Tasks** | GitLab cards as a board | `/api/inbox` |
 | Insight | **Reports**, **Planner**, **Timeline** | flow metrics, the day's lanes, plan against actual | `/api/reports`, `/api/runs`, `/api/timeline` |
 | Knowledge | **Specbook** | registered spec folders | `/api/specbooks` |
+| Work | **Activity** | everything that happened, newest first | `/api/runs`, `/api/inbox`, `/api/audit` |
+| Insight | **Usage** | tokens by day, project, model, role and Run | `/api/usage` |
 | Configure | **Projects** | watched projects, Add project | `/api/projects` |
+| Configure | **Health** | live updates, projects, GitLab, notifications | `/api/health` |
 | Header | needs-you pill | count of waits; opens the oldest | waits |
 | Sidebar foot | you, theme, collapse | the Freeze actor | `/api/me` |
 

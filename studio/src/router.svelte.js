@@ -6,11 +6,14 @@ export const PAGES = [
   { id: 'inbox', label: 'Inbox', icon: 'inbox', group: 'Work' },
   { id: 'runs', label: 'Runs', icon: 'runs', group: 'Work' },
   { id: 'tasks', label: 'Tasks', icon: 'board', group: 'Work' },
+  { id: 'activity', label: 'Activity', icon: 'pulse', group: 'Work' },
   { id: 'reports', label: 'Reports', icon: 'chart', group: 'Insight' },
+  { id: 'usage', label: 'Usage', icon: 'receipt', group: 'Insight' },
   { id: 'planner', label: 'Planner', icon: 'calendar', group: 'Insight' },
   { id: 'timeline', label: 'Timeline', icon: 'gantt', group: 'Insight' },
   { id: 'specbook', label: 'Specbook', icon: 'book', group: 'Knowledge' },
-  { id: 'projects', label: 'Projects', icon: 'folder', group: 'Configure' }
+  { id: 'projects', label: 'Projects', icon: 'folder', group: 'Configure' },
+  { id: 'health', label: 'Health', icon: 'heart', group: 'Configure' }
 ];
 
 // Pages that open from another page and are not in the sidebar. `parent`
