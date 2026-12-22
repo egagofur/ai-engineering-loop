@@ -6254,6 +6254,10 @@ Commands:
                cover <path> [--json]       the proofs that cover a file, or NO RULE
                track [--json]              let git track proofs.json when .gitignore hides the whole folder
                retire <row> --reason <text> [--by <name>]   stop guarding code whose behaviour is gone
+  prove        Formal verification stage between Verify and Review (writes RUN_DIR/prove.json on run only)
+               plan | run | status [--run <id>] [--target <model>] [--timeout-ms <n>] [--check] [--json]
+               adapter <quint|dafny|lemmascript> <model> --properties <a,b> [--reach <r>] [--base <rev>] [--trace-cmd "<cmd>"] [--timeout-ms <n>] [--json]
+               See docs prove.
   contract     The Run contract sealed at goal freeze (verification.md, rules.json, workflow.md, runtime-policy.json, proof rows)
                status [--run <id>] [--json]   sealed | changed | unsealed; exits 1 when changed
                reseal --run <id> --by <human> --reason <text>   a person accepts the changed contract (same check as goal freeze)
