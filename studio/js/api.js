@@ -187,3 +187,13 @@ export async function fetchDrawingScene(projectId, key) {
 export function drawingFileUrl(projectId, key) {
   return `/api/projects/${segment(projectId)}/drawings/file?${new URLSearchParams({ key })}`;
 }
+
+export async function fetchUsage({ project = null, days = 30 } = {}) {
+  const params = new URLSearchParams({ days: String(days) });
+  if (project) params.set('project', project);
+  return (await request(`/api/usage?${params}`)).usage;
+}
+
+export async function fetchHealth() {
+  return (await request('/api/health')).health;
+}

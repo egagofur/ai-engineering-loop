@@ -193,6 +193,39 @@ export function inboxQueue(waitList = [], activity = []) {
   return [...items.filter((item) => item.kind === 'wait').sort((a, b) => time(a) - time(b)), ...items.filter((item) => item.kind === 'card').sort((a, b) => time(a) - time(b))];
 }
 
+// Token counts the way the receipt writes them: 182k, 1.2M.
+export function tokens(value) {
+  if (value == null || !Number.isFinite(value)) return '—';
+  if (value >= 1e6) return `${Math.round(value / 1e5) / 10}M`;
+  if (value >= 1e3) return `${Math.round(value / 100) / 10}k`;
+  return String(value);
+}
+
+// The Activity feed (DESIGN.md §4.21): one row per thing that happened,
+// newest first, across Runs, waits, cards and Studio's own writes. `runs` are
+// run-log records, `events` inbox events, `audit` audit-log entries.
+export function activityFeed(runs = [], events = [], audit = [], { limit = 150 } = {}) {
+  const rows = [];
+  for (const run of runs) {
+    const base = { projectId: run.projectId, runId: run.runId, project: run.projectName, title: run.title };
+    if (run.startedAt) rows.push({ ...base, id: `start:${run.projectId}:${run.runId}`, at: run.startedAt, kind: 'run', icon: 'runs', label: 'Run started' });
+    for (const wait of (run.waits && run.waits.items) || []) {
+      const what = { freeze: 'Goal', question: 'Question', approval: 'Delivery approval' }[wait.kind] || 'Question';
+      if (wait.from) rows.push({ ...base, id: `wait:${run.projectId}:${run.runId}:${wait.from}`, at: wait.from, kind: 'wait', icon: 'bolt', label: `${what} waited for you` });
+      if (wait.to) rows.push({ ...base, id: `answer:${run.projectId}:${run.runId}:${wait.to}`, at: wait.to, kind: 'answer', icon: 'check', label: `${what} answered` });
+    }
+    if (run.endedAt && OUTCOMES[run.outcome] && run.outcome !== 'in_progress') rows.push({ ...base, id: `end:${run.projectId}:${run.runId}`, at: run.endedAt, kind: run.outcome, icon: OUTCOMES[run.outcome].icon, label: OUTCOMES[run.outcome].label });
+  }
+  for (const event of events) {
+    rows.push({ id: `card:${event.id}`, at: event.at, kind: 'card', icon: 'card', label: event.kind === 'new' ? 'New card' : 'Card moved', title: event.title, project: event.project, cardKey: event.key });
+  }
+  for (const entry of audit) {
+    if (!entry || !entry.at) continue;
+    rows.push({ id: `audit:${entry.at}:${entry.action || ''}:${entry.key || entry.runId || ''}`, at: entry.at, kind: 'audit', icon: 'user', label: `${entry.actor || 'You'}: ${String(entry.action || 'change').replace(/[-_]/g, ' ')}${entry.ok === false ? ' (failed)' : ''}`, title: entry.title || entry.key || entry.runId || '', project: entry.project || '' });
+  }
+  return rows.filter((row) => Number.isFinite(Date.parse(row.at))).sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, limit);
+}
+
 // The Run page timeline: one row per gate in the Run's history, in plain
 // words, with the time since the Run started and the stage it belongs to.
 const STATE_EVENT = {

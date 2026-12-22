@@ -105,7 +105,7 @@ Under the hood, these moments use eight evidence-backed stages: `Specify (stages
 
 AEL Studio is a local window on every bot on your machine. It shows which projects have a Run in progress, where each Run is in the loop, and which one is waiting for you. It is not a second place to run the loop.
 
-- **Sidebar**: Home, Inbox, Runs and Tasks under Work; Reports, Planner and Timeline under Insight; Specbook; Projects. `[` folds it to icons.
+- **Sidebar**: Home, Inbox, Runs, Tasks and Activity under Work; Reports, Usage, Planner and Timeline under Insight; Specbook; Projects and Health. `[` folds it to icons.
 - **Home**: what waits for you first, the Runs moving through the six stages (Goal, Maker, Verify, Review, Judge, Deliver), projects, recent Runs and your GitLab cards.
 - **Run detail**: the human Goal, review findings, PR status (branch, merged and URL from the Run's own records), receipt and unconfirmed assumptions.
 - **Freeze** and **Cancel**: freeze a waiting Goal with one click, or cancel a Run with a reason; if the agent asked in the host at the same time, the first answer wins.

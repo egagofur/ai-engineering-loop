@@ -20,12 +20,15 @@
   import ReportsPage from './pages/ReportsPage.svelte';
   import TimelinePage from './pages/TimelinePage.svelte';
   import RunPage from './pages/RunPage.svelte';
+  import ActivityPage from './pages/ActivityPage.svelte';
+  import UsagePage from './pages/UsagePage.svelte';
+  import HealthPage from './pages/HealthPage.svelte';
   import { PAGES, route, startRouter, go, pageIndex } from './router.svelte.js';
   import { studio, connect, loadInbox, loadMe, loadPins, loadProjects, loadRuns, openLayer, closeLayer, freeze, setActor, toast, waits } from './store.svelte.js';
   import { enter, leave, pill, switchTheme } from './motion.js';
   import { cancelRun } from '../js/api.js';
 
-  const VIEWS = { studio: StudioPage, tasks: TasksPage, inbox: InboxPage, runs: RunsPage, planner: PlannerPage, specbook: SpecbookPage, timeline: TimelinePage, reports: ReportsPage, projects: ProjectsPage, run: RunPage };
+  const VIEWS = { studio: StudioPage, tasks: TasksPage, inbox: InboxPage, runs: RunsPage, planner: PlannerPage, specbook: SpecbookPage, timeline: TimelinePage, reports: ReportsPage, projects: ProjectsPage, run: RunPage, activity: ActivityPage, usage: UsagePage, health: HealthPage };
   // Phones show four pages in the tab bar; the rest sit behind More.
   const TAB_PAGES = PAGES.slice(0, 4);
   const MORE_PAGES = PAGES.slice(4);

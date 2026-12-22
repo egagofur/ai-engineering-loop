@@ -22,7 +22,7 @@ test('the shell: a sidebar of grouped pages, a breadcrumb header, a status bar a
   const side = html.slice(html.indexOf('<aside class="side"'), html.indexOf('</aside>'));
   assert.deepEqual([...side.matchAll(/<span class="snav__heading side__label">([A-Za-z]+)<\/span>/g)].map((match) => match[1]), ['Work', 'Insight', 'Knowledge', 'Configure']);
   const pages = [...side.matchAll(/<a class="snav__item" href="#\/([a-z]+)"/g)].map((match) => match[1]);
-  assert.deepEqual(pages, ['studio', 'inbox', 'runs', 'tasks', 'reports', 'planner', 'timeline', 'specbook', 'projects']);
+  assert.deepEqual(pages, ['studio', 'inbox', 'runs', 'tasks', 'activity', 'reports', 'usage', 'planner', 'timeline', 'specbook', 'projects', 'health']);
   assert.match(side, /href="#\/studio" aria-current="page"/);
   assert.match(side, /<button type="button" class="side__search"[^>]*aria-label="Search"/);
   assert.match(side, /<span class="kbd">⌘<\/span><span class="kbd">K<\/span>/);
@@ -573,4 +573,28 @@ test('Inbox: what needs you, one at a time, Run waits first, with J/K/Y/N', asyn
   const page = source('pages/InboxPage.svelte');
   assert.match(page, /const tab = \$derived\(TABS\.includes\(route\.params\.view\) \? route\.params\.view : 'queue'\);/, 'the Inbox opens on the queue');
   assert.match(source('components/StatusBar.svelte'), /'inbox:queue': \[/);
+});
+
+test('Activity: Runs, waits, cards and your own Studio actions in one feed, newest first', async () => {
+  const { activityFeed, tokens } = await load('workspace-format.js');
+  const feed = activityFeed(
+    [{ projectId: 'p', runId: 'r1', projectName: 'API', title: 'Fix login', startedAt: '2026-12-21T09:00:00Z', endedAt: '2026-12-21T11:00:00Z', outcome: 'delivered', waits: { items: [{ kind: 'freeze', from: '2026-12-21T09:10:00Z', to: '2026-12-21T09:20:00Z' }] } }],
+    [{ id: 'e1', at: '2026-12-21T10:00:00Z', kind: 'new', title: 'Card', project: 'g/r', key: 'g/r#7' }],
+    [{ at: '2026-12-21T09:20:00Z', actor: 'Ega', action: 'freeze', runId: 'r1', project: 'API', ok: true }]
+  );
+  assert.deepEqual(feed.map((row) => row.label), ['Delivered', 'New card', 'Goal answered', 'Ega: freeze', 'Goal waited for you', 'Run started']);
+  assert.equal(tokens(182_340), '182.3k');
+  assert.equal(tokens(1_250_000), '1.3M');
+  assert.equal(tokens(null), '—');
+  const html = await renderComponent('pages/ActivityPage.svelte');
+  assert.match(html, /<section class="card card--flush list-card" aria-label="Activity">/);
+});
+
+test('Usage and Health pages read their own endpoints and render without data', async () => {
+  const usage = await renderComponent('pages/UsagePage.svelte');
+  assert.match(usage, /Studio shows counts, not prices\./);
+  const health = await renderComponent('pages/HealthPage.svelte');
+  assert.match(health, /Whether Studio and what it reads are working\./);
+  assert.match(source('pages/HealthPage.svelte'), /fetchHealth\(\)/);
+  assert.match(source('pages/UsagePage.svelte'), /fetchUsage\(query\)/);
 });
